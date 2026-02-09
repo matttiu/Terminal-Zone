@@ -246,8 +246,9 @@ class Game:
         # Bandit explicit line
         if getattr(target, 'faction', None) == 'Bandit':
             print(Fore.RED + "{0} says: 'Your money or your life, Loner!'".format(target.name))
-            # Bandit dialogue ends here (no numeric choices)
-            self.active_dialogue = None
+            print(Fore.YELLOW + "Choose [1] Pay 50 RU or [2] Fight (type 1 or 2).")
+
+            self.active_dialogue = target
             return
 
         # Hostility handling using FACTION_HOSTILE
