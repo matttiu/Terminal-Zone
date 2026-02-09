@@ -1,0 +1,22 @@
+from main import Game
+
+print('\n=== START SMOKE TEST ===')
+# Instantiate game (prints initial HUD)
+g = Game()
+print('\n--- Initial look ---')
+g.look()
+print('\n--- Initial PDA ---')
+g.pda(10)
+print('\n--- Engine tick (simulate A-Life) ---')
+g.engine.tick()
+print('\n--- HUD after tick ---')
+g.display_hud()
+print('\n--- PDA after tick ---')
+g.pda(20)
+print('\n--- Move player to Ruins (should reset scavenge attempts and show presence) ---')
+if g.move('Ruins'):
+    print('\n--- Look after move ---')
+    g.look()
+    print('\n--- PDA after move ---')
+    g.pda(20)
+print('\n=== END SMOKE TEST ===')

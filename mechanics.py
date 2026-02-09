@@ -1,0 +1,80 @@
+from __future__ import annotations
+import random
+from typing import Optional
+from entities import Entity
+from items import Gasmask
+
+
+def process_environment(entity: Entity, pda_feed: Optional[object] = None) -> None:
+    """Apply environmental effects like radiation to the entity.
+
+    - If the location has radiation and it's not a shelter, the entity accrues rads
+      and may take health damage unless they have protection (e.g., 'hazmat').
+    """
+    loc = entity.location
+    if not loc:
+        return
+
+    rad = getattr(loc, "radiation", 0.0)
+    if rad <= 0.0:
+        return
+
+    # Inventory was changed to an Inventory object; check item names and equipment
+    inv_items = getattr(entity.inventory, 'items', [])
+    protected = any(("hazmat" in getattr(i, 'name', '').lower() or "radiation_pill" in getattr(i, 'name', '').lower()) for i in inv_items)
+    # detect gasmask armor to reduce radiation
+    gasmask_protection = 0.0
+    for it in inv_items:
+        try:
+            if isinstance(it, Gasmask):
+                gasmask_protection = max(gasmask_protection, getattr(it, 'rad_protection', 0.0))
+        except Exception:
+            # fallback: check by name
+            if 'gasmask' in getattr(it, 'name', '').lower():
+                gasmask_protection = max(gasmask_protection, 0.5)
+    if loc.is_shelter:
+        if pda_feed:
+            pda_feed.log(f"{entity.name} is sheltering in {loc.name}; emissions reduced")
+        return
+
+    if not protected:
+        # Apply gasmask protection if present (reduces incoming rad)
+        effective_rad = rad * (1.0 - gasmask_protection)
+        entity.rads += effective_rad
+        # Damage scales with effective radiation; clamp to int
+        damage = max(0, int(effective_rad))
+        if damage > 0:
+            entity.health -= damage
+            if pda_feed:
+                pda_feed.log(f"{entity.name} takes {damage} radiation damage at {loc.name} (rads={entity.rads:.1f})")
+    else:
+        # small protection effect: reduce rads gain
+        entity.rads += rad * 0.2
+        if pda_feed:
+            pda_feed.log(f"{entity.name} resists radiation at {loc.name} (rads={entity.rads:.1f})")
+
+
+def check_anomaly(entity: Entity, pda_feed: Optional[object] = None) -> bool:
+    """Rolls for an anomaly event based on the location's `anomaly_risk`.
+
+    Returns True if an anomaly triggers and applies light damage.
+    """
+    loc = entity.location
+    if not loc:
+        return False
+    risk = getattr(loc, "anomaly_risk", 0.0)
+    if risk <= 0.0:
+        return False
+
+    roll = random.random()
+    if roll < risk:
+        # Apply a small random effect
+        damage = random.randint(1, max(1, int(risk * 10)))
+        entity.health -= damage
+        if pda_feed:
+            pda_feed.log(f"ANOMALY: {entity.name} hit by anomaly at {loc.name} for {damage} dmg")
+        return True
+    return False
+
+
+__all__ = ["process_environment", "check_anomaly"]
