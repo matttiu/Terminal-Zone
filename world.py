@@ -1,9 +1,12 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, TYPE_CHECKING
 from collections import deque
 import random
 from items import Medkit, Vodka, Artifact, Item
+
+if TYPE_CHECKING:
+    from entities import Corpse
 
 
 @dataclass
@@ -17,6 +20,7 @@ class Location:
         anomaly_risk: Probability (0.0-1.0) of triggering an anomaly event.
         is_shelter: If True, reduces or negates emission/radiation effects.
         neighbors: Mapping of neighbor name -> Location instance.
+        corpses: List of corpses present at this location.
     """
 
     name: str
