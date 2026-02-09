@@ -229,6 +229,13 @@ class NPC(Entity):
                     pass
         # apply damage directly here is avoided; caller should apply and log
         return dmg
+    
+class Corpse:
+    """" A simple class to represent a corpse left behind by a dead entity. 
+    This can be used for scavenging and looting mechanics. """
+    def __init__(self, name: str, items: List[Item]):
+        self.name = f"Corpse of {name}"
+        self.items = items
 
 
 __all__ = ["Entity", "Player", "NPC", "Action", "generate_stalker_name"]

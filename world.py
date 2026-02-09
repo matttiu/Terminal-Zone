@@ -25,7 +25,8 @@ class Location:
     anomaly_risk: float = 0.0
     is_shelter: bool = False
     neighbors: Dict[str, "Location"] = field(default_factory=dict)
-
+    corpses: List["Corpse"] = field(default_factory=list)
+    
     def connect(self, other: "Location", bidirectional: bool = True) -> None:
         """Connect this location to another location.
 

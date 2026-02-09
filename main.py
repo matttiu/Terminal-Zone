@@ -77,6 +77,9 @@ class Game:
             print('NPCs here: ' + ', '.join(formatted))
         else:
             print('NPCs here: None')
+        
+        if loc.corpses:
+            print(Fore.YELLOW + f"Corpses here: {len(loc.corpses)}") 
 
     def move(self, dest_name: str) -> bool:
         # 1. Normalize the input
@@ -328,9 +331,10 @@ class Game:
             except Exception:
                 pass
 
-        # Immediate death sync: if target died, announce (cleanup will occur during engine.tick pruning)
+        # Immediate death sync: if target died, handle death
         if getattr(target, 'health', 1) <= 0:
-            print(Fore.RED + f"{target.name} has died.")
+            self.engine.handle_death(target)
+            self.engine.npcs.remove(target)
         else:
             # Aggro: mark the hit target and their faction-mates in this location hostile to player
             try:
@@ -407,6 +411,35 @@ class Game:
         else:
             stock.append(item)
         print(Fore.GREEN + f'Sold {item.name} for {price} RU')
+
+    def loot(self):
+        loc = self.player.location
+        if not loc.corpses:
+            print("No corpses here to loot.")
+            return
+        print("Available corpses:")
+        for i, corpse in enumerate(loc.corpses, 1):
+            print(f"{i}. {corpse.name}")
+        try:
+            choice = int(input("Choose a corpse number: "))
+            if 1 <= choice <= len(loc.corpses):
+                corpse = loc.corpses[choice - 1]
+                # move items to player inventory
+                all_added = True
+                for item in corpse.items:
+                    if not self.player.inventory.add(item):
+                        print(f"Couldn't carry {item.name} (too heavy).")
+                        all_added = False
+                        break
+                if all_added:
+                    loc.corpses.pop(choice - 1)
+                    print("Looted the corpse.")
+                else:
+                    print("Partially looted the corpse.")
+            else:
+                print("Invalid choice.")
+        except ValueError:
+            print("Invalid input.")
 
     def handle_dialogue_input(self, user_input: str) -> None:
         # Deprecated: keep for backwards-compat but forward to new handler
@@ -501,8 +534,10 @@ class Game:
                     print(Fore.GREEN + 'Area looks stable for now.')
             elif verb == 'pda':
                 self.pda()
+            elif verb == 'loot':
+                self.loot()
             elif verb == 'help':
-                print('Commands: look, move <Name>, scavenge, status, pda, buy <item>, sell <item>, inv, quit')
+                print('Commands: look, move <Name>, scavenge, status, pda, buy <item>, sell <item>, loot, inv, quit')
             else:
                 print('Unknown command. Type help.')
 

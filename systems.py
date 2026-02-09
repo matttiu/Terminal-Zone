@@ -1,7 +1,7 @@
 from __future__ import annotations
 import random
 from typing import List
-from entities import Entity, NPC, Action, generate_stalker_name, Inventory
+from entities import Entity, NPC, Action, generate_stalker_name, Inventory, Corpse
 from world import ZoneMap
 import mechanics
 import uuid
@@ -86,11 +86,21 @@ class SimulationEngine:
         self.pda = GlobalPDAFeed()
         self.zone_map = zone_map # store map reference for NPC desicions
 
+    def handle_death(self, npc) -> None:
+        if npc.location:
+            items = list(npc.inventory.items)
+            corpse = Corpse(npc.name, items)
+            npc.location.corpses.append(corpse)
+            self.pda.log(f"{npc.name} has died at {npc.location.name}.")
+
     def tick(self) -> None:
         self.turn += 1
         # ensure PDA knows current turn immediately
         self.pda.set_turn(self.turn)
-        # Prune dead NPCs immediately so engine never operates on zero-health actors
+        # Handle deaths and prune dead NPCs
+        dead_npcs = [n for n in self.npcs if getattr(n, 'health', 0) <= 0]
+        for dead in dead_npcs:
+            self.handle_death(dead)
         self.npcs = [n for n in self.npcs if getattr(n, 'health', 0) > 0]
         # Iterate through every NPC currently tracked by the engine using a copy
         for npc in self.npcs[:]:
@@ -168,9 +178,10 @@ class SimulationEngine:
             mechanics.process_environment(npc, self.pda)
             # Anomaly check when in high-risk areas
             mechanics.check_anomaly(npc, self.pda)
-            # Check for death and log it (cleanup happens at next tick via pruning)
+            # Check for death and handle it
             if getattr(npc, 'health', 1) <= 0:
-                self.pda.log(f"{npc.name} has died.")
+                self.handle_death(npc)
+                self.npcs.remove(npc)
 
         # Safe zone enforcement: Guards at Base will damage Bandits at Base
         base = self.zone_map.get_location('Base')
