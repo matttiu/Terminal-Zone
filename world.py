@@ -38,13 +38,14 @@ class Location:
     def get_neighbors(self) -> List["Location"]:
         return list(self.neighbors.values())
 
-    def scavenge(self) -> Optional[Item]:
+    def scavenge(self, for_npc: bool = False) -> Optional[Item]:
         """Attempt to scavenge this location. Returns an Item or None.
 
-        Default behavior: small chance of finding a Medkit, Vodka, or Artifact.
+        If `for_npc` is True, NPCs get a slightly higher base chance to find something.
         """
-        # base chance to find something
-        if random.random() > 0.25:
+        # Increase base find chance slightly for NPCs (pity boost)
+        threshold = 0.25 if not for_npc else 0.35
+        if random.random() > threshold:
             return None
 
         choice = random.random()

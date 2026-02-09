@@ -4,6 +4,10 @@ from typing import List, Optional
 import random
 from world import Location, ZoneMap
 from items import Item
+try:
+    from items import Weapon
+except Exception:
+    Weapon = None
 import uuid
 from enum import IntEnum
 
@@ -149,46 +153,82 @@ class NPC(Entity):
     """
 
     uid: str = field(default_factory=lambda: str(uuid.uuid4()))
+    is_stationary: bool = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # unique id for engine bookkeeping
+        self.uid = getattr(self, 'uid', str(uuid.uuid4()))
+        self.is_stationary = getattr(self, 'is_stationary', False)
+        # whether this NPC will actively attack the player on sight
+        self.is_hostile_to_player = False
 
     def decide_action(self, zone_map: ZoneMap) -> Optional[Action]:
-        # Traders should remain stationary
-        if getattr(self, 'is_trader', False):
+        # Death check
+        if getattr(self, 'health', 0) <= 0:
             return Action.IDLE
-        # Guard ensure we have a location
+
+        # Stationary NPCs (guards, traders) remain idle
+        if getattr(self, 'is_stationary', False):
+            return Action.IDLE
+
+        # Ensure we have a location
         if not self.location:
             return None
-        
-        # If injured prefer to move into any adjacent shelter
+
+        # Emergency: wounded NPCs strongly prefer moving toward shelter
         if self.health < 50:
-            for neighbor in self.location.get_neighbors():
-                if getattr(neighbor, 'is_shelter', False):
-                    # Move directly into the shelter
-                    self.location = neighbor
-                    return Action.MOVE_SHELTER
-
-            # Fallback: attempt to pathfind to the nearest shelter (optional)
-            # This will step one tile along the path if found.
-            for name, loc in zone_map.locations.items():
-                if getattr(loc, 'is_shelter', False):
-                    path = zone_map.find_path(self.location.name, name)
-                    if path and len(path) > 1:
-                        next_step_name = path[1]
-                        dest = zone_map.get_location(next_step_name)
-                        if dest:
-                            self.location = dest
-                            return Action.MOVE_TOWARDS_SHELTER
-            # No shelter found or unreachable -> fallthrough to random move
-
-        # Otherwise decide by weighted behavior:
-        # Move: 40% | Scavenge: 40% | Idle: 20%
+            if random.random() < 0.8:
+                # immediate move into adjacent shelter if present
+                for neighbor in self.location.get_neighbors():
+                    if getattr(neighbor, 'is_shelter', False):
+                        self.location = neighbor
+                        return Action.MOVE_SHELTER
+                # otherwise attempt to path toward the nearest shelter
+                for name, loc in zone_map.locations.items():
+                    if getattr(loc, 'is_shelter', False):
+                        path = zone_map.find_path(self.location.name, name)
+                        if path and len(path) > 1:
+                            next_step_name = path[1]
+                            dest = zone_map.get_location(next_step_name)
+                            if dest:
+                                self.location = dest
+                                return Action.MOVE_TOWARDS_SHELTER
+        # Location-based weighted behavior
+        in_shelter = getattr(self.location, 'is_shelter', False)
         roll = random.random()
-        if roll < 0.4:
-            moved = self.move()
-            return Action.MOVE_RANDOM if moved else Action.IDLE
-        elif roll < 0.8:
-            return Action.SCAVENGE
+        if in_shelter:
+            # Shelter weights: Scavenge 70%, Idle 20%, Move 10%
+            if roll < 0.7:
+                return Action.SCAVENGE
+            elif roll < 0.9:
+                return Action.IDLE
+            else:
+                moved = self.move()
+                return Action.MOVE_RANDOM if moved else Action.IDLE
         else:
-            return Action.IDLE
+            # Wild weights: Scavenge 60%, Idle 25%, Move 15%
+            if roll < 0.6:
+                return Action.SCAVENGE
+            elif roll < 0.85:
+                return Action.IDLE
+            else:
+                moved = self.move()
+                return Action.MOVE_RANDOM if moved else Action.IDLE
+
+    def fire_at_player(self, player: Entity) -> int:
+        """Return damage dealt to `player` based on equipped weapon or default."""
+        dmg = 10
+        if Weapon is not None:
+            for it in getattr(self, 'inventory', Inventory()).items:
+                try:
+                    if isinstance(it, Weapon):
+                        dmg = getattr(it, 'damage', dmg)
+                        break
+                except Exception:
+                    pass
+        # apply damage directly here is avoided; caller should apply and log
+        return dmg
 
 
 __all__ = ["Entity", "Player", "NPC", "Action", "generate_stalker_name"]

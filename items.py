@@ -97,4 +97,9 @@ class Gasmask(Armor):
         super().__init__(name="Gasmask", rad_protection=0.5, weight=1.2, value=200)
 
 
+class AK74(Weapon):
+    def __init__(self):
+        super().__init__(name="AK-74", ammo_count=30, damage=45, weight=4.5, value=400)
+
+
 __all__.extend(["Weapon", "Armor", "Bullet", "Makarov", "Gasmask"]) 

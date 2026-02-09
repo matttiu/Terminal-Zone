@@ -1,12 +1,19 @@
 from __future__ import annotations
 import random
 from typing import List
-from entities import Entity, NPC, Action, generate_stalker_name
+from entities import Entity, NPC, Action, generate_stalker_name, Inventory
 from world import ZoneMap
 import mechanics
 import uuid
 
-from items import Item
+from items import Item, AK74
+
+# Faction relations: which factions are hostile to which
+FACTION_HOSTILE = {
+    'Bandit': ['Loner', 'Player'],
+    'Loner': ['Bandit'],
+    'Player': []
+}
 
 
 class GlobalPDAFeed:
@@ -50,6 +57,24 @@ class EntityManager:
             npc = NPC(name, location=loc)
             npc.faction = faction
             self.engine.npcs.append(npc)
+        # Ensure Base has two stationary guards (once)
+        base = self.zone_map.get_location('Base')
+        if base:
+            existing_names = {n.name for n in self.engine.npcs}
+            guards = [("Guard Petrenko",), ("Guard Kuzma",)]
+            for gname_tuple in guards:
+                gname = gname_tuple[0]
+                if gname not in existing_names:
+                    guard = NPC(gname, location=base)
+                    guard.faction = 'Loner'
+                    # mark stationary so decision policy keeps them idle
+                    guard.is_stationary = True
+                    # equip a powerful weapon
+                    try:
+                        guard.inventory.add(AK74())
+                    except Exception:
+                        pass
+                    self.engine.npcs.append(guard)
 
 
 class SimulationEngine:
@@ -63,13 +88,19 @@ class SimulationEngine:
 
     def tick(self) -> None:
         self.turn += 1
+        # ensure PDA knows current turn immediately
         self.pda.set_turn(self.turn)
-        # Iterate through every NPC currently tracked by the engine
-        for npc in list(self.npcs):
+        # Prune dead NPCs immediately so engine never operates on zero-health actors
+        self.npcs = [n for n in self.npcs if getattr(n, 'health', 0) > 0]
+        # Iterate through every NPC currently tracked by the engine using a copy
+        for npc in self.npcs[:]:
             # ensure uid exists for bookkeeping (but don't de-duplicate)
             if not getattr(npc, 'uid', None):
                 npc.uid = str(uuid.uuid4())
             if not npc.location:
+                continue
+            # skip already-dead NPCs (should be pruned already)
+            if getattr(npc, 'health', 1) <= 0:
                 continue
 
             # If this actor is an NPC and has a smarter decision method, use it.
@@ -77,6 +108,20 @@ class SimulationEngine:
                 # capture previous location for change detection
                 prev_loc = npc.location
                 decision = npc.decide_action(self.zone_map)
+                # If this NPC is hostile to the player and shares the same location, fire at player
+                if getattr(self, 'player', None) and getattr(npc, 'is_hostile_to_player', False) and npc.location and self.player.location and npc.location.name == self.player.location.name:
+                    try:
+                        dmg = npc.fire_at_player(self.player)
+                        # apply damage to player and log
+                        self.player.health -= dmg
+                        self.pda.log(f"{npc.name} fires at Player for {dmg} dmg (hp={self.player.health})")
+                        # if player died, log it (engine-level cleanup elsewhere)
+                        if getattr(self.player, 'health', 1) <= 0:
+                            self.pda.log("Player has died.")
+                    except Exception:
+                        pass
+                    # NPC used its action to fire; continue to next NPC
+                    continue
                 # Movement handling: only log if location actually changed
                 if decision in (Action.MOVE_SHELTER, Action.MOVE_TOWARDS_SHELTER, Action.MOVE_RANDOM):
                     if npc.location is not prev_loc:
@@ -97,7 +142,7 @@ class SimulationEngine:
                     elif found_item and not added:
                         self.pda.log(f"{npc.name} found a {found_item.name} but couldn't carry it")
                     else:
-                        self.pda.log(f"{npc.name} found nothing")
+                        self.pda.log(f"{npc.name} searched but found nothing")
                 else:
                     self.pda.log(f"{npc.name} idles at {npc.location.name}")
             else:
@@ -110,31 +155,107 @@ class SimulationEngine:
                     else:
                         self.pda.log(f"{npc.name} tried to move but is stuck at {npc.location.name}")
                 else:
-                    # Scavenge attempt
-                    found = self.scavenge(npc)
-                    if found:
-                        self.pda.log(f"{npc.name} scavenged and found: {found}")
+                    # Scavenge attempt for generic Entity
+                    found_item, added = self.scavenge(npc)
+                    if found_item and added:
+                        self.pda.log(f"{npc.name} found a {found_item.name}!")
+                    elif found_item and not added:
+                        self.pda.log(f"{npc.name} found a {found_item.name} but couldn't carry it")
                     else:
-                        self.pda.log(f"{npc.name} scavenged but found nothing")
+                        self.pda.log(f"{npc.name} searched the area but found nothing")
 
             # Environment effects
             mechanics.process_environment(npc, self.pda)
             # Anomaly check when in high-risk areas
             mechanics.check_anomaly(npc, self.pda)
-            # Check for death
+            # Check for death and log it (cleanup happens at next tick via pruning)
             if getattr(npc, 'health', 1) <= 0:
                 self.pda.log(f"{npc.name} has died.")
-                try:
-                    self.npcs.remove(npc)
-                except ValueError:
-                    pass
+
+        # Safe zone enforcement: Guards at Base will damage Bandits at Base
+        base = self.zone_map.get_location('Base')
+        if base:
+            guards = [g for g in self.npcs if g.location and g.location.name == base.name and getattr(g, 'faction', None) == 'Loner' and g.name.startswith('Guard')]
+            bandits = [b for b in list(self.npcs) if b.location and b.location.name == base.name and getattr(b, 'faction', None) is not None]
+            if guards and bandits:
+                for guard in guards:
+                    for bandit in list(bandits):
+                        # strict faction equality check: skip same-faction targets
+                        if getattr(guard, 'faction', None) == getattr(bandit, 'faction', None):
+                            continue
+                        # don't engage if attacker or target dead
+                        if getattr(guard, 'health', 0) <= 0 or getattr(bandit, 'health', 0) <= 0:
+                            continue
+                        # If guard is in a shelter, only skip firing when attacker and target share faction
+                        if getattr(guard.location, 'is_shelter', False) and getattr(guard, 'faction', None) == getattr(bandit, 'faction', None):
+                            continue
+                        # only shoot factions that are hostile to the guard's faction
+                        hostile = FACTION_HOSTILE.get(getattr(guard, 'faction', ''), [])
+                        if getattr(bandit, 'faction', None) not in hostile:
+                            continue
+                        # apply damage
+                        bandit.health -= 50
+                        self.pda.log(f"{guard.name} shoots {bandit.name} for 50 damage (hp={bandit.health})")
+                        if bandit.health <= 0:
+                            self.pda.log(f"{bandit.name} has died.")
+
+        # Global faction skirmish resolver across all locations
+        for loc in self.zone_map.locations.values():
+            # find present actors
+            present = [n for n in self.npcs if n.location and n.location.name == loc.name]
+            if not present:
+                continue
+            bandits = [p for p in present if getattr(p, 'faction', None) == 'Bandit']
+            loners = [p for p in present if getattr(p, 'faction', None) == 'Loner']
+            # include player if set on engine
+            player_present = getattr(self, 'player', None) and getattr(self.player, 'location', None) and getattr(self.player, 'location', None).name == loc.name
+            if bandits and (loners or player_present):
+                # 30% chance for skirmish at this location
+                if random.random() < 0.3:
+                        # attacker is a random bandit
+                        attacker = random.choice(bandits)
+                        # choose target: prefer loner, else player
+                        possible_targets = loners.copy()
+                        if player_present:
+                            possible_targets.append(self.player)
+                        if not possible_targets:
+                            continue
+                        target = random.choice(possible_targets)
+                        # damage based on attacker's weapon or default 5
+                        dmg = 5
+                        for it in getattr(attacker, 'inventory', Inventory()).items if hasattr(attacker, 'inventory') else []:
+                            try:
+                                from items import Weapon
+                                if isinstance(it, Weapon):
+                                    dmg = getattr(it, 'damage', dmg)
+                                    break
+                            except Exception:
+                                pass
+                        # apply only if both attacker and target alive and different factions
+                        if getattr(attacker, 'health', 0) > 0 and getattr(target, 'health', 0) > 0 and getattr(attacker, 'faction', None) != getattr(target, 'faction', None):
+                            # do not auto-attack the Player unless the attacker is already hostile
+                            if getattr(target, 'faction', None) == 'Player' and not getattr(attacker, 'is_hostile_to_player', False):
+                                continue
+                            # skip skirmishes inside shelters
+                            if getattr(loc, 'is_shelter', False):
+                                continue
+                            target.health -= dmg
+                            self.pda.log(f"Skirmish: {attacker.name} hits {target.name} for {dmg} dmg (hp={target.health})")
+                            if getattr(target, 'health', 1) <= 0:
+                                self.pda.log(f"{target.name} has died.")
+
+        # Dead NPCs are pruned at the start of the next tick via health-based pruning
 
     def scavenge(self, npc: Entity):
         # Use location's scavenge method if available
         if not npc.location:
             return (None, False)
         if hasattr(npc.location, "scavenge"):
-            item = npc.location.scavenge()
+            try:
+                item = npc.location.scavenge(for_npc=True)
+            except TypeError:
+                # backward compatibility if signature hasn't been updated
+                item = npc.location.scavenge()
             if item:
                 try:
                     added = npc.inventory.add(item)

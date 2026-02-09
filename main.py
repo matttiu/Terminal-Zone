@@ -27,9 +27,14 @@ class Game:
 
         # player and NPCs
         self.player = Player('You', location=base)
+        self.player.faction = 'Player'
 
         # initialize the simulation engine (start with empty NPC list)
         self.engine = SimulationEngine([], self.map)
+        # let engine know about the player for skirmishes
+        self.engine.player = self.player
+        # track active dialogue state for number-key dialog choices
+        self.active_dialogue = None
 
         # spawn a bandit group in the Ruins using the EntityManager
         mgr = EntityManager(self.engine, self.map)
@@ -37,7 +42,7 @@ class Game:
 
         # spawn Sidorovich at Base as the trader
         sidor = NPC('Sidorovich', location=base)
-        sidor.is_trader = True
+        sidor.is_stationary = True
         sidor.faction = 'Trader'
         # seed his stock: medkits, vodka, bullets
         sidor.stock = [Medkit(), Vodka(), Bullet(10)]
@@ -57,25 +62,35 @@ class Game:
 
     def look(self):
         loc = self.player.location
+        print(f"DEBUG: Engine has {len(self.engine.npcs)} NPCs total")
         print(f"{Fore.CYAN}{loc.name}{Style.RESET_ALL}: {loc.description}")
         print('Neighbors:', ', '.join(loc.neighbors.keys()))
         # List NPCs present at the exact same Location object (include loot counts)
-        present = [n for n in self.engine.npcs if n.location == loc]
+        present = [n for n in self.engine.npcs if n.location and n.location.name == loc.name]
         if present:
             formatted = []
             for n in present:
+                hp_label = f" (HP: {getattr(n,'health',0)})"
                 loot_count = len(getattr(n, 'inventory').items) if getattr(n, 'inventory', None) else 0
                 loot_label = f" (Loot: {loot_count} items)" if loot_count > 0 else ""
-                formatted.append(f"{n.name} [{getattr(n,'faction','unknown')}]" + loot_label)
+                formatted.append(f"{n.name} [{getattr(n,'faction','unknown')}]" + hp_label + loot_label)
             print('NPCs here: ' + ', '.join(formatted))
         else:
             print('NPCs here: None')
 
-    def move(self, target: str) -> bool:
-        moved = self.player.move_to(target, self.map)
-        if moved:
-            print(Fore.GREEN + f"You move to {self.player.location.name}")
-            # tick the simulation whenever player performs a successful action
+    def move(self, dest_name: str) -> bool:
+        # 1. Normalize the input
+        target_name = dest_name.strip().capitalize()
+
+        # 2. Get the neighbors from the player's current location
+        # Since neighbors is a Dict[str, Location], check keys
+        available_moves = self.player.location.neighbors
+
+        if target_name in available_moves:
+            new_loc = available_moves[target_name]
+            self.player.location = new_loc
+            print(Fore.GREEN + f"You move to {new_loc.name}")
+            # Call tick to advance the world
             self.engine.tick()
             mechanics.process_environment(self.player, self.engine.pda)
             mechanics.check_anomaly(self.player, self.engine.pda)
@@ -85,13 +100,14 @@ class Game:
             self.display_hud()
             return True
         else:
-            print(Fore.RED + "Cannot move there.")
+            print(Fore.RED + f"Cannot move to '{dest_name}'. Available: {list(available_moves.keys())}")
             return False
 
     def display_hud(self):
         # Divider
         print('-' * 40)
         loc = self.player.location
+        print(f"DEBUG: Engine has {len(self.engine.npcs)} NPCs total")
         print(f"{Fore.CYAN}{loc.name}{Style.RESET_ALL}: {loc.description}")
         # Vitals: HP, Rads, Ammo (sum of weapon ammo)
         ammo = 0
@@ -103,13 +119,14 @@ class Game:
                 pass
         print(f"Vitals: HP: {self.player.health} | RADS: {self.player.rads:.1f} | AMMO: {ammo} | RU: {self.player.money}")
         # Presence: list NPCs in same location
-        present = [n for n in self.engine.npcs if n.location == loc]
+        present = [n for n in self.engine.npcs if n.location and n.location.name == loc.name]
         if present:
             out = []
             for n in present:
+                hp_label = f" (HP: {getattr(n,'health',0)})"
                 loot_count = len(getattr(n, 'inventory').items) if getattr(n, 'inventory', None) else 0
                 loot_label = f" (Loot: {loot_count} items)" if loot_count > 0 else ""
-                out.append(f"{n.name} ({getattr(n,'faction','unknown')}){loot_label}")
+                out.append(f"{n.name} ({getattr(n,'faction','unknown')}){hp_label}{loot_label}")
             print('Presence: ' + ', '.join(out))
         else:
             print('Presence: None')
@@ -189,9 +206,7 @@ class Game:
             print(Fore.WHITE + (msg or f'Used {item.name}'))
 
     def talk(self, npc_name: str) -> None:
-        # Find NPCs that are at the same LOCATION NAME as the player.
-        # Use location name string compare because object identity can be brittle
-        # if locations are recreated or referenced differently elsewhere.
+        # Find NPCs that are at the exact same Location object as the player
         candidates = [n for n in self.engine.npcs if n.location and n.location.name == self.player.location.name]
 
         # Try exact (case-insensitive) match first, then fuzzy match using Entity.matches_name
@@ -212,8 +227,52 @@ class Game:
             print(Fore.YELLOW + "No one by that name here.")
             return
 
-        # Talk does NOT advance the world
+        # mark active dialogue for REPL-driven numeric responses
+        self.active_dialogue = target
+
+        # Custom dialogue per role/faction
+        # If Sidorovich (informational only)
+        if target.name == 'Sidorovich':
+            print(Fore.CYAN + "Sidorovich says: 'What are you standing there for? I don't give credit!'")
+            # end dialogue (no numeric choices expected)
+            self.active_dialogue = None
+            return
+
+        # Guards
+        if target.name.startswith('Guard') or (getattr(target, 'faction', None) == 'Loner' and 'Guard' in target.name):
+            print(Fore.CYAN + "{0} says: 'Move along, Stalker. Sidorovich is waiting inside.'".format(target.name))
+            return
+
+        # Bandit explicit line
+        if getattr(target, 'faction', None) == 'Bandit':
+            print(Fore.RED + "{0} says: 'Your money or your life, Loner!'".format(target.name))
+            # Bandit dialogue ends here (no numeric choices)
+            self.active_dialogue = None
+            return
+
+        # Hostility handling using FACTION_HOSTILE
+        try:
+            from systems import FACTION_HOSTILE
+            hostile_to_player = 'Player' in FACTION_HOSTILE.get(getattr(target, 'faction', ''), [])
+        except Exception:
+            hostile_to_player = False
+
+        if hostile_to_player:
+            # Hostile NPCs demand 50 RU and now use REPL-driven choices
+            print(Fore.RED + f"{target.name} snarls: 'Give me 50 RU or else.'")
+            print(Fore.YELLOW + "Choose [1] Pay 50 RU or [2] Fight (type 1 or 2).")
+            # leave `self.active_dialogue` set so REPL interceptor handles the numeric response
+            return
+
+        # Friendly NPCs offer a tip
+        if getattr(target, 'faction', None) == 'Loner':
+            print(Fore.CYAN + f"{target.name} says: 'Watch out for the anomalies in the Ruins.'")
+            self.active_dialogue = None
+            return
+
+        # Fallback: default NPC dialogue
         print(Fore.CYAN + f"{target.name} says: '{target.talk()}'")
+        self.active_dialogue = None
 
 
     def status(self) -> None:
@@ -226,9 +285,73 @@ class Game:
         for l in feed[-lines:]:
             print(l)
 
+    def fire(self, target_name: str) -> None:
+        # Find target at player's location
+        candidates = [n for n in self.engine.npcs if n.location and n.location.name == self.player.location.name]
+        target = None
+        lname = target_name.lower()
+        for n in candidates:
+            if n.name.lower() == lname or n.matches_name(target_name):
+                target = n
+                break
+        if not target:
+            print(Fore.YELLOW + 'No such target here.')
+            return
+
+        # Check for Makarov in player's inventory
+        makarov = None
+        for it in self.player.inventory.items:
+            try:
+                if it.name == 'Makarov':
+                    makarov = it
+                    break
+            except Exception:
+                pass
+        if not makarov or getattr(makarov, 'ammo_count', 0) <= 0:
+            print(Fore.YELLOW + 'No usable Makarov or out of ammo.')
+            return
+
+        # Fire: consume one ammo and deal fixed damage
+        makarov.ammo_count -= 1
+        damage = 35
+        target.health -= damage
+        print(Fore.RED + f'You fire at {target.name} for {damage} damage (hp={target.health})')
+        self.engine.pda.log(f'Player fires at {target.name} for {damage} dmg (hp={target.health})')
+
+        # Faction shift: if you fire on a Loner, make Loners hostile to Player
+        if getattr(target, 'faction', None) == 'Loner':
+            try:
+                from systems import FACTION_HOSTILE
+                if 'Player' not in FACTION_HOSTILE.get('Loner', []):
+                    FACTION_HOSTILE['Loner'].append('Player')
+            except Exception:
+                pass
+
+        # Immediate death sync: if target died, announce (cleanup will occur during engine.tick pruning)
+        if getattr(target, 'health', 1) <= 0:
+            print(Fore.RED + f"{target.name} has died.")
+        else:
+            # Aggro: mark the hit target and their faction-mates in this location hostile to player
+            try:
+                target.is_hostile_to_player = True
+            except Exception:
+                pass
+            # propagate to same-faction nearby NPCs
+            for n in list(self.engine.npcs):
+                if n.location and n.location.name == self.player.location.name and getattr(n, 'faction', None) == getattr(target, 'faction', None):
+                    try:
+                        n.is_hostile_to_player = True
+                    except Exception:
+                        pass
+
+        # Advance world after firing
+        self.engine.tick()
+        mechanics.process_environment(self.player, self.engine.pda)
+        mechanics.check_anomaly(self.player, self.engine.pda)
+
     def buy(self, item_name: str) -> None:
         # find a trader in the same location
-        traders = [n for n in self.engine.npcs if getattr(n, 'is_trader', False) and n.location and n.location.name == self.player.location.name]
+        traders = [n for n in self.engine.npcs if (getattr(n, 'is_trader', False) or getattr(n, 'faction', None) == 'Trader') and n.location and n.location.name == self.player.location.name]
         if not traders:
             print(Fore.YELLOW + 'No trader here.')
             return
@@ -260,7 +383,7 @@ class Game:
 
     def sell(self, item_name: str) -> None:
         # find a trader in the same location
-        traders = [n for n in self.engine.npcs if getattr(n, 'is_trader', False) and n.location and n.location.name == self.player.location.name]
+        traders = [n for n in self.engine.npcs if (getattr(n, 'is_trader', False) or getattr(n, 'faction', None) == 'Trader') and n.location and n.location.name == self.player.location.name]
         if not traders:
             print(Fore.YELLOW + 'No trader here.')
             return
@@ -284,10 +407,65 @@ class Game:
             stock.append(item)
         print(Fore.GREEN + f'Sold {item.name} for {price} RU')
 
+    def handle_dialogue_input(self, user_input: str) -> None:
+        # Deprecated: keep for backwards-compat but forward to new handler
+        if not getattr(self, 'active_dialogue', None):
+            return
+        self.handle_dialogue(self.active_dialogue, user_input)
+
+    def handle_dialogue(self, npc, choice: str) -> None:
+        # Simple dialogue resolution helper
+        if not npc:
+            return
+        choice = choice.strip()
+        if choice == '1':
+            # Attempt to pay 50 RU (used by hostile NPC demand)
+            if self.player.money >= 50:
+                self.player.money -= 50
+                print(Fore.GREEN + f'You paid 50 RU to {npc.name}.')
+            else:
+                print(Fore.YELLOW + "You don't have enough RU.")
+        elif choice == '2':
+            # mark NPC hostile then immediately resolve into combat
+            try:
+                npc.is_hostile_to_player = True
+            except Exception:
+                pass
+            # Faction revenge: mark same-faction NPCs in the same location hostile as well
+            try:
+                for other in list(self.engine.npcs):
+                    if other is npc:
+                        continue
+                    if other.location and npc.location and other.location.name == npc.location.name and getattr(other, 'faction', None) == getattr(npc, 'faction', None):
+                        try:
+                            other.is_hostile_to_player = True
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+            print(Fore.YELLOW + 'You choose to fight!')
+            self.fire(npc.name)
+        else:
+            print(Fore.CYAN + f'Unhandled dialogue choice: {choice}')
+        # Close active dialogue after handling
+        self.active_dialogue = None
+
     def repl(self):
         running = True
         while running:
-            cmd = input(f"\n{Fore.WHITE}>> ").strip().split()
+            user_input = input(f"\n{Fore.WHITE}>> ").strip().lower()
+            # Dialogue hard-lock: if active, only accept dialog responses and do NOT run world actions
+            if getattr(self, 'active_dialogue', None):
+                if user_input in ['1', '2']:
+                    self.handle_dialogue(self.active_dialogue, user_input)
+                elif user_input == 'exit':
+                    self.active_dialogue = None
+                    print('Ending conversation.')
+                else:
+                    print("You are in conversation! Type 1 (Pay), 2 (Fight), or 'exit'.")
+                continue
+            raw = user_input
+            cmd = raw.split()
             if not cmd:
                 continue
             verb = cmd[0].lower()
@@ -305,6 +483,8 @@ class Game:
                 self.use(' '.join(cmd[1:]))
             elif verb == 'talk' and len(cmd) > 1:
                 self.talk(' '.join(cmd[1:]))
+            elif verb == 'fire' and len(cmd) > 1:
+                self.fire(' '.join(cmd[1:]))
             elif verb == 'inventory' or verb == 'inv':
                 print(self.player.inventory.list_names() or 'Empty')
             elif verb == 'buy' and len(cmd) > 1:
