@@ -87,20 +87,63 @@ class SimulationEngine:
         self.zone_map = zone_map # store map reference for NPC desicions
 
     def handle_death(self, npc) -> None:
-        if npc.location:
-            items = list(npc.inventory.items)
-            corpse = Corpse(npc.name, items)
-            npc.location.corpses.append(corpse)
-            self.pda.log(f"{npc.name} has died at {npc.location.name}.")
+        """Canonical NPC death handling: log, create corpse on the canonical ZoneMap Location, and remove from engine."""
+        try:
+            # Resolve actual location object via zone_map to avoid instance mismatch
+            loc_name = getattr(npc.location, 'name', None) if getattr(npc, 'location', None) else str(getattr(npc, 'location', ''))
+            actual_loc = None
+            try:
+                if loc_name:
+                    actual_loc = self.zone_map.get_location(loc_name)
+            except Exception:
+                actual_loc = None
+
+            if actual_loc:
+                try:
+                    from entities import Corpse
+                    # Copy the inventory items so corpse preserves gear independent of the NPC
+                    corpse_items = list(npc.inventory.items) if getattr(npc, 'inventory', None) else []
+                    # Always ensure a small pile of bullets so corpses are not completely empty
+                    try:
+                        from items import Bullet
+                        corpse_items.append(Bullet(random.randint(5, 15)))
+                    except Exception:
+                        pass
+                    new_corpse = Corpse(npc.name, corpse_items)
+                    actual_loc.corpses.append(new_corpse)
+                    try:
+                        self.pda.log(f"DEBUG: Dropped corpse {npc.name} at {actual_loc.name}. Total corpses there: {len(actual_loc.corpses)}")
+                    except Exception:
+                        pass
+                except Exception:
+                    pass
+            else:
+                try:
+                    self.pda.log(f"{npc.name} has died (location unknown).")
+                except Exception:
+                    pass
+
+            # Remove from active simulation
+            try:
+                if npc in self.npcs:
+                    self.npcs.remove(npc)
+            except Exception:
+                pass
+        except Exception:
+            pass
 
     def tick(self) -> None:
         self.turn += 1
         # ensure PDA knows current turn immediately
         self.pda.set_turn(self.turn)
-        # Handle deaths and prune dead NPCs
+        # Handle deaths and prune dead NPCs: drop corpses at last-known location before removal
         dead_npcs = [n for n in self.npcs if getattr(n, 'health', 0) <= 0]
         for dead in dead_npcs:
-            self.handle_death(dead)
+            try:
+                self.handle_death(dead)
+            except Exception:
+                pass
+        # prune dead NPCs from active list (handle_death already removes, but ensure consistency)
         self.npcs = [n for n in self.npcs if getattr(n, 'health', 0) > 0]
         # Iterate through every NPC currently tracked by the engine using a copy
         for npc in self.npcs[:]:
@@ -180,8 +223,10 @@ class SimulationEngine:
             mechanics.check_anomaly(npc, self.pda)
             # Check for death and handle it
             if getattr(npc, 'health', 1) <= 0:
-                self.handle_death(npc)
-                self.npcs.remove(npc)
+                try:
+                    self.handle_death(npc)
+                except Exception:
+                    pass
 
         # Safe zone enforcement: Guards at Base will damage Bandits at Base
         base = self.zone_map.get_location('Base')
@@ -208,7 +253,10 @@ class SimulationEngine:
                         bandit.health -= 50
                         self.pda.log(f"{guard.name} shoots {bandit.name} for 50 damage (hp={bandit.health})")
                         if bandit.health <= 0:
-                            self.pda.log(f"{bandit.name} has died.")
+                            try:
+                                self.handle_death(bandit)
+                            except Exception:
+                                pass
 
         # Global faction skirmish resolver across all locations
         for loc in self.zone_map.locations.values():
@@ -232,6 +280,9 @@ class SimulationEngine:
                         if not possible_targets:
                             continue
                         target = random.choice(possible_targets)
+                        # If target already died earlier in this tick, skip
+                        if getattr(target, 'health', 1) <= 0:
+                            continue
                         # damage based on attacker's weapon or default 5
                         dmg = 5
                         for it in getattr(attacker, 'inventory', Inventory()).items if hasattr(attacker, 'inventory') else []:
@@ -253,7 +304,14 @@ class SimulationEngine:
                             target.health -= dmg
                             self.pda.log(f"Skirmish: {attacker.name} hits {target.name} for {dmg} dmg (hp={target.health})")
                             if getattr(target, 'health', 1) <= 0:
-                                self.pda.log(f"{target.name} has died.")
+                                # centralize death handling
+                                if isinstance(target, NPC):
+                                    try:
+                                        self.handle_death(target)
+                                    except Exception:
+                                        pass
+                                else:
+                                    self.pda.log(f"{target.name} has died.")
 
         # Dead NPCs are pruned at the start of the next tick via health-based pruning
 

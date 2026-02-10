@@ -8,6 +8,12 @@ try:
     from items import Weapon
 except Exception:
     Weapon = None
+try:
+    from items import Medkit, Vodka, Bullet
+except Exception:
+    Medkit = None
+    Vodka = None
+    Bullet = None
 import uuid
 from enum import IntEnum
 
@@ -162,6 +168,18 @@ class NPC(Entity):
         self.is_stationary = getattr(self, 'is_stationary', False)
         # whether this NPC will actively attack the player on sight
         self.is_hostile_to_player = False
+        # Small chance to spawn with a basic consumable so looting feels rewarding
+        try:
+            if random.random() < 0.5:
+                starter = random.choice([Medkit, Vodka, Bullet])
+                if starter is not None:
+                    # bullets require a count parameter
+                    if starter is Bullet:
+                        self.inventory.add(Bullet(6))
+                    else:
+                        self.inventory.add(starter())
+        except Exception:
+            pass
 
     def decide_action(self, zone_map: ZoneMap) -> Optional[Action]:
         # Death check

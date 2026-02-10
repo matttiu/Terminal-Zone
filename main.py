@@ -59,29 +59,31 @@ class Game:
 
         # show HUD at game start
         self.display_hud()
+        # track a lightweight conversation pointer (used to avoid location-lock issues)
+        self.current_convo = None
 
     def look(self):
         loc = self.player.location
         print(f"DEBUG: Engine has {len(self.engine.npcs)} NPCs total")
         print(f"{Fore.CYAN}{loc.name}{Style.RESET_ALL}: {loc.description}")
         print('Neighbors:', ', '.join(loc.neighbors.keys()))
-        # List NPCs present at the exact same Location object (include loot counts)
-        present = [n for n in self.engine.npcs if n.location and n.location.name == loc.name]
-        if present:
-            formatted = []
-            for n in present:
-                hp_label = f" (HP: {getattr(n,'health',0)})"
-                loot_count = len(getattr(n, 'inventory').items) if getattr(n, 'inventory', None) else 0
-                loot_label = f" (Loot: {loot_count} items)" if loot_count > 0 else ""
-                formatted.append(f"{n.name} [{getattr(n,'faction','unknown')}]" + hp_label + loot_label)
-            print('NPCs here: ' + ', '.join(formatted))
+        # Existing NPC display logic (match engine by location name)
+        present = [n for n in self.engine.npcs if n.location and getattr(n.location, 'name', None) == loc.name]
+        formatted = [f"{n.name} [{getattr(n,'faction','unknown')}]" for n in present]
+        print(Fore.WHITE + "NPCs here: " + (", ".join(formatted) if formatted else "None"))
+        # Dedicated corpses display (bright and impossible to miss)
+        if loc.corpses and len(loc.corpses) > 0:
+            corpse_names = [c.name for c in loc.corpses]
+            print(Fore.YELLOW + "CORPSES: " + ", ".join(corpse_names))
         else:
-            print('NPCs here: None')
-        
-        if loc.corpses:
-            print(Fore.YELLOW + f"Corpses here: {len(loc.corpses)}") 
+            print(Fore.WHITE + "CORPSES: None")
 
     def move(self, dest_name: str) -> bool:
+        # Auto-reset any conversation pointer to avoid location-lock
+        self.current_convo = None
+        # ensure any active dialogue is cancelled when moving away
+        self.active_dialogue = False
+
         # 1. Normalize the input
         target_name = dest_name.strip().capitalize()
 
@@ -214,24 +216,18 @@ class Game:
 
         # Try exact (case-insensitive) match first, then fuzzy match using Entity.matches_name
         target = None
-        lname = npc_name.lower()
+        # Clean matching: strip single quotes for robust partial/name matching
+        target_clean = npc_name.lower().replace("'", "").strip()
         for n in candidates:
-            if n.name.lower() == lname:
+            npc_clean = n.name.lower().replace("'", "")
+            if target_clean == npc_clean or target_clean in npc_clean or n.matches_name(npc_name):
                 target = n
                 break
-        if not target:
-            for n in candidates:
-                if n.matches_name(npc_name):
-                    target = n
-                    break
 
         if not target:
             # Do NOT advance the world on failed talk attempts; just inform the player.
             print(Fore.YELLOW + "No one by that name here.")
             return
-
-        # mark active dialogue for REPL-driven numeric responses
-        self.active_dialogue = target
 
         # Custom dialogue per role/faction
         # If Sidorovich (informational only)
@@ -239,44 +235,53 @@ class Game:
             print(Fore.CYAN + "Sidorovich says: 'What are you standing there for? I don't give credit!'")
             # end dialogue (no numeric choices expected)
             self.active_dialogue = None
+            self.current_convo = None
             return
 
         # Guards
         if target.name.startswith('Guard') or (getattr(target, 'faction', None) == 'Loner' and 'Guard' in target.name):
             print(Fore.CYAN + "{0} says: 'Move along, Stalker. Sidorovich is waiting inside.'".format(target.name))
+            self.current_convo = None
             return
 
-        # Bandit explicit line
-        if getattr(target, 'faction', None) == 'Bandit':
+        # Faction-based handling (clearer, and supports partial matching)
+        faction = getattr(target, 'faction', None)
+        if faction == 'Bandit':
             print(Fore.RED + "{0} says: 'Your money or your life, Loner!'".format(target.name))
             print(Fore.YELLOW + "Choose [1] Pay 50 RU or [2] Fight (type 1 or 2).")
-
+            # set both pointers so the REPL can accept numeric choices, and so move() can clear location locks
             self.active_dialogue = target
+            self.current_convo = target
             return
 
-        # Hostility handling using FACTION_HOSTILE
+        if faction in ('Loner', 'Trader'):
+            # Friendly or informational NPCs: give flavor and do not set current_convo
+            if faction == 'Loner':
+                print(Fore.CYAN + f"{target.name} says: 'Watch out for the anomalies in the Ruins.'")
+            else:
+                print(Fore.CYAN + f"{target.name} says: '{target.talk()}'")
+            self.active_dialogue = None
+            self.current_convo = None
+            return
+
+        # Hostility handling using FACTION_HOSTILE (fallback for other factions)
         try:
             from systems import FACTION_HOSTILE
-            hostile_to_player = 'Player' in FACTION_HOSTILE.get(getattr(target, 'faction', ''), [])
+            hostile_to_player = 'Player' in FACTION_HOSTILE.get(faction or '', [])
         except Exception:
             hostile_to_player = False
 
         if hostile_to_player:
-            # Hostile NPCs demand 50 RU and now use REPL-driven choices
             print(Fore.RED + f"{target.name} snarls: 'Give me 50 RU or else.'")
             print(Fore.YELLOW + "Choose [1] Pay 50 RU or [2] Fight (type 1 or 2).")
-            # leave `self.active_dialogue` set so REPL interceptor handles the numeric response
-            return
-
-        # Friendly NPCs offer a tip
-        if getattr(target, 'faction', None) == 'Loner':
-            print(Fore.CYAN + f"{target.name} says: 'Watch out for the anomalies in the Ruins.'")
-            self.active_dialogue = None
+            self.active_dialogue = target
+            self.current_convo = target
             return
 
         # Fallback: default NPC dialogue
         print(Fore.CYAN + f"{target.name} says: '{target.talk()}'")
         self.active_dialogue = None
+        self.current_convo = None
 
 
     def status(self) -> None:
@@ -289,13 +294,17 @@ class Game:
         for l in feed[-lines:]:
             print(l)
 
+    # NOTE: death handling consolidated into SimulationEngine.handle_death
+
     def fire(self, target_name: str) -> None:
         # Find target at player's location
         candidates = [n for n in self.engine.npcs if n.location and n.location.name == self.player.location.name]
         target = None
-        lname = target_name.lower()
+        # Clean matching: strip single quotes for robust partial/name matching
+        target_clean = target_name.lower().replace("'", "").strip()
         for n in candidates:
-            if n.name.lower() == lname or n.matches_name(target_name):
+            npc_clean = n.name.lower().replace("'", "")
+            if target_clean == npc_clean or target_clean in npc_clean or n.matches_name(target_name):
                 target = n
                 break
         if not target:
@@ -331,10 +340,12 @@ class Game:
             except Exception:
                 pass
 
-        # Immediate death sync: if target died, handle death
+        # Immediate death sync: if target died, use engine's canonical death handler
         if getattr(target, 'health', 1) <= 0:
-            self.engine.handle_death(target)
-            self.engine.npcs.remove(target)
+            try:
+                self.engine.handle_death(target)
+            except Exception:
+                pass
         else:
             # Aggro: mark the hit target and their faction-mates in this location hostile to player
             try:
@@ -414,26 +425,31 @@ class Game:
 
     def loot(self):
         loc = self.player.location
-        if not loc.corpses:
+        corpses = loc.corpses  # ONLY show corpses at the player's current spot
+        if not corpses:
             print("No corpses here to loot.")
             return
         print("Available corpses:")
-        for i, corpse in enumerate(loc.corpses, 1):
+        for i, corpse in enumerate(corpses, 1):
             print(f"{i}. {corpse.name}")
         try:
             choice = int(input("Choose a corpse number: "))
-            if 1 <= choice <= len(loc.corpses):
-                corpse = loc.corpses[choice - 1]
-                # move items to player inventory
-                all_added = True
-                for item in corpse.items:
-                    if not self.player.inventory.add(item):
-                        print(f"Couldn't carry {item.name} (too heavy).")
-                        all_added = False
+            if 1 <= choice <= len(corpses):
+                corpse = corpses[choice - 1]
+                # If there are no items, inform the player
+                if not corpse.items:
+                    print(Fore.YELLOW + "The corpse is empty.")
+                    return
+                # move items to player inventory and report each item looted
+                for item in list(corpse.items):
+                    if self.player.inventory.add(item):
+                        print(Fore.GREEN + f"Looted: {item.name}")
+                        corpse.items.remove(item)
+                    else:
+                        print(Fore.YELLOW + f"Couldn't carry {item.name} (too heavy).")
                         break
-                if all_added:
-                    loc.corpses.pop(choice - 1)
-                    print("Looted the corpse.")
+                if not corpse.items:
+                    corpses.pop(choice - 1)
                 else:
                     print("Partially looted the corpse.")
             else:
