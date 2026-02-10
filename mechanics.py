@@ -68,11 +68,26 @@ def check_anomaly(entity: Entity, pda_feed: Optional[object] = None) -> bool:
 
     roll = random.random()
     if roll < risk:
-        # Apply a small random effect
+        # Apply a small random effect; anomaly damage is increased (bolt lethality)
         damage = random.randint(1, max(1, int(risk * 10)))
+        damage = damage * 2
+        # Perception 'bolt' check: chance to avoid (bolt chose a different path)
+        perception_roll = random.random()
+        # 50% base chance to notice/avoid; this can be extended with items/skills later
+        if perception_roll < 0.5:
+            if pda_feed:
+                pda_feed.log(f"ANOMALY: bolt found a different path — {entity.name} avoided damage at {loc.name}")
+            return True
+        # failed perception: take full doubled damage
         entity.health -= damage
         if pda_feed:
             pda_feed.log(f"ANOMALY: {entity.name} hit by anomaly at {loc.name} for {damage} dmg")
+            # if PDA has a backref to engine, increment anomaly counters
+            try:
+                if hasattr(pda_feed, 'engine') and getattr(pda_feed.engine, 'anomaly_hp_lost', None) is not None:
+                    pda_feed.engine.anomaly_hp_lost += damage
+            except Exception:
+                pass
         return True
     return False
 

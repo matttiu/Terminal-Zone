@@ -17,16 +17,33 @@ class Game:
         print(Fore.GREEN + "--- INITIALIZING SYSTEM: TERMINAL ZONE ---")
         print(Fore.YELLOW + "A-Life Heartbeat: ACTIVE\n")
 
-        # build a simple demo map
+        # build the Strategic Proto-Cordon map
         self.map = ZoneMap()
-        base = Location('Base', 'Safe shelter', radiation=0.0, anomaly_risk=0.0, is_shelter=True)
-        ruins = Location('Ruins', 'Crumbling buildings', radiation=2.0, anomaly_risk=0.2)
-        field = Location('Field', 'Open field', radiation=0.5, anomaly_risk=0.05)
-        self.map.add_location(base); self.map.add_location(ruins); self.map.add_location(field)
-        self.map.connect('Base', 'Ruins'); self.map.connect('Ruins', 'Field')
+        depot = Location('Depot', 'Supply depot and makeshift shelter', radiation=0.0, anomaly_risk=0.0, is_shelter=True)
+        mil_base = Location('Military Base', 'Abandoned military outpost', radiation=0.0, anomaly_risk=0.0, is_shelter=True, owner='Military')
+        checkpoint = Location('Checkpoint', 'Military checkpoint between base and crossroads', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
+        crossroads = Location('Crossroads', 'Central junction', radiation=0.0, anomaly_risk=0.3)
+        factory = Location('Factory', 'Derelict factory complex', radiation=0.0, anomaly_risk=0.1)
+        field = Location('Field', 'Open contaminated field', radiation=0.5, anomaly_risk=0.0)
+        camp = Location('The Camp', 'A fenced encampment', radiation=0.0, anomaly_risk=0.0, is_shelter=True)
 
-        # player and NPCs
-        self.player = Player('You', location=base)
+        # register locations
+        for L in (depot, mil_base, checkpoint, crossroads, factory, field, camp):
+            self.map.add_location(L)
+
+        # connect according to strategic proto-cordon
+        self.map.connect('Depot', 'Crossroads')
+        self.map.connect('Depot', 'Field')
+        # Military access via a checkpoint between Base and Crossroads
+        self.map.connect('Military Base', 'Checkpoint')
+        self.map.connect('Checkpoint', 'Crossroads')
+        self.map.connect('Crossroads', 'Factory')
+        self.map.connect('Factory', 'Field')
+        self.map.connect('Factory', 'The Camp')
+        self.map.connect('Field', 'The Camp')
+
+        # player and NPCs (player starts at Depot)
+        self.player = Player('You', location=depot)
         self.player.faction = 'Player'
 
         # initialize the simulation engine (start with empty NPC list)
@@ -36,17 +53,11 @@ class Game:
         # track active dialogue state for number-key dialog choices
         self.active_dialogue = None
 
-        # spawn a bandit group in the Ruins using the EntityManager
+        # spawn three factions using the EntityManager; each gets starter gear
         mgr = EntityManager(self.engine, self.map)
-        mgr.spawn_group(5, faction="Bandit", location_name="Ruins")
-
-        # spawn Sidorovich at Base as the trader
-        sidor = NPC('Sidorovich', location=base)
-        sidor.is_stationary = True
-        sidor.faction = 'Trader'
-        # seed his stock: medkits, vodka, bullets
-        sidor.stock = [Medkit(), Vodka(), Bullet(10)]
-        self.engine.npcs.append(sidor)
+        mgr.spawn_group(3, faction="Loner", location_name="Depot")
+        mgr.spawn_group(3, faction="Bandit", location_name="The Camp")
+        mgr.spawn_group(3, faction="Military", location_name="Military Base")
 
         # give the player a starting loadout: 1x Makarov and 1x Gasmask
         self.player.inventory.add(Makarov())
@@ -230,17 +241,11 @@ class Game:
             return
 
         # Custom dialogue per role/faction
-        # If Sidorovich (informational only)
-        if target.name == 'Sidorovich':
-            print(Fore.CYAN + "Sidorovich says: 'What are you standing there for? I don't give credit!'")
-            # end dialogue (no numeric choices expected)
-            self.active_dialogue = None
-            self.current_convo = None
-            return
+        # Informational NPCs: no special legendary trader handling
 
         # Guards
         if target.name.startswith('Guard') or (getattr(target, 'faction', None) == 'Loner' and 'Guard' in target.name):
-            print(Fore.CYAN + "{0} says: 'Move along, Stalker. Sidorovich is waiting inside.'".format(target.name))
+            print(Fore.CYAN + "{0} says: 'Move along, Stalker.'".format(target.name))
             self.current_convo = None
             return
 
@@ -257,7 +262,7 @@ class Game:
         if faction in ('Loner', 'Trader'):
             # Friendly or informational NPCs: give flavor and do not set current_convo
             if faction == 'Loner':
-                print(Fore.CYAN + f"{target.name} says: 'Watch out for the anomalies in the Ruins.'")
+                print(Fore.CYAN + f"{target.name} says: 'Watch out for the anomalies nearby.'")
             else:
                 print(Fore.CYAN + f"{target.name} says: '{target.talk()}'")
             self.active_dialogue = None
@@ -292,7 +297,18 @@ class Game:
         feed = self.engine.pda.dump()
         # Print the last `lines` entries (most recent)
         for l in feed[-lines:]:
-            print(l)
+            # Color-code: anomalies (cyan), combat (red), loot (green)
+            try:
+                if 'ANOMALY:' in l:
+                    print(Fore.CYAN + l)
+                elif 'Skirmish:' in l or 'shoots ' in l or "fires at" in l or 'hits ' in l:
+                    print(Fore.RED + l)
+                elif 'found' in l or 'Looted' in l or 'found a' in l:
+                    print(Fore.GREEN + l)
+                else:
+                    print(l)
+            except Exception:
+                print(l)
 
     # NOTE: death handling consolidated into SimulationEngine.handle_death
 

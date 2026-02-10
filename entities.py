@@ -168,6 +168,24 @@ class NPC(Entity):
         self.is_stationary = getattr(self, 'is_stationary', False)
         # whether this NPC will actively attack the player on sight
         self.is_hostile_to_player = False
+        # preferred home shelter (can be set by EntityManager when spawning)
+        self.home_shelter = None
+        # retaliation / combat bookkeeping
+        self.pending_target = None
+        # kill count
+        self.kills = 0
+        # rest & goal-oriented planning
+        self.rest_timer = 0
+        self.current_goal = None
+        self.goal_ticks = 0
+        # patrol support: list of location names and index
+        self.patrol_route = []
+        self.patrol_index = 0
+        self.is_patrolling = False
+        # track last health for break-contact detection
+        self.last_health = getattr(self, 'health', 100)
+        # record hostile actions initiated by this NPC (store target faction names)
+        self.hostile_actions = set()
         # Small chance to spawn with a basic consumable so looting feels rewarding
         try:
             if random.random() < 0.5:
@@ -181,9 +199,17 @@ class NPC(Entity):
         except Exception:
             pass
 
-    def decide_action(self, zone_map: ZoneMap) -> Optional[Action]:
+    def decide_action(self, zone_map: ZoneMap, pda_feed=None) -> Optional[Action]:
         # Death check
         if getattr(self, 'health', 0) <= 0:
+            return Action.IDLE
+
+        # If resting inside home shelter, remain and decrement rest timer
+        if getattr(self, 'rest_timer', 0) > 0 and getattr(self, 'home_shelter', None) and getattr(self.location, 'name', None) == getattr(self.home_shelter, 'name', None):
+            try:
+                self.rest_timer = max(0, int(self.rest_timer) - 1)
+            except Exception:
+                self.rest_timer = 0
             return Action.IDLE
 
         # Stationary NPCs (guards, traders) remain idle
@@ -195,14 +221,24 @@ class NPC(Entity):
             return None
 
         # Emergency: wounded NPCs strongly prefer moving toward shelter
-        if self.health < 50:
-            if random.random() < 0.8:
+        if self.health < 50 or getattr(self, 'rads', 0.0) > 2.0:
+            if random.random() < 0.9:
+                # prefer returning to a faction-specific home shelter if set
+                home = getattr(self, 'home_shelter', None)
+                if home and getattr(home, 'name', None) != getattr(self.location, 'name', None):
+                    path = zone_map.find_path(self.location.name, home.name)
+                    if path and len(path) > 1:
+                        next_step_name = path[1]
+                        dest = zone_map.get_location(next_step_name)
+                        if dest:
+                            self.location = dest
+                            return Action.MOVE_TOWARDS_SHELTER
                 # immediate move into adjacent shelter if present
                 for neighbor in self.location.get_neighbors():
                     if getattr(neighbor, 'is_shelter', False):
                         self.location = neighbor
                         return Action.MOVE_SHELTER
-                # otherwise attempt to path toward the nearest shelter
+                # otherwise attempt to find any shelter in the map
                 for name, loc in zone_map.locations.items():
                     if getattr(loc, 'is_shelter', False):
                         path = zone_map.find_path(self.location.name, name)
@@ -214,10 +250,99 @@ class NPC(Entity):
                                 return Action.MOVE_TOWARDS_SHELTER
         # Location-based weighted behavior
         in_shelter = getattr(self.location, 'is_shelter', False)
+        # Autonomous consumption of healing/rad items
+        try:
+            if getattr(self, 'health', 0) < 70:
+                med = self.inventory.get_item_by_name('Medkit')
+                if med:
+                    try:
+                        msg = med.use(self)
+                    except Exception:
+                        msg = None
+                    try:
+                        self.inventory.remove(med)
+                    except Exception:
+                        pass
+                    if pda_feed:
+                        pda_feed.log(f"{self.name} used {med.name} (Emergency Recovery)")
+                    return Action.IDLE
+        except Exception:
+            pass
+        try:
+            if getattr(self, 'rads', 0.0) > 2.0:
+                vod = self.inventory.get_item_by_name('Vodka')
+                if vod:
+                    try:
+                        msg = vod.use(self)
+                    except Exception:
+                        msg = None
+                    try:
+                        self.inventory.remove(vod)
+                    except Exception:
+                        pass
+                    if pda_feed:
+                        pda_feed.log(f"{self.name} used {vod.name} (Emergency Recovery)")
+                    return Action.IDLE
+        except Exception:
+            pass
         roll = random.random()
+        # PATROL: if assigned a patrol route, move between nodes without search delay
+        if getattr(self, 'is_patrolling', False) and self.patrol_route:
+            try:
+                target_name = self.patrol_route[self.patrol_index % len(self.patrol_route)]
+                if getattr(self.location, 'name', None) == target_name:
+                    # arrived: advance index for next tick
+                    self.patrol_index = (self.patrol_index + 1) % len(self.patrol_route)
+                    return Action.IDLE
+                # move along path toward patrol node
+                path = zone_map.find_path(self.location.name, target_name)
+                if path and len(path) > 1:
+                    next_step_name = path[1]
+                    dest = zone_map.get_location(next_step_name)
+                    if dest:
+                        self.location = dest
+                        return Action.MOVE_RANDOM
+            except Exception:
+                pass
+
+        # GOAL PERSISTENCE: if we have a committed goal, follow it for goal_ticks
+        if getattr(self, 'current_goal', None) and getattr(self, 'goal_ticks', 0) > 0:
+            # Panic override: if HP < 30% (of assumed 100), abandon goal
+            try:
+                if getattr(self, 'health', 0) < 30:
+                    self.current_goal = None
+                    self.goal_ticks = 0
+                else:
+                    # follow scavenge target
+                    goal = self.current_goal
+                    if goal and goal.get('type') == 'scavenge':
+                        target_name = goal.get('target')
+                        if getattr(self.location, 'name', None) == target_name:
+                            # arrived: attempt scavenge
+                            self.goal_ticks = max(0, int(self.goal_ticks) - 1)
+                            return Action.SCAVENGE
+                        path = zone_map.find_path(self.location.name, target_name)
+                        if path and len(path) > 1:
+                            next_step_name = path[1]
+                            dest = zone_map.get_location(next_step_name)
+                            if dest:
+                                self.location = dest
+                                self.goal_ticks = max(0, int(self.goal_ticks) - 1)
+                                return Action.MOVE_TOWARDS_SHELTER
+                    # decrement ticks as a fallback
+                    self.goal_ticks = max(0, int(self.goal_ticks) - 1)
+                    if self.goal_ticks <= 0:
+                        self.current_goal = None
+                    return Action.IDLE
+            except Exception:
+                self.current_goal = None
+                self.goal_ticks = 0
         if in_shelter:
             # Shelter weights: Scavenge 70%, Idle 20%, Move 10%
             if roll < 0.7:
+                # commit to scavenge for 5 ticks
+                self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
+                self.goal_ticks = 5
                 return Action.SCAVENGE
             elif roll < 0.9:
                 return Action.IDLE
@@ -227,10 +352,48 @@ class NPC(Entity):
         else:
             # Wild weights: Scavenge 60%, Idle 25%, Move 15%
             if roll < 0.6:
-                return Action.SCAVENGE
+                # choose target hotspots and commit to a scavenge goal
+                targets = ['Factory', 'Field']
+                best_path = None
+                best_target = None
+                for t in targets:
+                    path = zone_map.find_path(self.location.name, t)
+                    if path and len(path) > 1:
+                        if best_path is None or len(path) < len(best_path):
+                            best_path = path
+                            best_target = t
+                if best_target:
+                    self.current_goal = {'type': 'scavenge', 'target': best_target}
+                    self.goal_ticks = 5
+                    # move one step toward target immediately
+                    next_step_name = best_path[1]
+                    dest = zone_map.get_location(next_step_name)
+                    if dest:
+                        self.location = dest
+                        return Action.MOVE_TOWARDS_SHELTER
+                    return Action.SCAVENGE
+                else:
+                    self.current_goal = None
+                    self.goal_ticks = 0
+                    return Action.SCAVENGE
             elif roll < 0.85:
                 return Action.IDLE
             else:
+                # prefer moving toward scavenging hotspots (Factory or Field)
+                targets = ['Factory', 'Field']
+                best_path = None
+                for t in targets:
+                    path = zone_map.find_path(self.location.name, t)
+                    if path and len(path) > 1:
+                        if best_path is None or len(path) < len(best_path):
+                            best_path = path
+                if best_path and len(best_path) > 1:
+                    next_step_name = best_path[1]
+                    dest = zone_map.get_location(next_step_name)
+                    if dest:
+                        self.location = dest
+                        return Action.MOVE_TOWARDS_SHELTER
+                # fallback: random move
                 moved = self.move()
                 return Action.MOVE_RANDOM if moved else Action.IDLE
 
@@ -247,10 +410,10 @@ class NPC(Entity):
                     pass
         # apply damage directly here is avoided; caller should apply and log
         return dmg
-    
+
+
 class Corpse:
-    """" A simple class to represent a corpse left behind by a dead entity. 
-    This can be used for scavenging and looting mechanics. """
+    """A simple class to represent a corpse left behind by a dead entity."""
     def __init__(self, name: str, items: List[Item]):
         self.name = f"Corpse of {name}"
         self.items = items

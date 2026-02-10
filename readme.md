@@ -70,7 +70,7 @@ Notes:
 	- `check_anomaly(entity, pda_feed)` — probabilistic anomalies that may damage entities.
 
 Auxiliary:
-- `test_smoke.py` — a simple non-interactive smoke test used during development.
+- `run_heartbeat.py` — non-interactive A-Life heartbeat runner used for simulation validation.
 
 ---
 
@@ -103,8 +103,8 @@ Auxiliary:
 ---
 
 ## Developer tips & debugging
-- To reproduce deterministic behavior for testing, seed Python's RNG (`random.seed(123)`) early (e.g., at top of `main.py`).
-- Use `test_smoke.py` to run short automated checks without entering the REPL.
+ - To reproduce deterministic behavior for testing, seed Python's RNG (`random.seed(123)`) early (e.g., at top of `main.py`).
+ - Use `run_heartbeat.py` for short non-interactive simulation runs and validation.
 - To inspect NPC state, add temporary printouts in `SimulationEngine.tick()` or use breakpoints in a debugger.
 
 ## Example edits (quick recipes)
@@ -118,10 +118,10 @@ Auxiliary:
 ---
 
 ## Tests & automation
-- Run the smoke test included during development:
+- Run the heartbeat simulation for non-interactive validation:
 
 ```bash
-python test_smoke.py
+python run_heartbeat.py
 ```
 
 For CI or more robust testing, consider adding `unittest` or `pytest` suites that seed RNG and assert deterministic outcomes.

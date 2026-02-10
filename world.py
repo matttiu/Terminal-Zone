@@ -28,6 +28,7 @@ class Location:
     radiation: float = 0.0
     anomaly_risk: float = 0.0
     is_shelter: bool = False
+    owner: str = None
     neighbors: Dict[str, "Location"] = field(default_factory=dict)
     corpses: List["Corpse"] = field(default_factory=list)
     
