@@ -1,59 +1,88 @@
+import sys
+import datetime
 from main import Game
 from colorama import Fore, Style, init
 
 init(autoreset=True)
 
-if __name__ == '__main__':
+def run_deep_audit(ticks=200):
     game = Game()
     engine = game.engine
-    TICKS = 50
+    pda = engine.pda
     
-    print(f'\n{Fore.CYAN}{Style.BRIGHT}--- STALKER A-LIFE V2: DIPLOMACY & PATROLS ---')
-    print(f'{Fore.WHITE}New Features: Neutrality, Rest Timers, Goals, and Checkpoints\n')
-
-    last_printed_idx = 0
-
-    for i in range(1, TICKS + 1):
-        # 1. Capture State for Delta Tracking
-        pre_states = {n.name: {"loc": n.location.name, "hp": n.health, "goal": getattr(n, 'current_goal', 'None')} for n in engine.npcs}
-        
-        engine.tick()
-
-        all_logs = engine.pda.dump()
-        new_logs = all_logs[last_printed_idx:]
-        
-        print(f"\n{Fore.YELLOW}--- TICK {i} ---")
-        
-        # 2. Show the "Gears" of the new Logic
-        for n in engine.npcs:
-            if n.health <= 0: continue
+    # Generate a unique filename using the current time
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    log_file = f"zone_audit_{timestamp}.txt"
+    
+    try:
+        with open(log_file, "w", encoding="utf-8") as f:
+            header = [
+                "="*60,
+                f"ZONE BLACK BOX: {ticks} TICK DEEP SIMULATION",
+                f"FILE: {log_file}",
+                f"INITIAL STALKER COUNT: {len(engine.npcs)}",
+                "="*60,
+                "\n"
+            ]
             
-            # Show Rest/Patrol Status
-            rest = getattr(n, 'rest_timer', 0)
-            if rest > 0:
-                print(f"{Fore.BLUE}[RESTING] {n.name} at {n.location.name} ({rest} ticks left)")
+            for line in header:
+                print(Fore.CYAN + line)
+                f.write(line + "\n")
+
+            for i in range(1, ticks + 1):
+                engine.tick()
+                current_tick_prefix = f"T{i}:"
+                
+                # 1. POPULATION SNAPSHOT (Every 25 Ticks)
+                if i % 25 == 0 or i == 1:
+                    alive = [n for n in engine.npcs if getattr(n, 'health', 0) > 0]
+                    status_header = f"\n[T{i:03}] --- STATUS: {len(alive)} STALKERS ACTIVE ---\n"
+                    print(Fore.YELLOW + status_header)
+                    f.write(status_header)
+                    
+                    for n in alive:
+                        loc = getattr(n.location, 'name', 'Unknown')
+                        goal = getattr(n, 'current_goal', 'Idle')
+                        n_line = f"  > {n.name:<18} | {n.faction:<8} | @ {loc:<12} | Goal: {goal}\n"
+                        print(n_line, end="")
+                        f.write(n_line)
+
+                # 2. CAPTURE LOGS FROM pda.feed
+                if hasattr(pda, 'feed'):
+                    this_tick_logs = [line for line in pda.feed if line.startswith(current_tick_prefix)]
+                    for log in this_tick_logs:
+                        f.write(f"[LOG] {log}\n")
+                        
+                        if any(x in log.lower() for x in ["skirmish", "retaliates", "shoots", "fires"]):
+                            print(Fore.RED + f"  [COMBAT] {log}")
+                        elif "found a" in log.lower():
+                            print(Fore.GREEN + f"  [LOOT]   {log}")
+                        elif "died" in log.lower():
+                            print(Fore.MAGENTA + f"  [DEATH]  {log}")
+                        else:
+                            print(Style.DIM + f"           {log}")
+
+            # --- FINAL POST-MORTEM ---
+            footer = "\n" + "="*60 + "\nFINAL ZONE SUMMARY\n" + "="*60 + "\n"
+            print(Fore.CYAN + footer)
+            f.write(footer)
             
-            # Show Goal Persistence
-            old_goal = pre_states[n.name]['goal']
-            new_goal = getattr(n, 'current_goal', 'None')
-            if old_goal != new_goal:
-                print(f"{Fore.MAGENTA}[NEW GOAL] {n.name}: {new_goal}")
+            survivors = [n for n in engine.npcs if getattr(n, 'health', 0) > 0]
+            for s in survivors:
+                inv = [it.name for it in s.inventory.items] if hasattr(s, 'inventory') else ["Empty"]
+                s_detail = f"SURVIVOR: {s.name:<18} | HP: {s.health:<3} | Gear: {', '.join(inv)}\n"
+                print(Fore.GREEN + s_detail, end="")
+                f.write(s_detail)
 
-        # 3. Enhanced PDA Output
-        for line in new_logs:
-            if "neutral" in line.lower() or "ignored" in line.lower():
-                print(f"{Fore.WHITE}{Style.DIM}{line}") # See the diplomacy working
-            elif "bolt" in line.lower():
-                print(f"{Fore.CYAN}{line}") # See the anomaly detection
-            elif "skirmish" in line.lower():
-                print(f"{Fore.RED}{line}")
-            elif "found" in line.lower():
-                print(f"{Fore.GREEN}{line}")
-            else:
-                print(line)
+        print(f"\n{Fore.YELLOW}AUDIT COMPLETE. Saved to: {log_file}")
+        input("Press ENTER to close the terminal.")
 
-        last_printed_idx = len(all_logs)
+    except PermissionError:
+        print(f"\n{Fore.RED}CRITICAL: Access Denied. Is '{log_file}' open in another app?")
+        input("Close the file and press ENTER to try again...")
+    except Exception as e:
+        print(f"\n{Fore.RED}UNEXPECTED ERROR: {e}")
+        input("Press ENTER to exit...")
 
-    # FINAL AUDIT (Keep your existing world wealth/kill logic here)
-    print(f"\n{Fore.YELLOW}=== SIMULATION COMPLETE ===")
-    input("Press ENTER to review the final data...")
+if __name__ == '__main__':
+    run_deep_audit(200)
