@@ -156,6 +156,15 @@ class ZoneMap:
                     queue.append(new_path)
         return None
 
+    def get_path(self, start: str, goal: str) -> Optional[List[str]]:
+        """Alias/explicit BFS for NPC navigation.
+
+        Returns the list of node names from `start` to `goal`, or None.
+        This is provided as a clearer API for NPC movement code.
+        """
+        # Reuse find_path logic but keep API independent in case we change heuristics
+        return self.find_path(start, goal)
+
     def display_map(self, current_location_name: str, player_faction: str = 'Loner') -> None:
         """Display a concise relative map using BFS distances.
 
@@ -171,7 +180,11 @@ class ZoneMap:
         the node owner is Military and provoked flag set.
         """
         try:
-            cur = self.get_location(current_location_name)
+            loc = self.get_location(current_location_name)
+            if not loc:
+                print(Fore.YELLOW + "Syncing local map coordinates...")
+                return
+            cur = loc
             # allow player_faction to be a Player object
             player_obj = None
             player_fac = None

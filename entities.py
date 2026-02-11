@@ -3,17 +3,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 import random
 from world import Location, ZoneMap
-from items import Item
-try:
-    from items import Weapon
-except Exception:
-    Weapon = None
-try:
-    from items import Medkit, Vodka, Bullet
-except Exception:
-    Medkit = None
-    Vodka = None
-    Bullet = None
+from items import Item, Weapon, Medkit, Vodka, Bullet
 import uuid
 from enum import IntEnum
 
@@ -165,14 +155,19 @@ class NPC(Entity):
     describing what it did (useful for logging).
     """
 
-    uid: str = field(default_factory=lambda: str(uuid.uuid4()))
-    is_stationary: bool = False
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # unique id for engine bookkeeping
         self.uid = getattr(self, 'uid', str(uuid.uuid4()))
         self.is_stationary = getattr(self, 'is_stationary', False)
+        # Role / state system
+        self.role = kwargs.get('role', getattr(self, 'role', 'STALKER'))
+        self.state = kwargs.get('state', getattr(self, 'state', 'IDLE'))
+        self.home_node = kwargs.get('home_node', getattr(self, 'home_node', None))
+        self.goal_node = kwargs.get('goal_node', getattr(self, 'goal_node', None))
+        self.squad_id = kwargs.get('squad_id', getattr(self, 'squad_id', None))
+        # guard helper
+        self._returning_home = False
         # whether this NPC will actively attack the player on sight
         self.is_hostile_to_player = False
         # preferred home shelter (can be set by EntityManager when spawning)
@@ -194,17 +189,98 @@ class NPC(Entity):
         # record hostile actions initiated by this NPC (store target faction names)
         self.hostile_actions = set()
         # Small chance to spawn with a basic consumable so looting feels rewarding
-        try:
-            if random.random() < 0.5:
-                starter = random.choice([Medkit, Vodka, Bullet])
-                if starter is not None:
-                    # bullets require a count parameter
-                    if starter is Bullet:
+        if random.random() < 0.5:
+            starter = random.choice([Medkit, Vodka, Bullet])
+            if starter is not None:
+                # bullets require a count parameter
+                if starter is Bullet:
+                    try:
                         self.inventory.add(Bullet(6))
-                    else:
+                    except Exception:
+                        pass
+                else:
+                    try:
                         self.inventory.add(starter())
-        except Exception:
-            pass
+                    except Exception:
+                        pass
+
+    def move(self, zone_map: "ZoneMap") -> bool:
+        """Role-driven movement for NPCs.
+
+        - TRADER: never moves
+        - GUARD: 90% chance to stay at `home_node`; 10% chance to visit a neighbor and return
+        - STALKER: if `goal_node` set, step toward it using `zone_map.get_path()`; else 20% chance to move randomly
+        """
+        if not getattr(self, 'location', None):
+            return False
+        role = getattr(self, 'role', 'STALKER')
+        # TRADERS do not move
+        if role == 'TRADER' or role == 'Trader':
+            return False
+
+        # GUARDS prefer to stay at home_node
+        if role == 'GUARD' or role == 'Guard':
+            home = getattr(self, 'home_node', None)
+            # If currently off-home and flagged to return, go back
+            if getattr(self, '_returning_home', False) and home:
+                dest = zone_map.get_location(home)
+                if dest:
+                    self.location = dest
+                self._returning_home = False
+                return True
+
+            # If at home, 90% chance to stay
+            if home and getattr(self.location, 'name', None) == home:
+                if random.random() < 0.9:
+                    return False
+                # else visit a random neighbor
+                neighs = self.location.get_neighbors()
+                if not neighs:
+                    return False
+                dest = random.choice(neighs)
+                self.location = dest
+                # mark to return next tick
+                self._returning_home = True
+                return True
+            else:
+                # If not at home, attempt to go home most of the time
+                if home:
+                    dest = zone_map.get_location(home)
+                    if dest:
+                        self.location = dest
+                        return True
+                # fallback random move
+                neighs = self.location.get_neighbors()
+                if not neighs:
+                    return False
+                self.location = random.choice(neighs)
+                return True
+
+        # STALKERS
+        if role == 'STALKER' or role == 'Loner' or role == 'Stalker':
+            goal = getattr(self, 'goal_node', None)
+            if goal:
+                # use zone_map.get_path which returns a list of names
+                try:
+                    path = zone_map.get_path(getattr(self.location, 'name', None), goal)
+                except Exception:
+                    path = None
+                if path and len(path) > 1:
+                    next_step = path[1]
+                    dest = zone_map.get_location(next_step)
+                    if dest:
+                        self.location = dest
+                        return True
+                    return False
+                return False
+            else:
+                if random.random() < 0.2:
+                    neighs = self.location.get_neighbors()
+                    if not neighs:
+                        return False
+                    self.location = random.choice(neighs)
+                    return True
+                return False
 
     def decide_action(self, zone_map: ZoneMap, pda_feed=None) -> Optional[Action]:
         # Death check
@@ -354,7 +430,7 @@ class NPC(Entity):
             elif roll < 0.9:
                 return Action.IDLE
             else:
-                moved = self.move()
+                moved = self.move(zone_map)
                 return Action.MOVE_RANDOM if moved else Action.IDLE
         else:
             # Wild weights: Scavenge 60%, Idle 25%, Move 15%
@@ -401,7 +477,7 @@ class NPC(Entity):
                         self.location = dest
                         return Action.MOVE_TOWARDS_SHELTER
                 # fallback: random move
-                moved = self.move()
+                moved = self.move(zone_map)
                 return Action.MOVE_RANDOM if moved else Action.IDLE
 
     def fire_at_player(self, player: Entity) -> int:

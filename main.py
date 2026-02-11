@@ -1,5 +1,5 @@
 import time
-import os
+import sys
 from colorama import Fore, Style, init
 
 init(autoreset=True)
@@ -7,18 +7,52 @@ init(autoreset=True)
 from world import ZoneMap, Location
 from entities import Player, NPC
 from systems import SimulationEngine, EntityManager
+import spawns
 from items import Medkit, Vodka, Artifact, Makarov, Gasmask, Bullet, Weapon
 import mechanics
 import random
+
+
+# Persistent session logging removed to optimize runtime I/O.
+
+
+# MIRROR NODES: Connect exit names to entrance names in different maps
+MIRROR_NODES = {
+    'Checkpoint': 'South Checkpoint',   # Cordon -> Garbage
+    'South Checkpoint': 'Checkpoint',   # Garbage -> Cordon
+    'Northern Checkpoint': 'South Exit' # Garbage -> Rostok (Example)
+}
 
 
 class Game:
     def __init__(self):
         print(Fore.GREEN + "--- INITIALIZING SYSTEM: TERMINAL ZONE ---")
         print(Fore.YELLOW + "A-Life Heartbeat: ACTIVE\n")
-        # Load initial map and create engine + player dynamically
+
+        # Create a universal SimulationEngine registry before loading maps
         self.map = None
+        self.engine = SimulationEngine([], None)
+        # Seed both known maps into the single engine (best-effort)
+        try:
+            import importlib
+            cmod = importlib.import_module('maps.cordon')
+            cordon_map = cmod.get_map()
+            spawns.seed(self.engine, cordon_map, 'cordon')
+        except Exception:
+            pass
+        try:
+            import importlib
+            gmod = importlib.import_module('maps.garbage')
+            garbage_map = gmod.get_map()
+            spawns.seed(self.engine, garbage_map, 'garbage')
+        except Exception:
+            pass
+
+        # Now load the player's starting map (engine.zone_map will be set by load_map)
         self.load_map('cordon')
+
+        # track last PDA feed length so we can append only new lines to session log
+        self._pda_last_len = 0
 
         # create player and place at a sensible start (rookie village if present)
         start_loc = None
@@ -27,7 +61,6 @@ class Game:
         except Exception:
             start_loc = None
         if not start_loc:
-            # fallback to first available location
             try:
                 start_loc = next(iter(self.map.locations.values()))
             except Exception:
@@ -36,16 +69,10 @@ class Game:
         self.player = Player('You', location=start_loc)
         self.player.faction = 'Loner'
         self.player.level_name = 'cordon'
-
-        # initialize the simulation engine (start with empty NPC list)
-        self.engine = SimulationEngine([], self.map)
         # let engine know about the player for skirmishes
         self.engine.player = self.player
         # track active dialogue state for number-key dialog choices
         self.active_dialogue = None
-
-        # NOTE: No NPCs are spawned at init for this phase. Use EntityManager.spawn_group
-        # explicitly later if needed.
 
         # give the player a starting loadout: 1x Makarov and 1x Gasmask
         try:
@@ -64,72 +91,20 @@ class Game:
         # track a lightweight conversation pointer (used to avoid location-lock issues)
         self.current_convo = None
 
-    def load_map(self, map_name: str, came_from: str = None):
-        """Load a map module from `maps.<map_name>` and set up `self.map`.
-
-        If a `came_from` level is provided, attempt to place the player at the
-        location in the new map that transitions back to `came_from`.
-        """
-        import importlib
-        try:
-            mod = importlib.import_module(f"maps.{map_name}")
-            new_map = mod.get_map()
-        except Exception as e:
-            print(Fore.RED + f"Failed to load map '{map_name}': {e}")
-            return None
-        self.map = new_map
-        # Ensure no NPCs persist across map loads for this phase
-        try:
-            if getattr(self, 'engine', None) and getattr(self.engine, 'npcs', None) is not None:
-                self.engine.npcs.clear()
-        except Exception:
-            pass
-        # Clear terminal and show atmospheric synchronization beat
-        try:
-            os.system('cls' if os.name == 'nt' else 'clear')
-            print(Fore.CYAN + f"\n--- SYNCHRONIZING PDA: {map_name.upper()} SECTOR ---")
-            time.sleep(0.7)
-        except Exception:
-            pass
-        # update engine reference if present
-        try:
-            if getattr(self, 'engine', None):
-                self.engine.zone_map = self.map
-        except Exception:
-            pass
-
-        # relocate player if player exists: prefer the transition node back to came_from
-        if getattr(self, 'player', None):
-            entry = None
-            if came_from:
-                for loc in self.map.locations.values():
-                    if getattr(loc, 'transition_to', None) == came_from:
-                        entry = loc
-                        break
-            if not entry:
-                # prefer a shelter
-                for loc in self.map.locations.values():
-                    if getattr(loc, 'is_shelter', False):
-                        entry = loc
-                        break
-            if not entry:
-                try:
-                    entry = next(iter(self.map.locations.values()))
-                except Exception:
-                    entry = None
-            if entry:
-                self.player.location = entry
-            self.player.level_name = map_name
-        return self.map
-
     def look(self):
         loc = self.player.location
-        print(f"DEBUG: Engine has {len(self.engine.npcs)} NPCs total")
+        print(f"DEBUG: {len(self.engine.npcs)} NPCs simulating in the Zone.")
         print(f"{Fore.CYAN}{loc.name}{Style.RESET_ALL}: {loc.description}")
         print('Neighbors:', ', '.join(loc.neighbors.keys()))
         # Existing NPC display logic (match engine by location name)
-        present = [n for n in self.engine.npcs if n.location and getattr(n.location, 'name', None) == loc.name]
-        formatted = [f"{n.name} [{getattr(n,'faction','unknown')}]" for n in present]
+        present = [n for n in self.engine.npcs if n.location and getattr(n.location, 'name', None) == loc.name and getattr(n, 'level_name', None) == getattr(self.player, 'level_name', None)]
+        formatted = []
+        for n in present:
+            role = getattr(n, 'role', None)
+            squad = '(Squad)' if getattr(n, 'squad_id', None) else ''
+            faction = getattr(n, 'faction', 'unknown')
+            tag = f" [{role}]" if role else f" [{faction}]"
+            formatted.append(f"{n.name}{tag} {squad}".strip())
         print(Fore.WHITE + "NPCs here: " + (", ".join(formatted) if formatted else "None"))
         # Dedicated corpses display (bright and impossible to miss)
         if loc.corpses and len(loc.corpses) > 0:
@@ -154,8 +129,18 @@ class Game:
             new_loc = available_moves[target_key]
             self.player.location = new_loc
             print(Fore.GREEN + f"You move to {new_loc.name}")
-            # Call tick to advance the world
-            self.engine.tick()
+            # Call tick to advance the world (engine-level)
+            try:
+                self.engine.tick()
+            except Exception:
+                try:
+                    self.tick()
+                except Exception:
+                    pass
+            try:
+                print(f"DEBUG: Turn {self.engine.turn} complete. Pop: {len(self.engine.npcs)}")
+            except Exception:
+                pass
             mechanics.process_environment(self.player, self.engine.pda)
             mechanics.check_anomaly(self.player, self.engine.pda)
             # moving resets per-location scavenge attempt counters
@@ -197,16 +182,90 @@ class Game:
                 hp_label = f" (HP: {getattr(n,'health',0)})"
                 loot_count = len(getattr(n, 'inventory').items) if getattr(n, 'inventory', None) else 0
                 loot_label = f" (Loot: {loot_count} items)" if loot_count > 0 else ""
-                out.append(f"{n.name} [{getattr(n,'faction','unknown')}]" + hp_label + loot_label)
+                role = getattr(n, 'role', None)
+                squad = ' (Squad)' if getattr(n, 'squad_id', None) else ''
+                faction = getattr(n, 'faction', 'unknown')
+                tag = f" [{role}]" if role else f" [{faction}]"
+                out.append(f"{n.name}{tag}{squad}" + hp_label + loot_label)
             print('Presence: ' + ', '.join(out))
         else:
             print('Presence: None')
+
+    def tick(self) -> None:
+        """Advance the engine and persist any new PDA lines to the session log."""
+        try:
+            self.engine.tick()
+        except Exception:
+            try:
+                # fallback: ensure engine still advances
+                if hasattr(self.engine, 'turn'):
+                    self.engine.turn += 1
+            except Exception:
+                pass
+        # Advance PDA pointer without writing to disk (persistent logging removed)
+        try:
+            feed = getattr(self.engine.pda, 'feed', []) or []
+            self._pda_last_len = len(feed)
+        except Exception:
+            pass
+        try:
+            sys.stdout.flush()
+        except Exception:
+            pass
+
+    def load_map(self, map_name: str, came_from: str = None) -> None:
+        """Load a map by name from the maps package and attach it to the engine.
+        Minimal loader to ensure initialization and transitions work for tests.
+        """
+        try:
+            import importlib
+            mod = importlib.import_module(f'maps.{map_name}')
+            zm = mod.get_map()
+            self.map = zm
+            # ensure engine knows the active zone map
+            try:
+                self.engine.zone_map = zm
+                # ensure a PopulationManager exists for the newly attached zone
+                try:
+                    if getattr(self.engine, 'pop_manager', None) is None:
+                        from systems import PopulationManager
+                        self.engine.pop_manager = PopulationManager(self.engine, self.engine.zone_map)
+                except Exception:
+                    pass
+            except Exception:
+                pass
+            # if player exists but has no location, place them sensibly
+            try:
+                if getattr(self, 'player', None) and getattr(self.player, 'location', None) is None:
+                    loc = None
+                    try:
+                        loc = zm.get_location('Rookie Village')
+                    except Exception:
+                        pass
+                    if not loc:
+                        try:
+                            loc = next(iter(zm.locations.values()))
+                        except Exception:
+                            loc = None
+                    if loc:
+                        self.player.location = loc
+            except Exception:
+                pass
+            # set player's level tag
+            try:
+                if getattr(self, 'player', None):
+                    self.player.level_name = map_name
+            except Exception:
+                pass
+        except Exception as e:
+            print(Fore.RED + f'Failed to load map {map_name}: {e}')
 
     def scavenge(self) -> None:
         loc = self.player.location
         if not hasattr(loc, 'scavenge'):
             print('Nothing to scavenge here.')
             return
+
         # per-location attempt limit: max 3 attempts per location per player-turn
         loc_key = loc.name
         attempts = self.scavenge_attempts.get(loc_key, 0)
@@ -218,22 +277,7 @@ class Game:
         self.scavenge_attempts[loc_key] = attempts + 1
 
         item = loc.scavenge()
-        if not item:
-            # failure -> increase pity (scavenge_luck)
-            self.player.scavenge_luck = min(0.5, self.player.scavenge_luck + 0.05)
-            # small chance to grant a consolation artifact according to pity
-            if random.random() < self.player.scavenge_luck:
-                cons = Artifact(artifact_value=50)
-                added = self.player.inventory.add(cons)
-                if added:
-                    print(Fore.GREEN + f'You found: {cons.name} (pity)')
-                    # reset luck after a success
-                    self.player.scavenge_luck = 0.10
-                else:
-                    print(Fore.YELLOW + f'You found {cons.name} but cannot carry it (too heavy)')
-            else:
-                print('You search but find nothing.')
-        else:
+        if item:
             # success -> reset pity and give item
             self.player.scavenge_luck = 0.10
             added = self.player.inventory.add(item)
@@ -241,9 +285,34 @@ class Game:
                 print(Fore.GREEN + f'You found: {item.name}')
             else:
                 print(Fore.YELLOW + f'You found {item.name} but cannot carry it (too heavy)')
+        else:
+            # failure -> increase pity (scavenge_luck)
+            self.player.scavenge_luck = min(0.5, self.player.scavenge_luck + 0.05)
+            if random.random() < self.player.scavenge_luck:
+                cons = Artifact(artifact_value=50)
+                added = self.player.inventory.add(cons)
+                if added:
+                    print(Fore.GREEN + f'You found: {cons.name} (pity)')
+                    self.player.scavenge_luck = 0.10
+                else:
+                    print(Fore.YELLOW + f'You found {cons.name} but cannot carry it (too heavy)')
+            else:
+                print('You search but find nothing.')
 
-        # consider scavenge a player action; advance world
-        self.engine.tick()
+        # Advance the world after scavenge action (always)
+        try:
+            self.engine.tick()
+        except Exception:
+            try:
+                self.tick()
+            except Exception:
+                pass
+
+        try:
+            print(f"DEBUG: Turn {getattr(self.engine, 'turn', 'unknown')} complete. Pop: {len(getattr(self.engine, 'npcs', []))}")
+        except Exception:
+            pass
+
         mechanics.process_environment(self.player, self.engine.pda)
         mechanics.check_anomaly(self.player, self.engine.pda)
 
@@ -369,15 +438,19 @@ class Game:
             pass
 
     def pda(self, lines: int = 15) -> None:
-        # Only pull PDA entries relevant to the player's current level
+        # Filter PDA entries to the current level only
         try:
-            cur_level = getattr(self.player, 'level_name', None)
+            lvl = getattr(self.player, 'level_name', None)
         except Exception:
-            cur_level = None
-        feed = self.engine.pda.dump(cur_level)
-        # Print the last `lines` entries (most recent)
+            lvl = None
+        if not lvl:
+            print('PDA: Static noise... No local signals detected.')
+            return
+        feed = self.engine.pda.dump(self.player.level_name)
+        if not feed:
+            print('PDA: Static noise... No local signals detected.')
+            return
         for l in feed[-lines:]:
-            # Color-code: anomalies (cyan), combat (red), loot (green)
             try:
                 if 'ANOMALY:' in l:
                     print(Fore.CYAN + l)
@@ -472,7 +545,7 @@ class Game:
                         pass
 
         # Advance world after firing
-        self.engine.tick()
+        self.tick()
         mechanics.process_environment(self.player, self.engine.pda)
         mechanics.check_anomaly(self.player, self.engine.pda)
 
@@ -535,38 +608,51 @@ class Game:
         print(Fore.GREEN + f'Sold {item.name} for {price} RU')
 
     def loot(self):
-        loc = self.player.location
-        corpses = loc.corpses  # ONLY show corpses at the player's current spot
-        if not corpses:
-            print("No corpses here to loot.")
-            return
-        print("Available corpses:")
-        for i, corpse in enumerate(corpses, 1):
-            print(f"{i}. {corpse.name}")
         try:
-            choice = int(input("Choose a corpse number: "))
-            if 1 <= choice <= len(corpses):
-                corpse = corpses[choice - 1]
-                # If there are no items, inform the player
-                if not corpse.items:
-                    print(Fore.YELLOW + "The corpse is empty.")
-                    return
-                # move items to player inventory and report each item looted
-                for item in list(corpse.items):
-                    if self.player.inventory.add(item):
-                        print(Fore.GREEN + f"Looted: {item.name}")
-                        corpse.items.remove(item)
+            loc = self.player.location
+            corpses = loc.corpses  # ONLY show corpses at the player's current spot
+            if not corpses:
+                print("No corpses here to loot.")
+                return
+            print("Available corpses:")
+            for i, corpse in enumerate(corpses, 1):
+                print(f"{i}. {corpse.name}")
+            try:
+                choice = int(input("Choose a corpse number: "))
+                if 1 <= choice <= len(corpses):
+                    corpse = corpses[choice - 1]
+                    # If there are no items, inform the player
+                    if not corpse.items:
+                        print(Fore.YELLOW + "The corpse is empty.")
+                        return
+                    # move items to player inventory and report each item looted
+                    for item in list(corpse.items):
+                        if self.player.inventory.add(item):
+                            print(Fore.GREEN + f"Looted: {item.name}")
+                            corpse.items.remove(item)
+                        else:
+                            print(Fore.YELLOW + f"Couldn't carry {item.name} (too heavy).")
+                            break
+                    if not corpse.items:
+                        corpses.pop(choice - 1)
                     else:
-                        print(Fore.YELLOW + f"Couldn't carry {item.name} (too heavy).")
-                        break
-                if not corpse.items:
-                    corpses.pop(choice - 1)
+                        print("Partially looted the corpse.")
                 else:
-                    print("Partially looted the corpse.")
-            else:
-                print("Invalid choice.")
-        except ValueError:
-            print("Invalid input.")
+                    print("Invalid choice.")
+            except ValueError:
+                print("Invalid input.")
+        finally:
+            try:
+                try:
+                    self.engine.tick()
+                except Exception:
+                    self.tick()
+            except Exception:
+                pass
+            try:
+                print(f"DEBUG: Turn {getattr(self.engine, 'turn', 'unknown')} complete. Pop: {len(getattr(self.engine, 'npcs', []))}")
+            except Exception:
+                pass
 
     def handle_dialogue_input(self, user_input: str) -> None:
         # Deprecated: keep for backwards-compat but forward to new handler
@@ -635,9 +721,77 @@ class Game:
             elif verb == 'look':
                 self.look()
             elif verb == 'move' and len(cmd) > 1:
-                # allow multi-word destinations and case-insensitive matching
-                target_name = " ".join(cmd[1:]).strip().lower()
-                self.move(target_name)
+                dest_name = ' '.join(cmd[1:])
+                # Attempt to move the player (prefer Player.move if available)
+                success = False
+                try:
+                    success = self.player.move(dest_name, self.map)
+                except Exception:
+                    try:
+                        success = self.move(dest_name)
+                    except Exception:
+                        success = False
+                if success:
+                    # CHECK FOR BORDER TRANSITION
+                    loc = self.player.location
+                    if hasattr(loc, 'transition_to') and loc.transition_to:
+                        new_level = loc.transition_to
+                        print(Fore.CYAN + f"\n--- LEAVING AREA: Loading {new_level.upper()} ---")
+
+                        # Dynamic Module Import for Maps
+                        import importlib
+                        try:
+                            m_mod = importlib.import_module(f'maps.{new_level}')
+                            # Update the game's active map
+                            self.map = m_mod.get_map()
+                            # Update engine map reference (use helper if present)
+                            try:
+                                if hasattr(self.engine, 'update_world_map'):
+                                    try:
+                                        self.engine.update_world_map(self.map)
+                                    except Exception:
+                                        self.engine.world_map = self.map
+                                else:
+                                    self.engine.world_map = self.map
+                            except Exception:
+                                self.engine.world_map = self.map
+
+                            # Re-sync player to the entry node of the new map.
+                            # Use a mirror table to map exit names to the proper entry
+                            try:
+                                target_node_name = MIRROR_NODES.get(loc.name, loc.name)
+                            except Exception:
+                                target_node_name = getattr(loc, 'name', None)
+
+                            new_loc = None
+                            try:
+                                if target_node_name:
+                                    new_loc = self.map.get_location(target_node_name)
+                            except Exception:
+                                new_loc = None
+
+                            if new_loc:
+                                self.player.location = new_loc
+                            else:
+                                # Fallback to a safe entry point if mirror fails
+                                try:
+                                    fallback = self.map.get_location('Checkpoint') or next(iter(self.map.locations.values()))
+                                    self.player.location = fallback
+                                except Exception:
+                                    pass
+
+                            print(Fore.GREEN + f"Arrived in {new_level.upper()}. PDA signal re-established.")
+                        except Exception as e:
+                            print(Fore.RED + f"CRITICAL: Sector transition failed: {e}")
+
+                # ALWAYS tick the engine to keep A-Life moving during transitions
+                try:
+                    self.engine.tick()
+                except Exception:
+                    try:
+                        self.tick()
+                    except Exception:
+                        pass
             elif verb == 'scavenge':
                 self.scavenge()
             elif verb == 'status':
@@ -674,7 +828,7 @@ class Game:
             elif verb == 'loot':
                 self.loot()
             elif verb == 'help':
-                print('Commands: look, move <Name>, scavenge, status, pda, buy <item>, sell <item>, loot, inv, quit')
+                print('Commands: look, move <Name>, scavenge, status, pda, buy <item>, sell <item>, loot, inv, use <item>, talk <npc>, fire <npc>, map, help, quit')
             else:
                 print('Unknown command. Type help.')
 

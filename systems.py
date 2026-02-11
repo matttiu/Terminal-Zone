@@ -36,35 +36,16 @@ class GlobalPDAFeed:
     def dump(self, level_name: str = None) -> List[str]:
         """Return feed entries.
 
-        If `level_name` is provided, include entries that reference that level
-        or entries that appear to be global/system messages (i.e., they do not
-        contain any known location names from the current zone_map). This
-        prevents the PDA from hiding global feedback while still focusing on
-        the current level's activity.
+        If `level_name` is provided, only return entries explicitly prefixed
+        with the level tag (e.g. "[CORDON]"). This makes the PDA strictly
+        local to the current level's activity.
         """
         if not level_name:
             return list(self.feed)
 
+        tag = f"[{level_name.upper()}]"
         try:
-            loc_names = set()
-            if hasattr(self, 'engine') and getattr(self.engine, 'zone_map', None):
-                try:
-                    loc_names = set(self.engine.zone_map.locations.keys())
-                except Exception:
-                    loc_names = set()
-            out = []
-            for e in self.feed:
-                try:
-                    # include if explicit mention of the current level
-                    if level_name in e:
-                        out.append(e)
-                        continue
-                    # include if message does not mention any known location -> treat as global
-                    if not any(loc in e for loc in loc_names):
-                        out.append(e)
-                except Exception:
-                    out.append(e)
-            return out
+            return [e for e in self.feed if tag in e]
         except Exception:
             return list(self.feed)
 
@@ -133,17 +114,78 @@ class SimulationEngine:
     def __init__(self, npcs: List[Entity], zone_map: ZoneMap) -> None:
         # Start with an empty NPC list; callers should spawn via EntityManager
         self.npcs = []
+        # Maximum NPC cap for this engine to avoid uncontrolled spawning
+        self.max_npcs = 20
         self.turn = 0
         self.pda = GlobalPDAFeed()
         # track damage sources for reporting
         self.anomaly_hp_lost = 0
         self.combat_hp_lost = 0
         self.zone_map = zone_map # store map reference for NPC desicions
+        # population manager handles spawning/migration across this map
+        try:
+            self.pop_manager = PopulationManager(self, self.zone_map)
+        except Exception:
+            self.pop_manager = None
         # give PDA a backref so other systems can increment counters
         try:
             self.pda.engine = self
         except Exception:
             pass
+
+    def _prefixed(self, message: str, actor: Entity = None) -> str:
+        """Return message prefixed with actor.level_name in brackets when available."""
+        try:
+            if actor is not None and getattr(actor, 'level_name', None):
+                return f"[{getattr(actor, 'level_name').upper()}] {message}"
+            # fallback to engine zone_map owner or GLOBAL
+            return message
+        except Exception:
+            return message
+
+    def update_world_map(self, new_map) -> None:
+        """Attach a new ZoneMap to the engine and ensure PopulationManager references it.
+
+        This keeps NPCs and spawners synchronized when the active map is swapped
+        by `main.py` during player transitions.
+        """
+        try:
+            self.world_map = new_map
+            self.zone_map = new_map
+            try:
+                if getattr(self, 'pop_manager', None) is None:
+                    self.pop_manager = PopulationManager(self, new_map)
+                else:
+                    # update existing manager to reference the new map
+                    try:
+                        self.pop_manager.zone_map = new_map
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def scavenge(self, npc: Entity):
+        # Use location's scavenge method if available
+        if not npc.location:
+            return (None, False)
+        if hasattr(npc.location, "scavenge"):
+            try:
+                item = npc.location.scavenge(for_npc=True)
+            except TypeError:
+                # backward compatibility if signature hasn't been updated
+                item = npc.location.scavenge()
+            if item:
+                try:
+                    added = npc.inventory.add(item)
+                except Exception:
+                    added = False
+                if added:
+                    return (item, True)
+                else:
+                    return (item, False)
+        return (None, False)
 
     def handle_death(self, npc) -> None:
         """Canonical NPC death handling: log, create corpse on the canonical ZoneMap Location, and remove from engine."""
@@ -171,14 +213,14 @@ class SimulationEngine:
                     new_corpse = Corpse(npc.name, corpse_items)
                     actual_loc.corpses.append(new_corpse)
                     try:
-                        self.pda.log(f"DEBUG: Dropped corpse {npc.display_name} at {actual_loc.name}. Total corpses there: {len(actual_loc.corpses)}")
+                        self.pda.log(self._prefixed(f"DEBUG: Dropped corpse {npc.display_name} at {actual_loc.name}. Total corpses there: {len(actual_loc.corpses)}", npc))
                     except Exception:
                         pass
                 except Exception:
                     pass
             else:
                 try:
-                    self.pda.log(f"{npc.display_name} has died (location unknown).")
+                    self.pda.log(self._prefixed(f"{npc.display_name} has died (location unknown).", npc))
                 except Exception:
                     pass
 
@@ -209,7 +251,7 @@ class SimulationEngine:
                 dest = random.choice(neighbors)
             victim.location = dest
             try:
-                self.pda.log(f"{victim.display_name} breaks contact and retreats to {dest.name}!")
+                self.pda.log(self._prefixed(f"{victim.display_name} breaks contact and retreats to {dest.name}!", victim))
             except Exception:
                 pass
             # clear pending_target markers on any attackers that were targeting this victim
@@ -225,25 +267,43 @@ class SimulationEngine:
         except Exception:
             pass
 
+    def cleanup_dead(self) -> None:
+        """Move health-based pruning into a dedicated method.
+
+        This drops corpses and ensures dead NPCs are removed from active lists.
+        """
+        try:
+            dead_npcs = [n for n in self.npcs if getattr(n, 'health', 0) <= 0]
+            for dead in dead_npcs:
+                try:
+                    self.handle_death(dead)
+                except Exception:
+                    pass
+            # ensure only alive remain
+            self.npcs = [n for n in self.npcs if getattr(n, 'health', 0) > 0]
+        except Exception:
+            pass
+
     def tick(self) -> None:
+        # 1. Spawner Check
+        if hasattr(self, 'pop_manager') and getattr(self, 'pop_manager', None):
+            # call the maintain_population hook directly
+            self.pop_manager.maintain_population()
+
+        # 2. Advance Clock
         self.turn += 1
-        # ensure PDA knows current turn immediately
         self.pda.set_turn(self.turn)
+
+        # 3. Debug report
+        print(f"DEBUG: ENGINE TICK {self.turn} | TOTAL POP: {len(self.npcs)}")
         # snapshot previous health for break-contact detection
         for n in self.npcs:
             try:
                 n.last_health = getattr(n, 'health', 0)
             except Exception:
                 pass
-        # Handle deaths and prune dead NPCs: drop corpses at last-known location before removal
-        dead_npcs = [n for n in self.npcs if getattr(n, 'health', 0) <= 0]
-        for dead in dead_npcs:
-            try:
-                self.handle_death(dead)
-            except Exception:
-                pass
-        # prune dead NPCs from active list (handle_death already removes, but ensure consistency)
-        self.npcs = [n for n in self.npcs if getattr(n, 'health', 0) > 0]
+        # centralized cleanup of dead NPCs
+        self.cleanup_dead()
         # Iterate through every NPC currently tracked by the engine using a copy
         for npc in self.npcs[:]:
             # ensure uid exists for bookkeeping (but don't de-duplicate)
@@ -270,7 +330,7 @@ class SimulationEngine:
                             self.combat_hp_lost += dmg
                         except Exception:
                             pass
-                        self.pda.log(f"{npc.display_name} retaliates against {pending.display_name} for {dmg} dmg (hp={pending.health})")
+                        self.pda.log(self._prefixed(f"{npc.display_name} retaliates against {pending.display_name} for {dmg} dmg (hp={pending.health})", npc))
                         # clear pending target after retaliation
                         try:
                             npc.pending_target = None
@@ -333,10 +393,10 @@ class SimulationEngine:
                             player_label = getattr(self.player, 'display_name', getattr(self.player, 'name', 'Player'))
                         except Exception:
                             player_label = 'Player'
-                        self.pda.log(f"{npc.display_name} fires at {player_label} for {dmg} dmg (hp={self.player.health})")
+                        self.pda.log(self._prefixed(f"{npc.display_name} fires at {player_label} for {dmg} dmg (hp={self.player.health})", npc))
                         # if player died, log it (engine-level cleanup elsewhere)
                         if getattr(self.player, 'health', 1) <= 0:
-                            self.pda.log("Player has died.")
+                            self.pda.log(self._prefixed("Player has died.", self.player))
                     except Exception:
                         pass
                     # NPC used its action to fire; continue to next NPC
@@ -346,54 +406,49 @@ class SimulationEngine:
                 if decision in (Action.MOVE_SHELTER, Action.MOVE_TOWARDS_SHELTER, Action.MOVE_RANDOM):
                     if npc.location is not prev_loc:
                         if decision == Action.MOVE_SHELTER:
-                            self.pda.log(f"{npc.display_name} moved to {npc.location.name} (shelter)")
+                            self.pda.log(self._prefixed(f"{npc.display_name} moved to {npc.location.name} (shelter)", npc))
                         elif decision == Action.MOVE_TOWARDS_SHELTER:
-                            self.pda.log(f"{npc.display_name} moved toward shelter to {npc.location.name}")
+                            self.pda.log(self._prefixed(f"{npc.display_name} moved toward shelter to {npc.location.name}", npc))
                         else:
-                            self.pda.log(f"{npc.display_name} moved to {npc.location.name}")
+                            self.pda.log(self._prefixed(f"{npc.display_name} moved to {npc.location.name}", npc))
                     else:
-                        self.pda.log(f"{npc.display_name} tried to move but stayed at {npc.location.name}")
+                        self.pda.log(self._prefixed(f"{npc.display_name} tried to move but stayed at {npc.location.name}", npc))
                 elif decision == Action.SCAVENGE:
                     # Log search intent and attempt to scavenge; scavenge returns (item, added)
-                    self.pda.log(f"{npc.display_name} is searching the area...")
+                    self.pda.log(self._prefixed(f"{npc.display_name} is searching the area...", npc))
                     found_item, added = self.scavenge(npc)
                     if found_item and added:
-                        self.pda.log(f"{npc.display_name} found a {found_item.name}!")
+                        self.pda.log(self._prefixed(f"{npc.display_name} found a {found_item.name}!", npc))
                     elif found_item and not added:
-                        self.pda.log(f"{npc.display_name} found a {found_item.name} but couldn't carry it")
+                        self.pda.log(self._prefixed(f"{npc.display_name} found a {found_item.name} but couldn't carry it", npc))
                     else:
-                        self.pda.log(f"{npc.display_name} searched but found nothing")
+                        self.pda.log(self._prefixed(f"{npc.display_name} searched but found nothing", npc))
                 else:
-                    self.pda.log(f"{npc.display_name} idles at {npc.location.name}")
+                    self.pda.log(self._prefixed(f"{npc.display_name} idles at {npc.location.name}", npc))
             else:
                 # fallback for generic Entity: keep previous random behavior
                 action_roll = random.random()
                 if action_roll < 0.6:
                     moved = npc.move()
                     if moved:
-                        self.pda.log(f"{npc.display_name} moved to {npc.location.name}")
+                        self.pda.log(self._prefixed(f"{npc.display_name} moved to {npc.location.name}", npc))
                     else:
-                        self.pda.log(f"{npc.display_name} tried to move but is stuck at {npc.location.name}")
+                        self.pda.log(self._prefixed(f"{npc.display_name} tried to move but is stuck at {npc.location.name}", npc))
                 else:
                     # Scavenge attempt for generic Entity
                     found_item, added = self.scavenge(npc)
                     if found_item and added:
-                        self.pda.log(f"{npc.display_name} found a {found_item.name}!")
+                        self.pda.log(self._prefixed(f"{npc.display_name} found a {found_item.name}!", npc))
                     elif found_item and not added:
-                        self.pda.log(f"{npc.display_name} found a {found_item.name} but couldn't carry it")
+                        self.pda.log(self._prefixed(f"{npc.display_name} found a {found_item.name} but couldn't carry it", npc))
                     else:
-                        self.pda.log(f"{npc.display_name} searched the area but found nothing")
+                        self.pda.log(self._prefixed(f"{npc.display_name} searched the area but found nothing", npc))
 
             # Environment effects
             mechanics.process_environment(npc, self.pda)
             # Anomaly check when in high-risk areas
             mechanics.check_anomaly(npc, self.pda)
-            # Check for death and handle it
-            if getattr(npc, 'health', 1) <= 0:
-                try:
-                    self.handle_death(npc)
-                except Exception:
-                    pass
+                # per-NPC death handling moved to cleanup_dead()
 
         # Generic shelter defender enforcement: stationary defenders at any
         # location with `is_shelter=True` will attack hostile factions present.
@@ -433,7 +488,7 @@ class SimulationEngine:
                             defender.hostile_actions.add(getattr(target, 'faction', None))
                         except Exception:
                             pass
-                        self.pda.log(f"{defender.display_name} shoots {target.display_name} for 50 damage (hp={target.health})")
+                        self.pda.log(self._prefixed(f"{defender.display_name} shoots {target.display_name} for 50 damage (hp={target.health})", defender))
                         if target.health <= 0:
                             try:
                                 self.handle_death(target)
@@ -540,7 +595,7 @@ class SimulationEngine:
                                 target.pending_target = attacker
                             except Exception:
                                 pass
-                            self.pda.log(f"Skirmish: {attacker.display_name} hits {target.display_name} for {dmg} dmg (hp={target.health})")
+                            self.pda.log(self._prefixed(f"Skirmish: {attacker.display_name} hits {target.display_name} for {dmg} dmg (hp={target.health})", attacker))
                             if getattr(target, 'health', 1) <= 0:
                                 try:
                                     # credit kill to attacker
@@ -554,7 +609,7 @@ class SimulationEngine:
                                     except Exception:
                                         pass
                                 else:
-                                    self.pda.log(f"{target.display_name} has died.")
+                                    self.pda.log(self._prefixed(f"{target.display_name} has died.", target))
                             else:
                                 try:
                                     if prev_hp > 0 and (prev_hp - target.health) > (0.25 * prev_hp):
@@ -572,6 +627,161 @@ class SimulationEngine:
                 n.last_health = getattr(n, 'health', 0)
             except Exception:
                 pass
+
+        
+
+        # Squad processing: form/dissolve squads among idle stalkers
+        try:
+            self.process_squads()
+        except Exception:
+            pass
+
+    def process_squads(self) -> None:
+        """Form temporary squads of IDLE STALKERS of the same faction at a node.
+
+        30% chance to form when multiple eligible stalkers co-locate. Squads pick a
+        nearby POI (shelter or neutral) as a shared `goal_node` and adopt state SQUAD.
+        Squads dissolve when a member dies or reaches the major base.
+        """
+        try:
+            # group stalkers by location+faction
+            loc_groups = {}
+            for n in [x for x in self.npcs if getattr(x, 'role', '').upper() in ('STALKER','LONER')]:
+                if not n.location:
+                    continue
+                if getattr(n, 'state', 'IDLE') != 'IDLE':
+                    continue
+                key = (n.location.name, getattr(n, 'faction', None))
+                loc_groups.setdefault(key, []).append(n)
+
+            for (loc_name, fac), members in loc_groups.items():
+                if len(members) < 2:
+                    continue
+                if random.random() >= 0.3:
+                    continue
+                # form a squad
+                sid = str(uuid.uuid4())
+                # pick a shared goal: prefer neighboring shelter or neutral POI
+                origin = self.zone_map.get_location(loc_name)
+                candidates = []
+                if origin:
+                    for neigh in origin.get_neighbors():
+                        if getattr(neigh, 'is_shelter', False) or getattr(neigh, 'owner', None) is None:
+                            candidates.append(neigh.name)
+                if not candidates and origin:
+                    candidates = [n.name for n in origin.get_neighbors()]
+                if not candidates:
+                    continue
+                goal = random.choice(candidates)
+                for m in members:
+                    m.squad_id = sid
+                    m.state = 'SQUAD'
+                    m.goal_node = goal
+
+            # dissolve squads that have arrived or lost members
+            squads = {}
+            for n in list(self.npcs):
+                sid = getattr(n, 'squad_id', None)
+                if not sid:
+                    continue
+                squads.setdefault(sid, []).append(n)
+
+            for sid, members in squads.items():
+                # if any dead member or any member at major base, dissolve
+                dissolve = False
+                for m in members:
+                    if getattr(m, 'health', 1) <= 0:
+                        dissolve = True
+                        break
+                    if getattr(m, 'goal_node', None) and getattr(m.location, 'name', None) == m.goal_node:
+                        dissolve = True
+                        break
+                if dissolve:
+                    for m in members:
+                        try:
+                            m.squad_id = None
+                            m.state = 'IDLE'
+                            m.goal_node = None
+                        except Exception:
+                            pass
+        except Exception:
+            pass
+
+
+class PopulationManager:
+    """Maintain population targets and spawn migrants at gateways."""
+
+    def __init__(self, engine: SimulationEngine, zone_map: ZoneMap):
+        self.engine = engine
+        self.zone_map = zone_map
+        # Determine which level this manager is for via signature nodes
+        if 'Rookie Village' in self.zone_map.locations:
+            self.level = 'Cordon'
+            self.targets = {'Loner': 6, 'Bandit': 4, 'Military': 4}
+        elif 'Flea Market' in self.zone_map.locations or 'Depot' in self.zone_map.locations:
+            self.level = 'Garbage'
+            self.targets = {'Loner': 4, 'Bandit': 8}
+        else:
+            self.level = 'Unknown'
+            self.targets = {}
+        # map faction -> main base
+        self.main_base = {'Loner': 'Rookie Village', 'Bandit': 'Depot', 'Military': 'Military Base'}
+
+    def _find_gateways(self) -> List[str]:
+        # gateway nodes are locations with a transition_to set
+        return [name for name, loc in self.zone_map.locations.items() if getattr(loc, 'transition_to', None)]
+
+    def maintain_population(self) -> None:
+        # Trickle spawn: 1 NPC per tick up to target cap using active zone_map
+        target = getattr(self.engine, 'max_npcs', 20)
+        if len(self.engine.npcs) >= target:
+            return
+
+        # choose spawn locations from non-shelter locations on the active zone map
+        zone = getattr(self, 'zone_map', None) or getattr(self.engine, 'zone_map', None)
+        if not zone:
+            return
+        all_locs = [l for l in zone.locations.values() if not getattr(l, 'is_shelter', False)]
+        if not all_locs:
+            return
+
+        spawn_loc = random.choice(all_locs)
+        from entities import generate_stalker_name, NPC
+
+        new_name = generate_stalker_name()
+        new_npc = NPC(new_name, location=spawn_loc)
+        new_npc.faction = random.choice(['Loner', 'Bandit'])
+        new_npc.level_name = getattr(spawn_loc, 'level_name', 'cordon')
+
+        self.engine.npcs.append(new_npc)
+        try:
+            self.engine.pda.log(f"NEW SIGNAL: {new_name} detected at {spawn_loc.name}")
+        except Exception:
+            pass
+        try:
+            print(f"DEBUG: SPAWNED {new_name} at {spawn_loc.name}")
+        except Exception:
+            pass
+
+    def update(self) -> None:
+        """New update() wrapper called each tick by the engine.
+
+        Provides a lightweight debug line and delegates to the existing
+        maintain_population behavior. Keeps spawn activity behind a single
+        public method so the engine can call it safely.
+        """
+        try:
+            try:
+                print(f"DEBUG: ALife Spawner checking... Population: {len(self.engine.npcs)}/{self.engine.max_npcs}")
+            except Exception:
+                pass
+            # delegate to legacy logic
+            try:
+                self.maintain_population()
+            except Exception:
+                pass
+        except Exception:
+            pass
 
     def scavenge(self, npc: Entity):
         # Use location's scavenge method if available
