@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .vscode/
+inspect_maps.py
+run_map_test.py
+run_pda_test.py
+.gitignore
+run_transition_test.py

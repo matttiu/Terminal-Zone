@@ -1,0 +1,30 @@
+from world import ZoneMap, Location
+
+
+def get_map() -> ZoneMap:
+    m = ZoneMap()
+
+    rookie = Location('Rookie Village', 'Small loner settlement and shelter', radiation=0.0, anomaly_risk=0.0, is_shelter=True, owner='Loner')
+    mill = Location('Mill', 'Old water mill, neutral ground', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner=None)
+    atp = Location('ATP', 'Bandit outpost clustered around a wrecked train', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Bandit')
+    bridge = Location('Bridge', 'Military-controlled bridge over the river', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
+    bridge.is_restricted = True
+    farm = Location('Farm', 'Small agricultural plot between bridge and factory', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner=None)
+    factory = Location('Factory', 'Derelict factory complex', radiation=0.0, anomaly_risk=0.1, owner=None)
+    checkpoint = Location('Checkpoint', 'Frontline checkpoint between sectors', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
+    checkpoint.is_restricted = True
+    checkpoint.transition_to = 'garbage'
+
+    for L in (rookie, mill, atp, bridge, farm, factory, checkpoint):
+        m.add_location(L)
+
+    # create a north-south corridor: Rookie -> Mill -> Bridge -> Farm -> Factory -> Checkpoint
+    m.connect('Rookie Village', 'Mill')
+    m.connect('Mill', 'Bridge')
+    m.connect('Bridge', 'Farm')
+    m.connect('Farm', 'Factory')
+    m.connect('Factory', 'Checkpoint')
+    # ATP branches off Mill but does not short-circuit the corridor
+    m.connect('Mill', 'ATP')
+
+    return m

@@ -10,10 +10,9 @@ from items import Item, AK74, Makarov, Bullet, Gasmask
 
 # Faction relations: which factions are hostile to which
 FACTION_HOSTILE = {
-    'Bandit': ['Loner', 'Player', 'Military'],
+    'Bandit': ['Loner', 'Military'],
     'Loner': ['Bandit'],
-    'Military': ['Bandit', 'Player'],
-    'Player': []
+    'Military': ['Bandit']
 }
 
 
@@ -34,8 +33,40 @@ class GlobalPDAFeed:
     def set_turn(self, t: int) -> None:
         self._turn = t
 
-    def dump(self) -> List[str]:
-        return list(self.feed)
+    def dump(self, level_name: str = None) -> List[str]:
+        """Return feed entries.
+
+        If `level_name` is provided, include entries that reference that level
+        or entries that appear to be global/system messages (i.e., they do not
+        contain any known location names from the current zone_map). This
+        prevents the PDA from hiding global feedback while still focusing on
+        the current level's activity.
+        """
+        if not level_name:
+            return list(self.feed)
+
+        try:
+            loc_names = set()
+            if hasattr(self, 'engine') and getattr(self.engine, 'zone_map', None):
+                try:
+                    loc_names = set(self.engine.zone_map.locations.keys())
+                except Exception:
+                    loc_names = set()
+            out = []
+            for e in self.feed:
+                try:
+                    # include if explicit mention of the current level
+                    if level_name in e:
+                        out.append(e)
+                        continue
+                    # include if message does not mention any known location -> treat as global
+                    if not any(loc in e for loc in loc_names):
+                        out.append(e)
+                except Exception:
+                    out.append(e)
+            return out
+        except Exception:
+            return list(self.feed)
 
 
 class EntityManager:
@@ -100,7 +131,8 @@ class SimulationEngine:
     """Runs A-Life: moves NPCs, handles scavenging, and logs events."""
 
     def __init__(self, npcs: List[Entity], zone_map: ZoneMap) -> None:
-        self.npcs = npcs
+        # Start with an empty NPC list; callers should spawn via EntityManager
+        self.npcs = []
         self.turn = 0
         self.pda = GlobalPDAFeed()
         # track damage sources for reporting
@@ -139,14 +171,14 @@ class SimulationEngine:
                     new_corpse = Corpse(npc.name, corpse_items)
                     actual_loc.corpses.append(new_corpse)
                     try:
-                        self.pda.log(f"DEBUG: Dropped corpse {npc.name} at {actual_loc.name}. Total corpses there: {len(actual_loc.corpses)}")
+                        self.pda.log(f"DEBUG: Dropped corpse {npc.display_name} at {actual_loc.name}. Total corpses there: {len(actual_loc.corpses)}")
                     except Exception:
                         pass
                 except Exception:
                     pass
             else:
                 try:
-                    self.pda.log(f"{npc.name} has died (location unknown).")
+                    self.pda.log(f"{npc.display_name} has died (location unknown).")
                 except Exception:
                     pass
 
@@ -177,7 +209,7 @@ class SimulationEngine:
                 dest = random.choice(neighbors)
             victim.location = dest
             try:
-                self.pda.log(f"{victim.name} breaks contact and retreats to {dest.name}!")
+                self.pda.log(f"{victim.display_name} breaks contact and retreats to {dest.name}!")
             except Exception:
                 pass
             # clear pending_target markers on any attackers that were targeting this victim
@@ -238,7 +270,7 @@ class SimulationEngine:
                             self.combat_hp_lost += dmg
                         except Exception:
                             pass
-                        self.pda.log(f"{npc.name} retaliates against {pending.name} for {dmg} dmg (hp={pending.health})")
+                        self.pda.log(f"{npc.display_name} retaliates against {pending.display_name} for {dmg} dmg (hp={pending.health})")
                         # clear pending target after retaliation
                         try:
                             npc.pending_target = None
@@ -276,6 +308,17 @@ class SimulationEngine:
                 # capture previous location for change detection
                 prev_loc = npc.location
                 decision = npc.decide_action(self.zone_map, self.pda)
+                # Military-specific situational hostility: become hostile if player is in restricted area or attacked military
+                try:
+                    if getattr(npc, 'faction', None) == 'Military' and getattr(self, 'player', None):
+                        if getattr(getattr(self.player, 'location', None), 'is_restricted', False) or getattr(self.player, 'has_attacked_military', False):
+                            try:
+                                npc.is_hostile_to_player = True
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
+
                 # If this NPC is hostile to the player and shares the same location, fire at player
                 if getattr(self, 'player', None) and getattr(npc, 'is_hostile_to_player', False) and npc.location and self.player.location and npc.location.name == self.player.location.name:
                     try:
@@ -286,7 +329,11 @@ class SimulationEngine:
                             self.combat_hp_lost += dmg
                         except Exception:
                             pass
-                        self.pda.log(f"{npc.name} fires at Player for {dmg} dmg (hp={self.player.health})")
+                        try:
+                            player_label = getattr(self.player, 'display_name', getattr(self.player, 'name', 'Player'))
+                        except Exception:
+                            player_label = 'Player'
+                        self.pda.log(f"{npc.display_name} fires at {player_label} for {dmg} dmg (hp={self.player.health})")
                         # if player died, log it (engine-level cleanup elsewhere)
                         if getattr(self.player, 'health', 1) <= 0:
                             self.pda.log("Player has died.")
@@ -299,43 +346,43 @@ class SimulationEngine:
                 if decision in (Action.MOVE_SHELTER, Action.MOVE_TOWARDS_SHELTER, Action.MOVE_RANDOM):
                     if npc.location is not prev_loc:
                         if decision == Action.MOVE_SHELTER:
-                            self.pda.log(f"{npc.name} moved to {npc.location.name} (shelter)")
+                            self.pda.log(f"{npc.display_name} moved to {npc.location.name} (shelter)")
                         elif decision == Action.MOVE_TOWARDS_SHELTER:
-                            self.pda.log(f"{npc.name} moved toward shelter to {npc.location.name}")
+                            self.pda.log(f"{npc.display_name} moved toward shelter to {npc.location.name}")
                         else:
-                            self.pda.log(f"{npc.name} moved to {npc.location.name}")
+                            self.pda.log(f"{npc.display_name} moved to {npc.location.name}")
                     else:
-                        self.pda.log(f"{npc.name} tried to move but stayed at {npc.location.name}")
+                        self.pda.log(f"{npc.display_name} tried to move but stayed at {npc.location.name}")
                 elif decision == Action.SCAVENGE:
                     # Log search intent and attempt to scavenge; scavenge returns (item, added)
-                    self.pda.log(f"{npc.name} is searching the area...")
+                    self.pda.log(f"{npc.display_name} is searching the area...")
                     found_item, added = self.scavenge(npc)
                     if found_item and added:
-                        self.pda.log(f"{npc.name} found a {found_item.name}!")
+                        self.pda.log(f"{npc.display_name} found a {found_item.name}!")
                     elif found_item and not added:
-                        self.pda.log(f"{npc.name} found a {found_item.name} but couldn't carry it")
+                        self.pda.log(f"{npc.display_name} found a {found_item.name} but couldn't carry it")
                     else:
-                        self.pda.log(f"{npc.name} searched but found nothing")
+                        self.pda.log(f"{npc.display_name} searched but found nothing")
                 else:
-                    self.pda.log(f"{npc.name} idles at {npc.location.name}")
+                    self.pda.log(f"{npc.display_name} idles at {npc.location.name}")
             else:
                 # fallback for generic Entity: keep previous random behavior
                 action_roll = random.random()
                 if action_roll < 0.6:
                     moved = npc.move()
                     if moved:
-                        self.pda.log(f"{npc.name} moved to {npc.location.name}")
+                        self.pda.log(f"{npc.display_name} moved to {npc.location.name}")
                     else:
-                        self.pda.log(f"{npc.name} tried to move but is stuck at {npc.location.name}")
+                        self.pda.log(f"{npc.display_name} tried to move but is stuck at {npc.location.name}")
                 else:
                     # Scavenge attempt for generic Entity
                     found_item, added = self.scavenge(npc)
                     if found_item and added:
-                        self.pda.log(f"{npc.name} found a {found_item.name}!")
+                        self.pda.log(f"{npc.display_name} found a {found_item.name}!")
                     elif found_item and not added:
-                        self.pda.log(f"{npc.name} found a {found_item.name} but couldn't carry it")
+                        self.pda.log(f"{npc.display_name} found a {found_item.name} but couldn't carry it")
                     else:
-                        self.pda.log(f"{npc.name} searched the area but found nothing")
+                        self.pda.log(f"{npc.display_name} searched the area but found nothing")
 
             # Environment effects
             mechanics.process_environment(npc, self.pda)
@@ -386,7 +433,7 @@ class SimulationEngine:
                             defender.hostile_actions.add(getattr(target, 'faction', None))
                         except Exception:
                             pass
-                        self.pda.log(f"{defender.name} shoots {target.name} for 50 damage (hp={target.health})")
+                        self.pda.log(f"{defender.display_name} shoots {target.display_name} for 50 damage (hp={target.health})")
                         if target.health <= 0:
                             try:
                                 self.handle_death(target)
@@ -493,7 +540,7 @@ class SimulationEngine:
                                 target.pending_target = attacker
                             except Exception:
                                 pass
-                            self.pda.log(f"Skirmish: {attacker.name} hits {target.name} for {dmg} dmg (hp={target.health})")
+                            self.pda.log(f"Skirmish: {attacker.display_name} hits {target.display_name} for {dmg} dmg (hp={target.health})")
                             if getattr(target, 'health', 1) <= 0:
                                 try:
                                     # credit kill to attacker
@@ -507,7 +554,7 @@ class SimulationEngine:
                                     except Exception:
                                         pass
                                 else:
-                                    self.pda.log(f"{target.name} has died.")
+                                    self.pda.log(f"{target.display_name} has died.")
                             else:
                                 try:
                                     if prev_hp > 0 and (prev_hp - target.health) > (0.25 * prev_hp):

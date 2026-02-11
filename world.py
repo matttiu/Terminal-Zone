@@ -4,9 +4,21 @@ from typing import Dict, List, Optional, TYPE_CHECKING
 from collections import deque
 import random
 from items import Medkit, Vodka, Artifact, Item
+from colorama import Fore, Style
 
 if TYPE_CHECKING:
     from entities import Corpse
+
+
+# Centralized faction display registry
+FACTION_DISPLAY = {
+    'Loner':     {"label": "STALKER CAMP",    "color": Fore.GREEN},
+    'Bandit':    {"label": "BANDIT CONTROLLED", "color": Fore.RED},
+    'Military':  {"label": "MILITARY ZONE",   "color": Fore.YELLOW},
+    'Duty':      {"label": "DUTY OUTPOST",    "color": Fore.RED},
+    'Freedom':   {"label": "FREEDOM CAMP",    "color": Fore.GREEN},
+    'Ecologist': {"label": "RESEARCH HUB",    "color": Fore.CYAN}
+}
 
 
 @dataclass
@@ -28,7 +40,9 @@ class Location:
     radiation: float = 0.0
     anomaly_risk: float = 0.0
     is_shelter: bool = False
+    is_restricted: bool = False
     owner: str = None
+    transition_to: str = None
     neighbors: Dict[str, "Location"] = field(default_factory=dict)
     corpses: List["Corpse"] = field(default_factory=list)
     
@@ -43,6 +57,36 @@ class Location:
 
     def get_neighbors(self) -> List["Location"]:
         return list(self.neighbors.values())
+
+    def neighbor_names(self) -> List[str]:
+        """Return neighbor names for map display and movement hints."""
+        return list(self.neighbors.keys())
+
+    def color_label(self, player_faction: str = 'Loner') -> str:
+        """Return a colored label based on owner and radiation using SoC-style tags.
+
+        Labels:
+        - owner == 'Bandit' -> RED: {name} [BANDIT CONTROLLED]
+        - owner == 'Military' -> YELLOW: {name} [MILITARY ZONE]
+        - owner == 'Loner' or None -> GREEN: {name} [STALKER CAMP]
+        - radiation > 0.1 -> RED override with [RADS]
+        """
+        try:
+            owner = getattr(self, 'owner', None)
+            rad = getattr(self, 'radiation', 0.0)
+            if rad > 0.1:
+                return Fore.RED + f"{self.name} [RADS]" + Style.RESET_ALL
+
+            if owner and owner in FACTION_DISPLAY:
+                cfg = FACTION_DISPLAY[owner]
+                color = cfg.get('color', Fore.WHITE)
+                label = cfg.get('label', owner.upper())
+                return color + f"{self.name} [{label}]" + Style.RESET_ALL
+
+            # Unknown owner or neutral
+            return Style.DIM + Fore.WHITE + f"{self.name} [NEUTRAL]" + Style.RESET_ALL
+        except Exception:
+            return self.name
 
     def scavenge(self, for_npc: bool = False) -> Optional[Item]:
         """Attempt to scavenge this location. Returns an Item or None.
@@ -111,6 +155,113 @@ class ZoneMap:
                     new_path.append(neigh)
                     queue.append(new_path)
         return None
+
+    def display_map(self, current_location_name: str, player_faction: str = 'Loner') -> None:
+        """Display a concise relative map using BFS distances.
+
+        Parameters:
+        - current_location_name: anchor node name
+        - player_faction: either a faction string or a Player object (we accept both)
+
+        Sections shown: LOCAL, NEARBY (distance 1), DISTANT (distance 2).
+        Nodes with `transition_to` are highlighted with a cyan [BORDER EXIT] tag.
+        Hostile tags: Bandit-owned nodes show [Hostile]. Military-owned nodes
+        show [Hostile] only if the player object indicates they've provoked
+        military (via `has_attacked_military`) or player is not Military and
+        the node owner is Military and provoked flag set.
+        """
+        try:
+            cur = self.get_location(current_location_name)
+            # allow player_faction to be a Player object
+            player_obj = None
+            player_fac = None
+            try:
+                if hasattr(player_faction, 'faction'):
+                    player_obj = player_faction
+                    player_fac = getattr(player_faction, 'faction', None)
+                else:
+                    player_fac = str(player_faction)
+            except Exception:
+                player_fac = str(player_faction)
+
+            if not cur:
+                print(Fore.BLUE + Style.BRIGHT + "LOCAL: Unknown" + Style.RESET_ALL)
+                return
+
+            # BFS to compute distances up to 2
+            dist = {cur.name: 0}
+            q = deque([cur.name])
+            while q:
+                node = q.popleft()
+                if dist.get(node, 0) >= 2:
+                    continue
+                for neigh in self.locations.get(node).neighbors:
+                    if neigh not in dist:
+                        dist[neigh] = dist[node] + 1
+                        q.append(neigh)
+
+            # LOCAL
+            print(Fore.BLUE + Style.BRIGHT + f"LOCAL: {cur.name}" + Style.RESET_ALL)
+            try:
+                print(Style.DIM + f"  Desc: {getattr(cur, 'description', '')}" + Style.RESET_ALL)
+                print(Style.DIM + f"  Radiation: {getattr(cur, 'radiation', 0.0)} | Anomaly risk: {getattr(cur, 'anomaly_risk', 0.0)}" + Style.RESET_ALL)
+                owner = getattr(cur, 'owner', None)
+                print(Style.DIM + f"  Owner: {owner if owner else 'None'}" + Style.RESET_ALL)
+            except Exception:
+                pass
+            print('')
+
+            # NEARBY (distance 1)
+            nearby_out = []
+            # Hostility logic: rely on systems.FACTION_HOSTILE when possible
+            for name, loc in self.locations.items():
+                if dist.get(name) == 1:
+                    try:
+                        label = loc.color_label(player_fac if player_fac else 'Loner')
+                        hostile = ''
+                        owner = getattr(loc, 'owner', None)
+                        try:
+                            from systems import FACTION_HOSTILE
+                        except Exception:
+                            FACTION_HOSTILE = {}
+
+                        if owner and player_fac:
+                            # owner is hostile to player faction?
+                            try:
+                                if player_fac in FACTION_HOSTILE.get(owner, []):
+                                    hostile = Fore.RED + ' [Hostile]' + Style.RESET_ALL
+                                else:
+                                    # special-case: if owner is Military and player has provoked them
+                                    if owner == 'Military' and player_obj is not None:
+                                        if bool(getattr(player_obj, 'has_attacked_military', False)) and player_fac != 'Military':
+                                            hostile = Fore.RED + ' [Hostile]' + Style.RESET_ALL
+                            except Exception:
+                                pass
+
+                        border = ''
+                        if getattr(loc, 'transition_to', None):
+                            border = Fore.CYAN + ' [BORDER EXIT]' + Style.RESET_ALL
+                        nearby_out.append(f"{label}{hostile}{border}")
+                    except Exception:
+                        nearby_out.append(name)
+            print(Style.DIM + "NEARBY:" + Style.RESET_ALL, ', '.join(nearby_out) if nearby_out else 'None')
+            print('')
+
+            # DISTANT (distance 2)
+            distant_out = []
+            for name, loc in self.locations.items():
+                if dist.get(name) == 2:
+                    try:
+                        label = loc.color_label(player_fac if player_fac else 'Loner')
+                        border = ''
+                        if getattr(loc, 'transition_to', None):
+                            border = Fore.CYAN + ' [BORDER EXIT]' + Style.RESET_ALL
+                        distant_out.append(f"{label}{border}")
+                    except Exception:
+                        distant_out.append(name)
+            print(Style.DIM + "DISTANT:" + Style.RESET_ALL, ', '.join(distant_out) if distant_out else 'None')
+        except Exception:
+            print("Unable to display map.")
 
 
 __all__ = ["Location", "ZoneMap"]

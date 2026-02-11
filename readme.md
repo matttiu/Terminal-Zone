@@ -3,128 +3,141 @@
 This repository is a small, system-driven foundation for a text-based survival sim inspired by STALKER. It focuses on A-Life (autonomous entities), environmental hazards (radiation, anomalies), and a CLI you can play and extend.
 
 ---
+# S.T.A.L.K.E.R Terminal Zone — Developer & Player Guide
+
+A lightweight, system-driven foundation for a text-based survival sim inspired by S.T.A.L.K.E.R. The project emphasizes A-Life (autonomous entities), environmental hazards (radiation, anomalies), and small, extensible map modules.
+
+---
 
 ## Requirements
-- Python 3.10+
-- Optional: `colorama` for colored terminal output
+- Python 3.10+ (recommended)
+- Optional: `colorama` for colored terminal output (used extensively by the HUD)
 
-Install the optional dependency:
+Install optional dependencies:
 
 ```bash
 pip install colorama
 ```
 
-Run the game:
+Run the game (from the project root):
 
 ```bash
 python main.py
 ```
 
-## How to play — Commands
-- `look` — Describe current location, neighbors, and list NPCs present. NPC format: `Name [Faction] (Loot: N items)`.
-- `move <Name>` — Move to a neighboring location by name (case-sensitive to map names).
-- `scavenge` — Search current location for loot. There is a per-location attempt cap and a pity system that increases chance for consolation loot after failures.
-- `use <item>` — Use an item from your inventory (e.g., `use Medkit`). Consumable items are removed on use.
-- `status` — Shows HP, Rads, RU (rubles), Inventory, and Location.
-- `pda` — Shows recent A-Life logs (default last 15 entries).
-- `buy <item>` / `sell <item>` — Trade with a trader NPC if present (uses numeric RU currency).
-- `talk <npc name>` — Fuzzy-match a local NPC and view dialogue (does not advance time).
-- `inv` or `inventory` — List your inventory items.
-- `help` — Show available commands.
+Note for PowerShell users: Bash-style heredocs like `python - <<'PY'` do not work in PowerShell. Use `python -c "code"` or run a script file instead.
+
+---
+
+**Quick overview:** the codebase is intentionally modular: maps live under `maps/` (each map is a module that exposes `get_map()`), world logic is in `world.py`, actors in `entities.py`, simulation and PDA logging in `systems.py`, and game orchestration in `main.py`.
+
+---
+
+## Player-facing commands (current behavior)
+- `look` — Describe the current location, its neighbors (with distance classification), and present NPCs. NPCs display as `Name [Faction]`.
+- `move <Name>` — Move to a neighboring location by name. Matching is case-insensitive and accepts multi-word names.
+- `scavenge` — Attempt to find loot at the current location. Locations apply per-location caps and a pity mechanic.
+- `use <item>` — Use an inventory item (consumables consumed on use).
+- `status` — Show HP, radiation, RU (currency), encumbrance, and current location.
+- `pda` — Show recent A-Life log entries. The in-game PDA filters entries by your current map (level) while still allowing truly-global messages to appear.
+- `buy <item>` / `sell <item>` — Trade if a trader NPC is present.
+- `talk <npc name>` — Start conversation with a local NPC (name matching is fuzzy/case-insensitive).
+- `inv` / `inventory` — List inventory items and weights.
+- `help` — List available commands.
 - `quit` / `exit` — Exit the game.
 
 Notes:
-- Every successful player action (move, scavenge, buy/sell) advances the world tick; NPCs act each tick.
-- Traders are anchored: they do not wander.
+- Every player action that changes world state advances the simulation tick; `SimulationEngine.tick()` processes NPC actions each tick.
+- The `look` command now prints map nodes grouped by distance (LOCAL, NEARBY, DISTANT) using the BFS distance classification. Locations that transition to another map are tagged `[BORDER EXIT]`.
 
 ---
 
-## File map and where things live
-- `main.py` — Game bootstrap, REPL, HUD and player-facing UI. Key functions:
-	- `Game.display_hud()` — shows vitals and present NPCs
-	- `Game.look()` — detailed location description and NPC list
-	- `Game.scavenge()` — player scavenge action + scavenge-pity logic
-	- `Game.buy()` / `Game.sell()` — trader interactions using `player.money`
-
-- `world.py` — Spatial world model:
-	- `Location` — node attributes: `name`, `description`, `radiation`, `anomaly_risk`, `is_shelter`, `neighbors`, and `scavenge()` which returns `Item` or `None`.
-	- `ZoneMap` — holds `Location` objects and provides `find_path()` (BFS) and helper accessors.
-
-- `entities.py` — Entity models and AI decisions:
-	- `Inventory` — weight-limited item container; methods `add()`, `remove()`, `get_item_by_name()`.
-	- `Entity` — base actor: `name`, `health`, `rads`, `location`, `inventory`, `move()`.
-	- `Player` — `move_to()` convenience.
-	- `NPC` — `decide_action(zone_map)` returns an `Action` (move, scavenge, idle). Behavior weights and wounded shelter-seeking are here.
-
-- `items.py` — Item definitions:
-	- `Item` base class: `name`, `weight`, `value`, `is_consumable`, and `use(entity)`.
-	- Examples: `Medkit`, `Vodka`, `Artifact`, `Weapon`, `Armor`, `Makarov`, `Gasmask`, `Bullet`.
-
-- `systems.py` — A-Life simulation and logging:
-	- `SimulationEngine.tick()` — advances the world, iterates `self.npcs`, calls `decide_action()`, handles movement, scavenging, environment effects, anomalies, and PDA logging.
-	- `GlobalPDAFeed` — bounded event log used by the HUD and `pda` command.
-	- `EntityManager` — helper to spawn NPC groups.
-
-- `mechanics.py` — Environment & survival rules:
-	- `process_environment(entity, pda_feed)` — applies radiation and item protections (gas mask), damage over time.
-	- `check_anomaly(entity, pda_feed)` — probabilistic anomalies that may damage entities.
-
-Auxiliary:
-- `run_heartbeat.py` — non-interactive A-Life heartbeat runner used for simulation validation.
+## Project layout & responsibilities
+- `main.py` — Game bootstrap, REPL, HUD, and player-facing glue. Contains `Game.load_map(map_name)` which dynamically imports `maps.<map_name>` and places the player into the new map. `Game.move` performs case-insensitive neighbor lookup and triggers map transitions when landing on a location with `transition_to` set.
+- `maps/` — Each module (e.g., `maps.cordon`, `maps.garbage`) exposes `get_map() -> ZoneMap`. Map builders should only construct and return a `ZoneMap` (no side effects). Map modules set `Location.transition_to = '<other_map_name>'` on border nodes when appropriate.
+- `world.py` — `Location` and `ZoneMap`. `Location` now includes `transition_to` and helpers used by the HUD. `ZoneMap.display_map()` prints a BFS-classified view (LOCAL/NEARBY/DISTANT) and colors/labels locations using `FACTION_DISPLAY`.
+- `entities.py` — `Entity`, `Player`, `NPC`. `display_name` formatting (`{name} [{faction}]`) is used across the UI and PDA logs.
+- `systems.py` — `SimulationEngine`, `GlobalPDAFeed`, and other A‑Life helpers. By default `SimulationEngine.npcs` is empty at engine init and is cleared on map loads; spawn NPCs via `EntityManager` or map-specific spawn code.
+- `items.py` — Item classes and definitions.
+- `mechanics.py` — Environment effects (radiation, anomaly handling), protective item checks, and survival math.
+- `run_heartbeat.py` — Non-interactive runner for A-Life heartbeat and smoke tests.
 
 ---
 
-## Design & data flow (how the simulation works)
-1. The player and NPCs hold references to `Location` objects from the `ZoneMap`.
-2. `main.Game` constructs the map, player, and `SimulationEngine`, and spawns NPCs with `EntityManager`.
-3. Each player action that changes state triggers `engine.tick()`.
-4. `SimulationEngine.tick()` loops all `self.npcs` once per tick. For each NPC it:
-	 - Ensures a `uid` exists (used for debugging/identification).
-	 - Calls `NPC.decide_action(zone_map)` which may mutate `npc.location` (movement) or return `Action.SCAVENGE`.
-	 - If scavenging, the engine attempts to get an `Item` from `Location.scavenge()` and add it to the NPC's `inventory`.
-	 - Calls `mechanics.process_environment()` and `mechanics.check_anomaly()` which append PDA entries as needed.
-5. The `GlobalPDAFeed` stores human-readable timestamps (`T{turn}`) and is read by `Game.pda()`.
+## Map modules (how to add a new map)
+Create a new file under `maps/` (for example `maps/myzone.py`) and implement a `get_map()` function that builds and returns a `ZoneMap` instance. Minimal example:
+
+```python
+from world import ZoneMap, Location
+
+def get_map():
+    m = ZoneMap('myzone')
+    m.add(Location('Outpost', description='Abandoned guard post', owner='Duty'))
+    m.add(Location('Field', description='Overgrown field', owner=None))
+    m.connect('Outpost', 'Field')
+    # To make Outpost a border that transitions to 'otherzone':
+    # m.locations['Outpost'].transition_to = 'otherzone'
+    return m
+```
+
+The `Game.load_map('myzone')` API will dynamically import `maps.myzone` and use its `get_map()` result.
 
 ---
 
-## Tweak points (what to change and where)
-- Change world layout and radiation:
-	- Edit `main.py` where `ZoneMap()` is constructed; add `Location` instances and use `map.connect()`.
-- Adjust NPC behavior:
-	- `entities.NPC.decide_action()` controls weights and wounded shelter logic. Modify probabilities or add new `Action` types.
-- Loot & item tuning:
-	- `world.Location.scavenge()` contains the basic loot table and probabilities. Replace with region/rarity tables there.
-	- `items.py` defines item weights/values/effects.
-- Economy & trading:
-	- `main.Game.buy()` and `sell()` handle RU transactions. Change price logic by altering item `value` fields in `items.py` or the buy/sell math.
-- A-Life frequency:
-	- `SimulationEngine.tick()` is called once per player action. To decouple time, call `tick()` on a timed loop or adjust how often player actions advance the clock.
+## PDA & logging
+- The `GlobalPDAFeed` holds recent, bounded log entries. `Game.pda()` displays entries filtered by the player's current `level_name` so you see relevant local activity; some entries are explicitly global and will appear regardless of level.
+- Developer note: many PDA log calls now use `entity.display_name` so faction info is consistent.
 
 ---
 
-## Developer tips & debugging
- - To reproduce deterministic behavior for testing, seed Python's RNG (`random.seed(123)`) early (e.g., at top of `main.py`).
- - Use `run_heartbeat.py` for short non-interactive simulation runs and validation.
-- To inspect NPC state, add temporary printouts in `SimulationEngine.tick()` or use breakpoints in a debugger.
-
-## Example edits (quick recipes)
-- Add a new armor item with radiation protection:
-	1. Open `items.py` and add a new `class HeavyArmor(Armor): ...` with `rad_protection` set.
-	2. Spawn it on a Location by adding it to the trader stock in `main.py` or creating a location-specific spawn.
-
-- Make NPCs prefer scavenging over moving:
-	1. Open `entities.py` and edit the weight thresholds in `NPC.decide_action()` (e.g., make scavenge < 0.6, move 0.3).
+## Factions & display registry
+- `FACTION_DISPLAY` (in `world.py`) centralizes faction labels and color metadata. `Location.color_label()` uses the registry and falls back to a neutral label when `owner` is missing.
+- Hostility tagging in the HUD is driven by a canonical mapping (`FACTION_HOSTILE`) used by `world.py` and `systems.py`. Military factions may be hostile only after provocation (tracked on the `Player` as `has_attacked_military`). Bandits are always hostile by default.
 
 ---
 
-## Tests & automation
-- Run the heartbeat simulation for non-interactive validation:
+## Tweak points (where to change behavior)
+- World layout: edit or add `maps/*.py` modules or change map wiring in `main.py` (where maps are loaded for playtesting).
+- NPC behavior: edit `entities.NPC.decide_action()` for behavior weights and new action types.
+- Loot & items: change spawn, rarity, and item stats in `world.Location.scavenge()` and `items.py`.
+- PDA granularity: update `systems.GlobalPDAFeed` to tag entries with canonical location strings for more precise filtering.
+
+---
+
+## Developer tips & tests
+- Deterministic tests: seed RNG at startup (`random.seed(123)`) for reproducible runs.
+- Quick non-interactive validation: run
 
 ```bash
 python run_heartbeat.py
 ```
 
-For CI or more robust testing, consider adding `unittest` or `pytest` suites that seed RNG and assert deterministic outcomes.
+- Inspect maps and owners quickly from Python (PowerShell users: use `python -c`):
+
+```powershell
+python -c "import importlib, pprint; m = importlib.import_module('maps.cordon'); c = m.get_map(); pprint.pp(list(c.locations.keys()))"
+```
+
+---
+
+## Common development tasks
+- Add a new map: create `maps/<name>.py` with `get_map()`.
+- Spawn NPCs for testing: use `EntityManager.spawn()` in a small script or add temporary spawn code in `main.py` during development.
+- Add a REPL helper to load maps manually (developer option): implement a `loadmap <name>` command that calls `Game.load_map(name)`.
+
+---
+
+## Next recommended improvements
+1. Tag every PDA log entry with a canonical location string to improve filtering and remote-log analysis.
+2. Add a `loadmap` REPL command for fast manual map switching during testing.
+3. Add pytest-based unit tests for `world.ZoneMap.find_path`, `Location.scavenge`, and deterministic NPC decisions.
+
+---
+
+If you'd like, I can (pick one):
+- (A) update PDA log call sites to include canonical location tags, and run a smoke test, or
+- (B) add a `loadmap` REPL command for manual testing, or
+- (C) implement a small pytest harness for `ZoneMap` and `Location.scavenge`.
 
 ---
 

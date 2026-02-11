@@ -94,6 +94,10 @@ class Entity:
     dialogue: List[str] = field(default_factory=list)
     money: int = 0
 
+    @property
+    def display_name(self) -> str:
+        return f"{self.name} [{self.faction}]"
+
     def move(self, target_name: Optional[str] = None) -> bool:
         """Move to a neighboring location.
 
@@ -135,6 +139,9 @@ class Entity:
 
 class Player(Entity):
     """Player-specific logic can be extended here."""
+
+    # Track if the player has attacked Military forces (used by Military AI)
+    has_attacked_military = False
 
     def move_to(self, target_name: str, zone_map: ZoneMap) -> bool:
         """Attempt to move to `target_name` if adjacent to current location.
@@ -399,6 +406,18 @@ class NPC(Entity):
 
     def fire_at_player(self, player: Entity) -> int:
         """Return damage dealt to `player` based on equipped weapon or default."""
+        # Only fire if this NPC's faction is hostile to the player's faction
+        try:
+            from systems import FACTION_HOSTILE
+            player_fac = getattr(player, 'faction', None)
+            hostile_list = FACTION_HOSTILE.get(getattr(self, 'faction', None), [])
+            if player_fac not in hostile_list and not getattr(self, 'is_hostile_to_player', False):
+                return 0
+        except Exception:
+            # if we cannot determine hostility, fall back to is_hostile_to_player flag
+            if not getattr(self, 'is_hostile_to_player', False):
+                return 0
+
         dmg = 10
         if Weapon is not None:
             for it in getattr(self, 'inventory', Inventory()).items:
@@ -408,7 +427,6 @@ class NPC(Entity):
                         break
                 except Exception:
                     pass
-        # apply damage directly here is avoided; caller should apply and log
         return dmg
 
 

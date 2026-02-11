@@ -16,35 +16,26 @@ class Game:
     def __init__(self):
         print(Fore.GREEN + "--- INITIALIZING SYSTEM: TERMINAL ZONE ---")
         print(Fore.YELLOW + "A-Life Heartbeat: ACTIVE\n")
+        # Load initial map and create engine + player dynamically
+        self.map = None
+        self.load_map('cordon')
 
-        # build the Strategic Proto-Cordon map
-        self.map = ZoneMap()
-        depot = Location('Depot', 'Supply depot and makeshift shelter', radiation=0.0, anomaly_risk=0.0, is_shelter=True)
-        mil_base = Location('Military Base', 'Abandoned military outpost', radiation=0.0, anomaly_risk=0.0, is_shelter=True, owner='Military')
-        checkpoint = Location('Checkpoint', 'Military checkpoint between base and crossroads', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
-        crossroads = Location('Crossroads', 'Central junction', radiation=0.0, anomaly_risk=0.3)
-        factory = Location('Factory', 'Derelict factory complex', radiation=0.0, anomaly_risk=0.1)
-        field = Location('Field', 'Open contaminated field', radiation=0.5, anomaly_risk=0.0)
-        camp = Location('The Camp', 'A fenced encampment', radiation=0.0, anomaly_risk=0.0, is_shelter=True)
+        # create player and place at a sensible start (rookie village if present)
+        start_loc = None
+        try:
+            start_loc = self.map.get_location('Rookie Village')
+        except Exception:
+            start_loc = None
+        if not start_loc:
+            # fallback to first available location
+            try:
+                start_loc = next(iter(self.map.locations.values()))
+            except Exception:
+                start_loc = None
 
-        # register locations
-        for L in (depot, mil_base, checkpoint, crossroads, factory, field, camp):
-            self.map.add_location(L)
-
-        # connect according to strategic proto-cordon
-        self.map.connect('Depot', 'Crossroads')
-        self.map.connect('Depot', 'Field')
-        # Military access via a checkpoint between Base and Crossroads
-        self.map.connect('Military Base', 'Checkpoint')
-        self.map.connect('Checkpoint', 'Crossroads')
-        self.map.connect('Crossroads', 'Factory')
-        self.map.connect('Factory', 'Field')
-        self.map.connect('Factory', 'The Camp')
-        self.map.connect('Field', 'The Camp')
-
-        # player and NPCs (player starts at Depot)
-        self.player = Player('You', location=depot)
-        self.player.faction = 'Player'
+        self.player = Player('You', location=start_loc)
+        self.player.faction = 'Loner'
+        self.player.level_name = 'cordon'
 
         # initialize the simulation engine (start with empty NPC list)
         self.engine = SimulationEngine([], self.map)
@@ -53,15 +44,15 @@ class Game:
         # track active dialogue state for number-key dialog choices
         self.active_dialogue = None
 
-        # spawn three factions using the EntityManager; each gets starter gear
-        mgr = EntityManager(self.engine, self.map)
-        mgr.spawn_group(3, faction="Loner", location_name="Depot")
-        mgr.spawn_group(3, faction="Bandit", location_name="The Camp")
-        mgr.spawn_group(3, faction="Military", location_name="Military Base")
+        # NOTE: No NPCs are spawned at init for this phase. Use EntityManager.spawn_group
+        # explicitly later if needed.
 
         # give the player a starting loadout: 1x Makarov and 1x Gasmask
-        self.player.inventory.add(Makarov())
-        self.player.inventory.add(Gasmask())
+        try:
+            self.player.inventory.add(Makarov())
+            self.player.inventory.add(Gasmask())
+        except Exception:
+            pass
 
         # starting money and scavenge luck/state
         self.player.money = 100
@@ -72,6 +63,64 @@ class Game:
         self.display_hud()
         # track a lightweight conversation pointer (used to avoid location-lock issues)
         self.current_convo = None
+
+    def load_map(self, map_name: str, came_from: str = None):
+        """Load a map module from `maps.<map_name>` and set up `self.map`.
+
+        If a `came_from` level is provided, attempt to place the player at the
+        location in the new map that transitions back to `came_from`.
+        """
+        import importlib
+        try:
+            mod = importlib.import_module(f"maps.{map_name}")
+            new_map = mod.get_map()
+        except Exception as e:
+            print(Fore.RED + f"Failed to load map '{map_name}': {e}")
+            return None
+        self.map = new_map
+        # Ensure no NPCs persist across map loads for this phase
+        try:
+            if getattr(self, 'engine', None) and getattr(self.engine, 'npcs', None) is not None:
+                self.engine.npcs.clear()
+        except Exception:
+            pass
+        # Clear terminal and show atmospheric synchronization beat
+        try:
+            os.system('cls' if os.name == 'nt' else 'clear')
+            print(Fore.CYAN + f"\n--- SYNCHRONIZING PDA: {map_name.upper()} SECTOR ---")
+            time.sleep(0.7)
+        except Exception:
+            pass
+        # update engine reference if present
+        try:
+            if getattr(self, 'engine', None):
+                self.engine.zone_map = self.map
+        except Exception:
+            pass
+
+        # relocate player if player exists: prefer the transition node back to came_from
+        if getattr(self, 'player', None):
+            entry = None
+            if came_from:
+                for loc in self.map.locations.values():
+                    if getattr(loc, 'transition_to', None) == came_from:
+                        entry = loc
+                        break
+            if not entry:
+                # prefer a shelter
+                for loc in self.map.locations.values():
+                    if getattr(loc, 'is_shelter', False):
+                        entry = loc
+                        break
+            if not entry:
+                try:
+                    entry = next(iter(self.map.locations.values()))
+                except Exception:
+                    entry = None
+            if entry:
+                self.player.location = entry
+            self.player.level_name = map_name
+        return self.map
 
     def look(self):
         loc = self.player.location
@@ -95,15 +144,14 @@ class Game:
         # ensure any active dialogue is cancelled when moving away
         self.active_dialogue = False
 
-        # 1. Normalize the input
-        target_name = dest_name.strip().capitalize()
+        # 1. Normalize the input (support multi-word titles and case-insensitive)
+        target_key = dest_name.strip().lower()
 
-        # 2. Get the neighbors from the player's current location
-        # Since neighbors is a Dict[str, Location], check keys
-        available_moves = self.player.location.neighbors
+        # 2. Build a mapping of lowercase neighbor name -> Location for case-insensitive lookup
+        available_moves = {name.lower(): loc for name, loc in self.player.location.neighbors.items()}
 
-        if target_name in available_moves:
-            new_loc = available_moves[target_name]
+        if target_key in available_moves:
+            new_loc = available_moves[target_key]
             self.player.location = new_loc
             print(Fore.GREEN + f"You move to {new_loc.name}")
             # Call tick to advance the world
@@ -113,6 +161,13 @@ class Game:
             # moving resets per-location scavenge attempt counters
             self.scavenge_attempts = {}
             # After moving, show HUD automatically
+            # If this location is a transition, load the target map
+            try:
+                if getattr(new_loc, 'transition_to', None):
+                    prev = getattr(self.player, 'level_name', None)
+                    self.load_map(new_loc.transition_to, came_from=prev)
+            except Exception:
+                pass
             self.display_hud()
             return True
         else:
@@ -142,7 +197,7 @@ class Game:
                 hp_label = f" (HP: {getattr(n,'health',0)})"
                 loot_count = len(getattr(n, 'inventory').items) if getattr(n, 'inventory', None) else 0
                 loot_label = f" (Loot: {loot_count} items)" if loot_count > 0 else ""
-                out.append(f"{n.name} ({getattr(n,'faction','unknown')}){hp_label}{loot_label}")
+                out.append(f"{n.name} [{getattr(n,'faction','unknown')}]" + hp_label + loot_label)
             print('Presence: ' + ', '.join(out))
         else:
             print('Presence: None')
@@ -291,10 +346,35 @@ class Game:
 
     def status(self) -> None:
         p = self.player
-        print(f"HP: {p.health} | Rads: {p.rads:.1f} | RU: {p.money} | Inventory: {p.inventory.list_names()} | Location: {p.location.name}")
+        # Color-coded health
+        hp = p.health
+        if hp < 30:
+            hp_str = Fore.RED + str(hp) + Style.RESET_ALL
+        elif hp < 60:
+            hp_str = Fore.YELLOW + str(hp) + Style.RESET_ALL
+        else:
+            hp_str = Fore.GREEN + str(hp) + Style.RESET_ALL
+
+        loc = getattr(p, 'location', None)
+        rad_val = getattr(p, 'rads', 0.0)
+        print(f"Health: {hp_str} | Radiation: {rad_val:.1f} | RU: {p.money}")
+        print(f"Name: {p.name} [{p.faction}] | Inventory: {p.inventory.list_names()} | Location: {getattr(loc, 'name', 'Unknown')}")
+        # Environmental sensors based on current location
+        try:
+            if loc and getattr(loc, 'radiation', 0.0) > 0:
+                print(Fore.RED + "ENVIRONMENTAL SENSORS: High Radiation Warning!" + Style.RESET_ALL)
+            if loc and getattr(loc, 'anomaly_risk', 0.0) > 0:
+                print(Fore.RED + "ENVIRONMENTAL SENSORS: Anomaly Activity Detected!" + Style.RESET_ALL)
+        except Exception:
+            pass
 
     def pda(self, lines: int = 15) -> None:
-        feed = self.engine.pda.dump()
+        # Only pull PDA entries relevant to the player's current level
+        try:
+            cur_level = getattr(self.player, 'level_name', None)
+        except Exception:
+            cur_level = None
+        feed = self.engine.pda.dump(cur_level)
         # Print the last `lines` entries (most recent)
         for l in feed[-lines:]:
             # Color-code: anomalies (cyan), combat (red), loot (green)
@@ -345,7 +425,15 @@ class Game:
         damage = 35
         target.health -= damage
         print(Fore.RED + f'You fire at {target.name} for {damage} damage (hp={target.health})')
-        self.engine.pda.log(f'Player fires at {target.name} for {damage} dmg (hp={target.health})')
+        try:
+            player_label = getattr(self.player, 'display_name', getattr(self.player, 'name', 'Player'))
+        except Exception:
+            player_label = 'Player'
+        try:
+            target_label = getattr(target, 'display_name', getattr(target, 'name', target))
+        except Exception:
+            target_label = getattr(target, 'name', str(target))
+        self.engine.pda.log(f'{player_label} fires at {target_label} for {damage} dmg (hp={target.health})')
 
         # Faction shift: if you fire on a Loner, make Loners hostile to Player
         if getattr(target, 'faction', None) == 'Loner':
@@ -353,6 +441,13 @@ class Game:
                 from systems import FACTION_HOSTILE
                 if 'Player' not in FACTION_HOSTILE.get('Loner', []):
                     FACTION_HOSTILE['Loner'].append('Player')
+            except Exception:
+                pass
+
+        # If you fire on Military, mark you as having attacked military (affects military AI)
+        if getattr(target, 'faction', None) == 'Military':
+            try:
+                self.player.has_attacked_military = True
             except Exception:
                 pass
 
@@ -540,7 +635,9 @@ class Game:
             elif verb == 'look':
                 self.look()
             elif verb == 'move' and len(cmd) > 1:
-                self.move(cmd[1])
+                # allow multi-word destinations and case-insensitive matching
+                target_name = " ".join(cmd[1:]).strip().lower()
+                self.move(target_name)
             elif verb == 'scavenge':
                 self.scavenge()
             elif verb == 'status':
@@ -566,6 +663,14 @@ class Game:
                     print(Fore.GREEN + 'Area looks stable for now.')
             elif verb == 'pda':
                 self.pda()
+            elif verb == 'map':
+                try:
+                    # pass the player object so the map can inspect provoked flags
+                    self.map.display_map(self.player.location.name, self.player)
+                except Exception:
+                    print(Fore.YELLOW + 'Could not display map.')
+                # free action: do not advance the world
+                continue
             elif verb == 'loot':
                 self.loot()
             elif verb == 'help':
