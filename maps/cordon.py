@@ -24,7 +24,7 @@ def get_map() -> ZoneMap:
     m.connect('Bridge', 'Farm')
     m.connect('Farm', 'Factory')
     m.connect('Factory', 'Checkpoint')
-    # ATP branches off Mill but does not short-circuit the corridor
-    m.connect('Mill', 'ATP')
+    # ATP now branches only from Farm to create a committed Bandit outpost
+    m.connect('Farm', 'ATP')
 
     return m
