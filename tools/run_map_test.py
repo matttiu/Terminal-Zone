@@ -1,3 +1,7 @@
+import os, sys
+# ensure project root on sys.path so top-level imports work when running tools/*
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 from main import Game
 
 g = Game()

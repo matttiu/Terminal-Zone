@@ -1,6 +1,9 @@
 import sys, traceback
+import os
 
 try:
+    # ensure project root on sys.path so top-level imports work when running tools/*
+    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
     import main
     g = main.Game()
     print('\n--- Starting 20-tick simulation ---')

@@ -1,3 +1,8 @@
+# fix typo
+import os, sys
+# ensure project root is on sys.path so top-level imports resolve when running tools/*
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 import maps.cordon as cordon
 import maps.garbage as garbage
 m1 = cordon.get_map()
