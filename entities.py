@@ -80,6 +80,7 @@ class Entity:
     location: Optional[Location] = None
     inventory: Inventory = field(default_factory=lambda: Inventory(30.0))
     faction: str = "neutral"
+    level_name: str = 'UNKNOWN'
     weight_limit: float = 30.0
     dialogue: List[str] = field(default_factory=list)
     money: int = 0
@@ -155,8 +156,9 @@ class NPC(Entity):
     describing what it did (useful for logging).
     """
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, name: str, level_name: str, faction: str, location: Optional[Location] = None, **kwargs):
+        # Identity at birth: require level_name and faction and stamp NPC with map name
+        super().__init__(name=name, location=location, faction=faction, level_name=level_name, **kwargs)
         # unique id for engine bookkeeping
         self.uid = getattr(self, 'uid', str(uuid.uuid4()))
         self.is_stationary = getattr(self, 'is_stationary', False)
@@ -206,6 +208,10 @@ class NPC(Entity):
                     except Exception:
                         pass
 
+        # ensure these core identity fields are present
+        self.level_name = level_name
+        self.faction = faction
+
     def move(self, zone_map: "ZoneMap") -> bool:
         """Role-driven movement for NPCs.
 
@@ -215,6 +221,31 @@ class NPC(Entity):
         """
         if not getattr(self, 'location', None):
             return False
+        # Migration lock: if NPC has an active migration goal, always move toward it
+        try:
+            if getattr(self, 'current_goal', None) and isinstance(self.current_goal, dict) and self.current_goal.get('type') == 'migration':
+                target = self.current_goal.get('target')
+                if not target:
+                    return False
+                # if already at target, clear goal
+                if getattr(self.location, 'name', None) == target:
+                    self.current_goal = None
+                    self.goal_ticks = 0
+                    return False
+                # attempt to find path and step toward it
+                try:
+                    path = zone_map.get_path(getattr(self.location, 'name', None), target)
+                except Exception:
+                    path = None
+                if path and len(path) > 1:
+                    next_step = path[1]
+                    dest = zone_map.get_location(next_step)
+                    if dest:
+                        self.location = dest
+                        return True
+                return False
+        except Exception:
+            pass
         role = getattr(self, 'role', 'STALKER')
         # TRADERS do not move
         if role == 'TRADER' or role == 'Trader':
@@ -345,6 +376,39 @@ class NPC(Entity):
         # Ensure we have a location
         if not self.location:
             return None
+
+        # MIGRATION PRIORITY: if we have a migration goal, move toward it and do not scavenge/idle
+        try:
+            if getattr(self, 'current_goal', None) and isinstance(self.current_goal, dict) and self.current_goal.get('type') == 'migration':
+                target = self.current_goal.get('target')
+                if not target:
+                    # invalid goal: clear
+                    self.current_goal = None
+                    self.goal_ticks = 0
+                    return Action.IDLE
+                # If at target, clear goal
+                if getattr(self.location, 'name', None) == target:
+                    self.current_goal = None
+                    self.goal_ticks = 0
+                    return Action.IDLE
+                # move one step toward the migration target
+                path = zone_map.find_path(self.location.name, target)
+                if path and len(path) > 1:
+                    next_step = path[1]
+                    dest = zone_map.get_location(next_step)
+                    if dest:
+                        self.location = dest
+                        return Action.MOVE_TOWARDS_SHELTER
+                # if no path, attempt a neighbor move to explore
+                neighs = self.location.get_neighbors()
+                if neighs:
+                    self.location = random.choice(neighs)
+                    return Action.MOVE_RANDOM
+                return Action.IDLE
+        except Exception:
+            # on error, clear goal to avoid deadlock
+            self.current_goal = None
+            self.goal_ticks = 0
 
         # Emergency: wounded NPCs strongly prefer moving toward shelter
         if self.health < 50 or getattr(self, 'rads', 0.0) > 2.0:

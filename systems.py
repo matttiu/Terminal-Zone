@@ -15,6 +15,13 @@ FACTION_HOSTILE = {
     'Military': ['Bandit']
 }
 
+# Territorial allowances per faction (lowercase map names)
+FACTION_TERRITORY = {
+    'Military': ['cordon', 'agroprom'],
+    'Bandit': ['cordon', 'garbage'],
+    'Loner': ['cordon', 'garbage', 'rostok']
+}
+
 
 class GlobalPDAFeed:
     """Simple global log for AI actions and events."""
@@ -67,10 +74,10 @@ class EntityManager:
             raise KeyError(f"Location '{location_name}' not found")
         for _ in range(count):
             name = generate_stalker_name()
-            npc = NPC(name, location=loc)
-            npc.faction = faction
-            # assign home shelter for camp and military base actors
-            if loc.name in ("The Camp", "Military Base"):
+            assigned_level = getattr(loc, 'level_name', getattr(self.zone_map, 'name', None) or 'UNKNOWN')
+            npc = NPC(name, level_name=assigned_level, faction=faction, location=loc)
+            # assign home shelter for shelter locations or explicit military bases
+            if getattr(loc, 'is_shelter', False) or getattr(loc, 'owner', None) == 'Military':
                 try:
                     npc.home_shelter = loc
                 except Exception:
@@ -91,10 +98,11 @@ class EntityManager:
                     route = []
                     try:
                         route.append(loc.name)
-                        if 'Checkpoint' in self.zone_map.locations:
-                            route.append('Checkpoint')
-                        if 'Crossroads' in self.zone_map.locations:
-                            route.append('Crossroads')
+                        for node in self.zone_map.locations.values():
+                            if getattr(node, 'is_checkpoint', False):
+                                route.append(node.name)
+                            if getattr(node, 'is_crossroads', False):
+                                route.append(node.name)
                     except Exception:
                         pass
                     if route:
@@ -776,19 +784,63 @@ class PopulationManager:
         spawn_factions = [f for f in can_spawn.keys()]
         if not spawn_factions:
             return
-        
+
         chosen_faction = random.choice(spawn_factions)
-        spawn_loc = random.choice(edge_locs)
-        
+
+        # Gateways filtered by faction territory unless node explicitly owned by faction
+        zone_name_lower = (getattr(zone, 'name', '') or '').lower()
+        allowed_gateways = [l for l in edge_locs if (zone_name_lower in FACTION_TERRITORY.get(chosen_faction, [])) or getattr(l, 'owner', None) == chosen_faction]
+
+        spawn_loc = None
+        if allowed_gateways:
+            spawn_loc = random.choice(allowed_gateways)
+        else:
+            # fallback: if there are owned nodes for this faction, spawn there (guards/spawn points)
+            owned_nodes = [loc for loc in zone.locations.values() if getattr(loc, 'owner', None) == chosen_faction]
+            if owned_nodes:
+                spawn_loc = random.choice(owned_nodes)
+            else:
+                # nothing suitable to spawn at
+                return
+
         from entities import generate_stalker_name, NPC
         new_name = generate_stalker_name()
-        new_npc = NPC(new_name, location=spawn_loc)
-        new_npc.faction = chosen_faction
-        new_npc.level_name = getattr(spawn_loc, 'level_name', self.level.lower())
-        
-        self.engine.npcs.append(new_npc)
+        # stamp NPC with level name at birth
+        assigned_level = getattr(spawn_loc, 'level_name', getattr(zone, 'name', None) or self.level)
+        new_npc = NPC(new_name, level_name=assigned_level, faction=chosen_faction, location=spawn_loc)
+
+        # If spawned at a gateway (transition_to present), find the nearest owned node for migration goal
         try:
-            self.engine.pda.log(f"[{self.level.upper()}] NEW SIGNAL: {new_name} [{chosen_faction}] detected at {spawn_loc.name}")
+            if getattr(spawn_loc, 'transition_to', None):
+                owned = [loc for loc in zone.locations.values() if getattr(loc, 'owner', None) == chosen_faction]
+                if owned:
+                    best = None
+                    best_len = None
+                    for c in owned:
+                        try:
+                            path = zone.find_path(spawn_loc.name, c.name)
+                        except Exception:
+                            path = None
+                        if path:
+                            l = len(path)
+                            if best_len is None or l < best_len:
+                                best_len = l
+                                best = c
+                    if best:
+                        new_npc.current_goal = {'type': 'migration', 'target': best.name}
+                        new_npc.goal_node = best.name
+                        new_npc.state = 'MOVING'
+        except Exception:
+            pass
+
+        self.engine.npcs.append(new_npc)
+
+        # PDA log must use NPC internal level_name and show goal info
+        try:
+            goal = new_npc.current_goal or {}
+            gtype = goal.get('type', 'none')
+            target = goal.get('target', 'none')
+            self.engine.pda.log(f"[PDA] {new_npc.level_name} | {new_npc.name} ({new_npc.faction}) detected near {getattr(spawn_loc, 'name', 'unknown')}. Goal: {gtype} to {target}.")
         except Exception:
             pass
         try:
