@@ -168,6 +168,8 @@ class NPC(Entity):
         self.squad_id = kwargs.get('squad_id', getattr(self, 'squad_id', None))
         # guard helper
         self._returning_home = False
+        # retreat timer for wounded NPCs (SOUL OF THE ZONE)
+        self.retreat_timer = 0
         # whether this NPC will actively attack the player on sight
         self.is_hostile_to_player = False
         # preferred home shelter (can be set by EntityManager when spawning)
@@ -287,15 +289,56 @@ class NPC(Entity):
         if getattr(self, 'health', 0) <= 0:
             return Action.IDLE
 
+        # GUARD LOCK: If role == GUARD and not at home_node, ONLY action is MOVE_TOWARDS home
+        role = getattr(self, 'role', 'STALKER')
+        if role == 'GUARD' or role == 'Guard':
+            home = getattr(self, 'home_node', None)
+            if home and getattr(self.location, 'name', None) != home:
+                # Must return to home_node
+                path = zone_map.find_path(self.location.name, home)
+                if path and len(path) > 1:
+                    next_step = zone_map.get_location(path[1])
+                    if next_step:
+                        self.location = next_step
+                        return Action.MOVE_TOWARDS_SHELTER
+                return Action.IDLE
+            # At home: stay idle (no scavenging for guards)
+            return Action.IDLE
+
+        # RETREAT MEMORY: If HP < 30, set retreat_timer = 3 and move to shelter
+        if getattr(self, 'health', 0) < 30 and getattr(self, 'retreat_timer', 0) == 0:
+            self.retreat_timer = 3
+        
+        # If retreat_timer active, move toward nearest shelter and cannot initiate combat
+        if getattr(self, 'retreat_timer', 0) > 0:
+            self.retreat_timer = max(0, self.retreat_timer - 1)
+            # Find nearest shelter and move toward it
+            best_shelter = None
+            best_path = None
+            for name, loc in zone_map.locations.items():
+                if getattr(loc, 'is_shelter', False):
+                    path = zone_map.find_path(self.location.name, name)
+                    if path and len(path) > 1:
+                        if best_path is None or len(path) < len(best_path):
+                            best_path = path
+                            best_shelter = name
+            if best_path and len(best_path) > 1:
+                next_step = zone_map.get_location(best_path[1])
+                if next_step:
+                    self.location = next_step
+                    return Action.MOVE_TOWARDS_SHELTER
+            return Action.IDLE
+
         # If resting inside home shelter, remain and decrement rest timer
-        if getattr(self, 'rest_timer', 0) > 0 and getattr(self, 'home_shelter', None) and getattr(self.location, 'name', None) == getattr(self.home_shelter, 'name', None):
+        if getattr(self, 'rest_timer', 0) > 0:
+            # Any NPC with rest_timer > 0 is forced to rest
             try:
                 self.rest_timer = max(0, int(self.rest_timer) - 1)
             except Exception:
                 self.rest_timer = 0
             return Action.IDLE
 
-        # Stationary NPCs (guards, traders) remain idle
+        # Stationary NPCs (traders) remain idle
         if getattr(self, 'is_stationary', False):
             return Action.IDLE
 
@@ -421,6 +464,27 @@ class NPC(Entity):
                 self.current_goal = None
                 self.goal_ticks = 0
         if in_shelter:
+            # WEIGHT MANAGEMENT: check inventory before scavenging
+            if self.inventory.total_weight > 20.0:
+                # Must go to trader to offload
+                # Find nearest TRADER role NPC
+                best_trader_path = None
+                best_trader_loc = None
+                for name, loc in zone_map.locations.items():
+                    # Check if location has a trader NPC (need to query engine NPCs, but we can't access engine here)
+                    # Instead, check if location name suggests trader presence
+                    if 'Village' in name or 'Market' in name or 'Depot' in name:
+                        path = zone_map.find_path(self.location.name, name)
+                        if path and len(path) > 1:
+                            if best_trader_path is None or len(path) < len(best_trader_path):
+                                best_trader_path = path
+                                best_trader_loc = name
+                if best_trader_path and len(best_trader_path) > 1:
+                    self.state = 'GO_TO_TRADER'
+                    next_step = zone_map.get_location(best_trader_path[1])
+                    if next_step:
+                        self.location = next_step
+                        return Action.MOVE_TOWARDS_SHELTER
             # Shelter weights: Scavenge 70%, Idle 20%, Move 10%
             if roll < 0.7:
                 # commit to scavenge for 5 ticks
@@ -433,6 +497,24 @@ class NPC(Entity):
                 moved = self.move(zone_map)
                 return Action.MOVE_RANDOM if moved else Action.IDLE
         else:
+            # WEIGHT MANAGEMENT: check inventory before scavenging in wild
+            if self.inventory.total_weight > 20.0:
+                # Must go to trader to offload
+                best_trader_path = None
+                best_trader_loc = None
+                for name, loc in zone_map.locations.items():
+                    if 'Village' in name or 'Market' in name or 'Depot' in name:
+                        path = zone_map.find_path(self.location.name, name)
+                        if path and len(path) > 1:
+                            if best_trader_path is None or len(path) < len(best_trader_path):
+                                best_trader_path = path
+                                best_trader_loc = name
+                if best_trader_path and len(best_trader_path) > 1:
+                    self.state = 'GO_TO_TRADER'
+                    next_step = zone_map.get_location(best_trader_path[1])
+                    if next_step:
+                        self.location = next_step
+                        return Action.MOVE_TOWARDS_SHELTER
             # Wild weights: Scavenge 60%, Idle 25%, Move 15%
             if roll < 0.6:
                 # choose target hotspots and commit to a scavenge goal

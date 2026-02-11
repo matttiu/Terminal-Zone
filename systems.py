@@ -294,7 +294,18 @@ class SimulationEngine:
         self.turn += 1
         self.pda.set_turn(self.turn)
 
-        # 3. Debug report
+        # 3. "3-LONER" REST TRIGGER: If shelter has >= 3 Loners, disable scavenge for 3 turns
+        for loc in self.zone_map.locations.values():
+            if not getattr(loc, 'is_shelter', False):
+                continue
+            loners_present = [n for n in self.npcs if getattr(n, 'location', None) and getattr(n.location, 'name', None) == loc.name and getattr(n, 'faction', None) == 'Loner']
+            if len(loners_present) >= 3:
+                for loner in loners_present:
+                    # Set rest_timer to 3 if not already set
+                    if getattr(loner, 'rest_timer', 0) == 0:
+                        loner.rest_timer = 3
+
+        # 4. Debug report
         print(f"DEBUG: ENGINE TICK {self.turn} | TOTAL POP: {len(self.npcs)}")
         # snapshot previous health for break-contact detection
         for n in self.npcs:
@@ -732,34 +743,56 @@ class PopulationManager:
         return [name for name, loc in self.zone_map.locations.items() if getattr(loc, 'transition_to', None)]
 
     def maintain_population(self) -> None:
-        # Trickle spawn: 1 NPC per tick up to target cap using active zone_map
-        target = getattr(self.engine, 'max_npcs', 20)
-        if len(self.engine.npcs) >= target:
+        # SOUL OF THE ZONE: Hard faction quotas per level
+        # Cordon: 6 Loners, 4 Bandits, 4 Military
+        # Garbage: 4 Loners, 10 Bandits, 0 Military
+        
+        # Count current faction populations
+        faction_counts = {'Loner': 0, 'Bandit': 0, 'Military': 0}
+        for npc in self.engine.npcs:
+            fac = getattr(npc, 'faction', None)
+            if fac in faction_counts:
+                faction_counts[fac] += 1
+        
+        # Determine if we can spawn more of any faction
+        can_spawn = {}
+        for fac, target in self.targets.items():
+            if faction_counts.get(fac, 0) < target:
+                can_spawn[fac] = True
+        
+        if not can_spawn:
             return
-
-        # choose spawn locations from non-shelter locations on the active zone map
+        
+        # EDGE SPAWNING: Only spawn at nodes with transition_to != None
         zone = getattr(self, 'zone_map', None) or getattr(self.engine, 'zone_map', None)
         if not zone:
             return
-        all_locs = [l for l in zone.locations.values() if not getattr(l, 'is_shelter', False)]
-        if not all_locs:
+        
+        edge_locs = [l for name, l in zone.locations.items() if getattr(l, 'transition_to', None) is not None]
+        if not edge_locs:
             return
-
-        spawn_loc = random.choice(all_locs)
+        
+        # Pick a random faction that needs spawning
+        spawn_factions = [f for f in can_spawn.keys()]
+        if not spawn_factions:
+            return
+        
+        chosen_faction = random.choice(spawn_factions)
+        spawn_loc = random.choice(edge_locs)
+        
         from entities import generate_stalker_name, NPC
-
         new_name = generate_stalker_name()
         new_npc = NPC(new_name, location=spawn_loc)
-        new_npc.faction = random.choice(['Loner', 'Bandit'])
-        new_npc.level_name = getattr(spawn_loc, 'level_name', 'cordon')
-
+        new_npc.faction = chosen_faction
+        new_npc.level_name = getattr(spawn_loc, 'level_name', self.level.lower())
+        
         self.engine.npcs.append(new_npc)
         try:
-            self.engine.pda.log(f"NEW SIGNAL: {new_name} detected at {spawn_loc.name}")
+            self.engine.pda.log(f"[{self.level.upper()}] NEW SIGNAL: {new_name} [{chosen_faction}] detected at {spawn_loc.name}")
         except Exception:
             pass
         try:
-            print(f"DEBUG: SPAWNED {new_name} at {spawn_loc.name}")
+            print(f"DEBUG: SPAWNED {new_name} [{chosen_faction}] at {spawn_loc.name}")
         except Exception:
             pass
 
