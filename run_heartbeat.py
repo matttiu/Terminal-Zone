@@ -61,11 +61,14 @@ def run_deep_audit(ticks=200):
                     lc = sum(1 for n in engine.npcs if getattr(n, 'faction', None) == 'Loner' and getattr(n, 'location', None) and n.location.name in engine.zone_map.locations)
                     bc = sum(1 for n in engine.npcs if getattr(n, 'faction', None) == 'Bandit' and getattr(n, 'location', None) and n.location.name in engine.zone_map.locations)
                     mc = sum(1 for n in engine.npcs if getattr(n, 'faction', None) == 'Military' and getattr(n, 'location', None) and n.location.name in engine.zone_map.locations)
-                    return (lc, bc, mc)
+                    tc = sum(1 for n in engine.npcs if getattr(n, 'is_trader', False) and getattr(n, 'location', None) and n.location.name in engine.zone_map.locations)
+                    # LOST/UNASSIGNED: NPCs whose level_name doesn't match this engine's map
+                    lost = sum(1 for n in engine.npcs if (getattr(n, 'level_name', '') or '').lower() != getattr(engine.zone_map, 'name', '').lower())
+                    return (lc, bc, mc, tc, lost)
 
-                lc, bc, mc = census_counts(engine_cordon)
-                lg, bg, mg = census_counts(engine_garbage)
-                header_line = f"\n[T{i:03}] --- CENSUS: CORDON [L:{lc} B:{bc} M:{mc}] | GARBAGE [L:{lg} B:{bg} M:{mg}] ---\n"
+                lc, bc, mc, tc_c, lost_c = census_counts(engine_cordon)
+                lg, bg, mg, tc_g, lost_g = census_counts(engine_garbage)
+                header_line = f"\n[T{i:03}] --- CENSUS: CORDON [L:{lc} B:{bc} M:{mc} T:{tc_c}] | GARBAGE [L:{lg} B:{bg} M:{mg} T:{tc_g}] | LOST [C:{lost_c} G:{lost_g}] ---\n"
                 print(Fore.YELLOW + header_line)
                 f.write(header_line)
                 

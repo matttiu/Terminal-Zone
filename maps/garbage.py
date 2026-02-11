@@ -3,6 +3,13 @@ from world import ZoneMap, Location
 
 def get_map() -> ZoneMap:
     m = ZoneMap()
+    m.name = 'Garbage'
+    m.hotspots = ['Depot', 'Flea Market']
+    try:
+        from world import register_map
+        register_map(m)
+    except Exception:
+        pass
 
     south_cp = Location('South Checkpoint', 'Checkpoint connecting back to the Cordon', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
     south_cp.is_restricted = True

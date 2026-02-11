@@ -109,9 +109,10 @@ class Location:
 
 class ZoneMap:
     """Graph container for all Locations in a zone."""
-
-    def __init__(self) -> None:
+    def __init__(self, name: str = None) -> None:
         self.locations: Dict[str, Location] = {}
+        # optional human-readable name for map matching against MAP_QUOTAS
+        self.name = name or 'Unknown'
 
     def add_location(self, loc: Location) -> None:
         if loc.name in self.locations:
@@ -162,7 +163,6 @@ class ZoneMap:
         Returns the list of node names from `start` to `goal`, or None.
         This is provided as a clearer API for NPC movement code.
         """
-        # Reuse find_path logic but keep API independent in case we change heuristics
         return self.find_path(start, goal)
 
     def display_map(self, current_location_name: str, player_faction: str = 'Loner') -> None:
@@ -239,12 +239,10 @@ class ZoneMap:
                             FACTION_HOSTILE = {}
 
                         if owner and player_fac:
-                            # owner is hostile to player faction?
                             try:
                                 if player_fac in FACTION_HOSTILE.get(owner, []):
                                     hostile = Fore.RED + ' [Hostile]' + Style.RESET_ALL
                                 else:
-                                    # special-case: if owner is Military and player has provoked them
                                     if owner == 'Military' and player_obj is not None:
                                         if bool(getattr(player_obj, 'has_attacked_military', False)) and player_fac != 'Military':
                                             hostile = Fore.RED + ' [Hostile]' + Style.RESET_ALL
@@ -275,6 +273,17 @@ class ZoneMap:
             print(Style.DIM + "DISTANT:" + Style.RESET_ALL, ', '.join(distant_out) if distant_out else 'None')
         except Exception:
             print("Unable to display map.")
+
+
+# Global registry of named ZoneMap instances to allow cross-map systems (population census)
+MAP_REGISTRY: Dict[str, ZoneMap] = {}
+
+def register_map(zone_map: ZoneMap) -> None:
+    try:
+        if zone_map and getattr(zone_map, 'name', None):
+            MAP_REGISTRY[getattr(zone_map, 'name').lower()] = zone_map
+    except Exception:
+        pass
 
 
 __all__ = ["Location", "ZoneMap"]

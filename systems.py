@@ -22,6 +22,12 @@ FACTION_TERRITORY = {
     'Loner': ['cordon', 'garbage', 'rostok']
 }
 
+# Regional quotas per map (local quotas)
+MAP_QUOTAS = {
+    'cordon': {'Loner': 10, 'Bandit': 5, 'Military': 8},
+    'garbage': {'Loner': 2, 'Bandit': 10, 'Military': 0}
+}
+
 
 class GlobalPDAFeed:
     """Simple global log for AI actions and events."""
@@ -110,6 +116,36 @@ class EntityManager:
                         npc.is_patrolling = True
             except Exception:
                 pass
+            # assign a home_node for tethering: prefer an owned node or the local location
+            try:
+                if getattr(loc, 'owner', None) == faction:
+                    npc.home_node = loc.name
+                else:
+                    candidates = [n for n in self.zone_map.locations.values() if getattr(n, 'owner', None) == faction]
+                    if candidates:
+                        best = None
+                        best_len = None
+                        for c in candidates:
+                            try:
+                                path = self.zone_map.find_path(loc.name, c.name)
+                            except Exception:
+                                path = None
+                            if path:
+                                l = len(path)
+                                if best_len is None or l < best_len:
+                                    best_len = l
+                                    best = c
+                        if best:
+                            npc.home_node = best.name
+                        else:
+                            npc.home_node = loc.name
+                    else:
+                        npc.home_node = loc.name
+            except Exception:
+                try:
+                    npc.home_node = loc.name
+                except Exception:
+                    pass
             self.engine.npcs.append(npc)
         # Legacy 'Base' seeding removed. If callers need stationary defenders,
         # they should be spawned explicitly via `spawn_group` or by creating
@@ -385,6 +421,60 @@ class SimulationEngine:
             # If this actor is an NPC and has a smarter decision method, use it.
             if isinstance(npc, NPC):
                 # capture previous location for change detection
+                # GUARD/TRADER ZERO-TOLERANCE: If this NPC is a guard/trader or a camp owner,
+                # immediately attack hostile faction members present in the same node.
+                role = getattr(npc, 'role', 'STALKER')
+                is_guard_like = role and (str(role).upper() == 'GUARD' or str(role).upper() == 'TRADER')
+                is_guard_like = is_guard_like or getattr(npc, 'is_guard', False) or getattr(npc, 'is_trader', False)
+                if is_guard_like and getattr(npc, 'location', None):
+                    present = [p for p in list(self.npcs) if getattr(p, 'location', None) and getattr(p.location, 'name', None) == getattr(npc.location, 'name', None) and p is not npc and getattr(p, 'health', 0) > 0]
+                    hostile_present = [t for t in present if getattr(t, 'faction', None) in FACTION_HOSTILE.get(getattr(npc, 'faction', None), [])]
+                    # Camp owners (Loners with a home_shelter) immediately react to Bandits at their shelter
+                    if getattr(npc, 'faction', None) == 'Loner' and getattr(npc, 'home_shelter', None) and getattr(npc.location, 'name', None) == getattr(getattr(npc, 'home_shelter'), 'name', None):
+                        hostile_present = [t for t in present if getattr(t, 'faction', None) == 'Bandit']
+                    if hostile_present:
+                        try:
+                            target = random.choice(hostile_present)
+                            dmg = 0
+                            try:
+                                dmg = npc.fire_at_player(target)
+                            except Exception:
+                                dmg = 10
+                            prev_hp = getattr(target, 'last_health', getattr(target, 'health', 0))
+                            target.health -= dmg
+                            try:
+                                self.combat_hp_lost += dmg
+                            except Exception:
+                                pass
+                            try:
+                                npc.hostile_actions.add(getattr(target, 'faction', None))
+                            except Exception:
+                                pass
+                            try:
+                                target.pending_target = npc
+                            except Exception:
+                                pass
+                            self.pda.log(self._prefixed(f"{npc.display_name} (guard) attacks {target.display_name} for {dmg} dmg (hp={target.health})", npc))
+                            if getattr(target, 'health', 1) <= 0:
+                                try:
+                                    if hasattr(npc, 'kills'):
+                                        npc.kills += 1
+                                except Exception:
+                                    pass
+                                try:
+                                    self.handle_death(target)
+                                except Exception:
+                                    pass
+                            else:
+                                try:
+                                    if prev_hp > 0 and (prev_hp - target.health) > (0.25 * prev_hp):
+                                        self.attempt_retreat(target)
+                                except Exception:
+                                    pass
+                        except Exception:
+                            pass
+                        # used action for this tick
+                        continue
                 prev_loc = npc.location
                 decision = npc.decide_action(self.zone_map, self.pda)
                 # Military-specific situational hostility: become hostile if player is in restricted area or attacked military
@@ -751,102 +841,135 @@ class PopulationManager:
         return [name for name, loc in self.zone_map.locations.items() if getattr(loc, 'transition_to', None)]
 
     def maintain_population(self) -> None:
-        # SOUL OF THE ZONE: Hard faction quotas per level
-        # Cordon: 6 Loners, 4 Bandits, 4 Military
-        # Garbage: 4 Loners, 10 Bandits, 0 Military
-        
-        # Count current faction populations
-        faction_counts = {'Loner': 0, 'Bandit': 0, 'Military': 0}
-        for npc in self.engine.npcs:
-            fac = getattr(npc, 'faction', None)
-            if fac in faction_counts:
-                faction_counts[fac] += 1
-        
-        # Determine if we can spawn more of any faction
-        can_spawn = {}
-        for fac, target in self.targets.items():
-            if faction_counts.get(fac, 0) < target:
-                can_spawn[fac] = True
-        
-        if not can_spawn:
+        # Clean up any NPCs missing a valid `level_name` (they are ghosts).
+        # Traders are preserved and assigned a sensible level_name where possible.
+        try:
+            for n in list(self.engine.npcs):
+                lvl = getattr(n, 'level_name', None)
+                if not lvl or str(lvl).strip() == '' or lvl.lower() == 'unknown':
+                    # preserve traders but assign them to their current engine map if possible
+                    if getattr(n, 'is_trader', False) or getattr(n, 'role', '').upper() == 'TRADER':
+                        try:
+                            n.level_name = getattr(getattr(n, 'location', None), 'level_name', None) or getattr(self.zone_map, 'name', None) or n.level_name or 'unknown'
+                        except Exception:
+                            n.level_name = getattr(self.zone_map, 'name', None) or 'unknown'
+                        continue
+                    # otherwise remove ghost entries
+                    try:
+                        self.engine.pda.log(f"[PDA] LOST/REMOVED: Removed ghost NPC {getattr(n, 'name', 'unknown')} (no level_name)")
+                    except Exception:
+                        pass
+                    try:
+                        if n in self.engine.npcs:
+                            self.engine.npcs.remove(n)
+                    except Exception:
+                        pass
+
+        except Exception:
+            pass
+
+        # Iterate through all registered maps and ensure each meets local MAP_QUOTAS
+        try:
+            from world import MAP_REGISTRY
+        except Exception:
+            MAP_REGISTRY = {}
+
+        # Only manage spawns for this manager's attached zone_map to avoid cross-engine duplication
+        map_key = (getattr(self.zone_map, 'name', '') or '').lower()
+        quota = MAP_QUOTAS.get(map_key)
+        if not quota:
             return
-        
-        # EDGE SPAWNING: Only spawn at nodes with transition_to != None
-        zone = getattr(self, 'zone_map', None) or getattr(self.engine, 'zone_map', None)
+        zone = MAP_REGISTRY.get(map_key, self.zone_map)
         if not zone:
-            return
-        
+            zone = self.zone_map
+
+        # Count NPCs assigned to this zone (by npc.level_name or npc.location map name)
+        counts = {fac: 0 for fac in quota.keys()}
+        for npc in self.engine.npcs:
+            nlevel = (getattr(npc, 'level_name', '') or '').lower()
+            if nlevel == map_key:
+                fac = getattr(npc, 'faction', None)
+                if fac in counts:
+                    counts[fac] += 1
+
+        # For each faction under quota, spawn the deficit at this zone's gateways
         edge_locs = [l for name, l in zone.locations.items() if getattr(l, 'transition_to', None) is not None]
+        # Garbage-specific fallback: ensure 'Depot' is considered a gateway for spawning
+        if not edge_locs:
+            try:
+                depot = zone.get_location('Depot')
+                if depot:
+                    edge_locs = [depot]
+            except Exception:
+                edge_locs = []
         if not edge_locs:
             return
-        
-        # Pick a random faction that needs spawning
-        spawn_factions = [f for f in can_spawn.keys()]
-        if not spawn_factions:
-            return
 
-        chosen_faction = random.choice(spawn_factions)
-
-        # Gateways filtered by faction territory unless node explicitly owned by faction
-        zone_name_lower = (getattr(zone, 'name', '') or '').lower()
-        allowed_gateways = [l for l in edge_locs if (zone_name_lower in FACTION_TERRITORY.get(chosen_faction, [])) or getattr(l, 'owner', None) == chosen_faction]
-
-        spawn_loc = None
-        if allowed_gateways:
-            spawn_loc = random.choice(allowed_gateways)
-        else:
-            # fallback: if there are owned nodes for this faction, spawn there (guards/spawn points)
-            owned_nodes = [loc for loc in zone.locations.values() if getattr(loc, 'owner', None) == chosen_faction]
-            if owned_nodes:
-                spawn_loc = random.choice(owned_nodes)
-            else:
-                # nothing suitable to spawn at
+        for fac, targ in quota.items():
+            deficit = targ - counts.get(fac, 0)
+            if deficit <= 0:
+                continue
+            # limit spawn to available engine capacity
+            remaining = max(0, self.engine.max_npcs - len(self.engine.npcs))
+            if remaining <= 0:
                 return
-
-        from entities import generate_stalker_name, NPC
-        new_name = generate_stalker_name()
-        # stamp NPC with level name at birth
-        assigned_level = getattr(spawn_loc, 'level_name', getattr(zone, 'name', None) or self.level)
-        new_npc = NPC(new_name, level_name=assigned_level, faction=chosen_faction, location=spawn_loc)
-
-        # If spawned at a gateway (transition_to present), find the nearest owned node for migration goal
-        try:
-            if getattr(spawn_loc, 'transition_to', None):
-                owned = [loc for loc in zone.locations.values() if getattr(loc, 'owner', None) == chosen_faction]
-                if owned:
-                    best = None
-                    best_len = None
-                    for c in owned:
+            spawn_count = min(deficit, remaining)
+            # choose gateway allowed by territory if possible
+            allowed_gateways = [l for l in edge_locs if (map_key in FACTION_TERRITORY.get(fac, [])) or getattr(l, 'owner', None) == fac]
+            spawn_loc = random.choice(allowed_gateways) if allowed_gateways else random.choice(edge_locs)
+            from entities import generate_stalker_name, NPC
+            for _ in range(spawn_count):
+                    new_name = generate_stalker_name()
+                    assigned_level = getattr(spawn_loc, 'level_name', getattr(zone, 'name', None) or map_key)
+                    new_npc = NPC(new_name, level_name=assigned_level, faction=fac, location=spawn_loc)
+                    # if spawned at gateway, set migration goal toward nearest owned node
+                    try:
+                        if getattr(spawn_loc, 'transition_to', None):
+                            owned = [loc for loc in zone.locations.values() if getattr(loc, 'owner', None) == fac]
+                            if owned:
+                                best = None
+                                best_len = None
+                                for c in owned:
+                                    try:
+                                        path = zone.find_path(spawn_loc.name, c.name)
+                                    except Exception:
+                                        path = None
+                                    if path:
+                                        l = len(path)
+                                        if best_len is None or l < best_len:
+                                            best_len = l
+                                            best = c
+                                if best:
+                                    new_npc.current_goal = {'type': 'migration', 'target': best.name}
+                                    new_npc.goal_node = best.name
+                                    new_npc.state = 'MOVING'
+                    except Exception:
+                        pass
+                    # ensure home_node is set
+                    try:
+                        if getattr(new_npc, 'home_node', None) is None:
+                            if getattr(spawn_loc, 'owner', None) == fac:
+                                new_npc.home_node = spawn_loc.name
+                            else:
+                                # pick an owned node if available
+                                owned_nodes = [n for n in zone.locations.values() if getattr(n, 'owner', None) == fac]
+                                new_npc.home_node = owned_nodes[0].name if owned_nodes else spawn_loc.name
+                    except Exception:
                         try:
-                            path = zone.find_path(spawn_loc.name, c.name)
+                            new_npc.home_node = spawn_loc.name
                         except Exception:
-                            path = None
-                        if path:
-                            l = len(path)
-                            if best_len is None or l < best_len:
-                                best_len = l
-                                best = c
-                    if best:
-                        new_npc.current_goal = {'type': 'migration', 'target': best.name}
-                        new_npc.goal_node = best.name
-                        new_npc.state = 'MOVING'
-        except Exception:
-            pass
-
-        self.engine.npcs.append(new_npc)
-
-        # PDA log must use NPC internal level_name and show goal info
-        try:
-            goal = new_npc.current_goal or {}
-            gtype = goal.get('type', 'none')
-            target = goal.get('target', 'none')
-            self.engine.pda.log(f"[PDA] {new_npc.level_name} | {new_npc.name} ({new_npc.faction}) detected near {getattr(spawn_loc, 'name', 'unknown')}. Goal: {gtype} to {target}.")
-        except Exception:
-            pass
-        try:
-            print(f"DEBUG: SPAWNED {new_name} [{chosen_faction}] at {spawn_loc.name}")
-        except Exception:
-            pass
+                            pass
+                    # Ensure traders are preserved: mark traders and never remove them during rebalance
+                    try:
+                        if getattr(new_npc, 'is_trader', False):
+                            new_npc.level_name = getattr(zone, 'name', None) or assigned_level
+                    except Exception:
+                        pass
+                    self.engine.npcs.append(new_npc)
+                    try:
+                        self.engine.pda.log(f"[PDA] {new_npc.level_name} | {new_npc.name} ({new_npc.faction}) spawned at {getattr(spawn_loc, 'name', 'unknown')}.")
+                    except Exception:
+                        pass
 
     def update(self) -> None:
         """New update() wrapper called each tick by the engine.

@@ -90,7 +90,17 @@ def run_session(session_id: int):
                         elif lvl == 'garbage':
                             if fac in garbage_counts:
                                 garbage_counts[fac] += 1
-                    f.write(f"[T{t}] CENSUS: CORDON [L:{cordon_counts['Loner']} B:{cordon_counts['Bandit']} M:{cordon_counts['Military']}] | GARBAGE [L:{garbage_counts['Loner']} B:{garbage_counts['Bandit']} M:{garbage_counts['Military']}]\n")
+                    # count traders too for the snapshot
+                    try:
+                        traders = sum(1 for npc in getattr(engine, 'npcs', []) if getattr(npc, 'is_trader', False) and getattr(npc, 'location', None) and npc.location.name in getattr(engine, 'zone_map').locations)
+                    except Exception:
+                        traders = 0
+                    # lost/unassigned
+                    try:
+                        lost = sum(1 for npc in getattr(engine, 'npcs', []) if (getattr(npc, 'level_name', '') or '').lower() not in ('cordon','garbage'))
+                    except Exception:
+                        lost = 0
+                    f.write(f"[T{t}] CENSUS: CORDON [L:{cordon_counts['Loner']} B:{cordon_counts['Bandit']} M:{cordon_counts['Military']} T:{traders}] | GARBAGE [L:{garbage_counts['Loner']} B:{garbage_counts['Bandit']} M:{garbage_counts['Military']}] | LOST:{lost}\n")
                 except Exception:
                     pass
 

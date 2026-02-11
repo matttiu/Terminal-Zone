@@ -388,6 +388,11 @@ class NPC(Entity):
                     return Action.IDLE
                 # If at target, clear goal
                 if getattr(self.location, 'name', None) == target:
+                    # Handshake: set `home_node` when a migrant reaches its destination
+                    try:
+                        self.home_node = target
+                    except Exception:
+                        pass
                     self.current_goal = None
                     self.goal_ticks = 0
                     return Action.IDLE
@@ -440,6 +445,69 @@ class NPC(Entity):
                                 return Action.MOVE_TOWARDS_SHELTER
         # Location-based weighted behavior
         in_shelter = getattr(self.location, 'is_shelter', False)
+        # Faction tethering: home_node proximity influences weights
+        at_home = False
+        try:
+            if getattr(self, 'home_node', None) and getattr(self, 'location', None):
+                path_to_home = zone_map.find_path(self.location.name, self.home_node)
+                if path_to_home is not None:
+                    dist = max(0, len(path_to_home) - 1)
+                else:
+                    dist = None
+            else:
+                dist = None
+        except Exception:
+            dist = None
+        # If far away (2+), prioritize moving back home unless in combat
+        if dist is not None and dist >= 2 and not getattr(self, 'pending_target', None):
+            try:
+                path = zone_map.find_path(self.location.name, self.home_node)
+            except Exception:
+                path = None
+            if path and len(path) > 1:
+                next_step_name = path[1]
+                dest = zone_map.get_location(next_step_name)
+                if dest:
+                    self.location = dest
+                    return Action.MOVE_TOWARDS_SHELTER
+        # If one node away, begin to prefer returning
+        if dist is not None and dist == 1:
+            if random.random() < 0.4 and not getattr(self, 'pending_target', None):
+                try:
+                    path = zone_map.find_path(self.location.name, self.home_node)
+                except Exception:
+                    path = None
+                if path and len(path) > 1:
+                    next_step_name = path[1]
+                    dest = zone_map.get_location(next_step_name)
+                    if dest:
+                        self.location = dest
+                        return Action.MOVE_TOWARDS_SHELTER
+        if dist == 0:
+            at_home = True
+        # Restlessness: small chance for settled NPCs to patrol an adjacent neutral node
+        try:
+            if at_home and not getattr(self, 'current_goal', None) and random.random() < 0.05:
+                neighs = [n for n in self.location.get_neighbors() if getattr(n, 'owner', None) is None]
+                if not neighs:
+                    neighs = self.location.get_neighbors()
+                if neighs:
+                    target = random.choice(neighs)
+                    self.current_goal = {'type': 'patrol', 'target': target.name}
+                    self.goal_ticks = 3
+                    # take one step toward the patrol target immediately if possible
+                    try:
+                        path = zone_map.find_path(self.location.name, target.name)
+                    except Exception:
+                        path = None
+                    if path and len(path) > 1:
+                        next_step_name = path[1]
+                        dest = zone_map.get_location(next_step_name)
+                        if dest:
+                            self.location = dest
+                            return Action.MOVE_TOWARDS_SHELTER
+        except Exception:
+            pass
         # Autonomous consumption of healing/rad items
         try:
             if getattr(self, 'health', 0) < 70:
@@ -476,6 +544,14 @@ class NPC(Entity):
         except Exception:
             pass
         roll = random.random()
+        # helper to exclude specific targets based on home_node tethering rules
+        def _exclude_rookie(target_name: str) -> bool:
+            try:
+                if getattr(self, 'home_node', None) in ('ATP', 'Factory') and target_name == 'Rookie Village':
+                    return True
+            except Exception:
+                pass
+            return False
         # PATROL: if assigned a patrol route, move between nodes without search delay
         if getattr(self, 'is_patrolling', False) and self.patrol_route:
             try:
@@ -519,6 +595,28 @@ class NPC(Entity):
                                 self.location = dest
                                 self.goal_ticks = max(0, int(self.goal_ticks) - 1)
                                 return Action.MOVE_TOWARDS_SHELTER
+                    # handle temporary patrol goals (restlessness)
+                    elif goal and goal.get('type') == 'patrol':
+                        target_name = goal.get('target')
+                        if getattr(self.location, 'name', None) == target_name:
+                            # arrived: decrement patrol ticks
+                            self.goal_ticks = max(0, int(self.goal_ticks) - 1)
+                            if self.goal_ticks <= 0:
+                                # pull tether: return home once patrol complete
+                                if getattr(self, 'home_node', None):
+                                    self.current_goal = {'type': 'migration', 'target': self.home_node}
+                                    self.goal_ticks = 0
+                                else:
+                                    self.current_goal = None
+                            return Action.IDLE
+                        path = zone_map.find_path(self.location.name, target_name)
+                        if path and len(path) > 1:
+                            next_step_name = path[1]
+                            dest = zone_map.get_location(next_step_name)
+                            if dest:
+                                self.location = dest
+                                self.goal_ticks = max(0, int(self.goal_ticks) - 1)
+                                return Action.MOVE_TOWARDS_SHELTER
                     # decrement ticks as a fallback
                     self.goal_ticks = max(0, int(self.goal_ticks) - 1)
                     if self.goal_ticks <= 0:
@@ -535,6 +633,12 @@ class NPC(Entity):
                 best_trader_path = None
                 best_trader_loc = None
                 for name, loc in zone_map.locations.items():
+                    # Avoid selecting Rookie Village for certain tethered NPCs
+                    try:
+                        if _exclude_rookie(name):
+                            continue
+                    except Exception:
+                        pass
                     # Check if location has a trader NPC (need to query engine NPCs, but we can't access engine here)
                     # Instead, check if location name suggests trader presence
                     if 'Village' in name or 'Market' in name or 'Depot' in name:
@@ -550,16 +654,28 @@ class NPC(Entity):
                         self.location = next_step
                         return Action.MOVE_TOWARDS_SHELTER
             # Shelter weights: Scavenge 70%, Idle 20%, Move 10%
-            if roll < 0.7:
-                # commit to scavenge for 5 ticks
-                self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
-                self.goal_ticks = 5
-                return Action.SCAVENGE
-            elif roll < 0.9:
-                return Action.IDLE
+            # If at home_node, bias toward idling and squad formation and slightly reduce scavenge
+            if at_home:
+                if roll < 0.5:
+                    self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
+                    self.goal_ticks = 5
+                    return Action.SCAVENGE
+                elif roll < 0.9:
+                    return Action.IDLE
+                else:
+                    moved = self.move(zone_map)
+                    return Action.MOVE_RANDOM if moved else Action.IDLE
             else:
-                moved = self.move(zone_map)
-                return Action.MOVE_RANDOM if moved else Action.IDLE
+                if roll < 0.7:
+                    # commit to scavenge for 5 ticks
+                    self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
+                    self.goal_ticks = 5
+                    return Action.SCAVENGE
+                elif roll < 0.9:
+                    return Action.IDLE
+                else:
+                    moved = self.move(zone_map)
+                    return Action.MOVE_RANDOM if moved else Action.IDLE
         else:
             # WEIGHT MANAGEMENT: check inventory before scavenging in wild
             if self.inventory.total_weight > 20.0:
@@ -567,6 +683,11 @@ class NPC(Entity):
                 best_trader_path = None
                 best_trader_loc = None
                 for name, loc in zone_map.locations.items():
+                    try:
+                        if _exclude_rookie(name):
+                            continue
+                    except Exception:
+                        pass
                     if 'Village' in name or 'Market' in name or 'Depot' in name:
                         path = zone_map.find_path(self.location.name, name)
                         if path and len(path) > 1:
@@ -580,48 +701,76 @@ class NPC(Entity):
                         self.location = next_step
                         return Action.MOVE_TOWARDS_SHELTER
             # Wild weights: Scavenge 60%, Idle 25%, Move 15%
-            if roll < 0.6:
-                # choose target hotspots and commit to a scavenge goal
-                targets = ['Factory', 'Field']
-                best_path = None
-                best_target = None
-                for t in targets:
-                    path = zone_map.find_path(self.location.name, t)
-                    if path and len(path) > 1:
-                        if best_path is None or len(path) < len(best_path):
-                            best_path = path
-                            best_target = t
-                if best_target:
-                    self.current_goal = {'type': 'scavenge', 'target': best_target}
-                    self.goal_ticks = 5
-                    # move one step toward target immediately
-                    next_step_name = best_path[1]
-                    dest = zone_map.get_location(next_step_name)
-                    if dest:
-                        self.location = dest
-                        return Action.MOVE_TOWARDS_SHELTER
+            # If at_home, bias toward idling/squad formation
+            if at_home:
+                if roll < 0.4:
+                    # prefer a short local scavenge
+                    self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
+                    self.goal_ticks = 3
                     return Action.SCAVENGE
+                elif roll < 0.85:
+                    return Action.IDLE
                 else:
-                    self.current_goal = None
-                    self.goal_ticks = 0
-                    return Action.SCAVENGE
-            elif roll < 0.85:
-                return Action.IDLE
+                    moved = self.move(zone_map)
+                    return Action.MOVE_RANDOM if moved else Action.IDLE
             else:
-                # prefer moving toward scavenging hotspots (Factory or Field)
-                targets = ['Factory', 'Field']
-                best_path = None
-                for t in targets:
-                    path = zone_map.find_path(self.location.name, t)
-                    if path and len(path) > 1:
-                        if best_path is None or len(path) < len(best_path):
-                            best_path = path
-                if best_path and len(best_path) > 1:
-                    next_step_name = best_path[1]
-                    dest = zone_map.get_location(next_step_name)
-                    if dest:
-                        self.location = dest
-                        return Action.MOVE_TOWARDS_SHELTER
+                if roll < 0.6:
+                    # choose target hotspots and commit to a scavenge goal
+                    # Data-driven hotspots: prefer explicitly marked POIs or high-risk/interesting nodes
+                    targets = [name for name, l in zone_map.locations.items() if getattr(l, 'is_poi', False) or getattr(l, 'is_hotspot', False) or getattr(l, 'is_checkpoint', False) or getattr(l, 'is_crossroads', False) or getattr(l, 'anomaly_risk', 0.0) > 0.15 or getattr(l, 'radiation', 0.0) > 0.1]
+                    # fallback to legacy names if map contains them
+                    if not targets:
+                        for fallback in ('Factory', 'Field'):
+                            if fallback in zone_map.locations:
+                                targets.append(fallback)
+                    best_path = None
+                    best_target = None
+                    for t in targets:
+                        path = zone_map.find_path(self.location.name, t)
+                        if path and len(path) > 1:
+                            if _exclude_rookie(t):
+                                continue
+                            if best_path is None or len(path) < len(best_path):
+                                best_path = path
+                                best_target = t
+                    if best_target:
+                        self.current_goal = {'type': 'scavenge', 'target': best_target}
+                        self.goal_ticks = 5
+                        # move one step toward target immediately
+                        next_step_name = best_path[1]
+                        dest = zone_map.get_location(next_step_name)
+                        if dest:
+                            self.location = dest
+                            return Action.MOVE_TOWARDS_SHELTER
+                        return Action.SCAVENGE
+                    else:
+                        self.current_goal = None
+                        self.goal_ticks = 0
+                        return Action.SCAVENGE
+                elif roll < 0.85:
+                    return Action.IDLE
+                else:
+                    # prefer moving toward scavenging hotspots (Factory or Field)
+                    # Data-driven hotspots (same logic as above)
+                    targets = [name for name, l in zone_map.locations.items() if getattr(l, 'is_poi', False) or getattr(l, 'is_hotspot', False) or getattr(l, 'is_checkpoint', False) or getattr(l, 'is_crossroads', False) or getattr(l, 'anomaly_risk', 0.0) > 0.15 or getattr(l, 'radiation', 0.0) > 0.1]
+                    if not targets:
+                        for fallback in ('Factory', 'Field'):
+                            if fallback in zone_map.locations:
+                                targets.append(fallback)
+                    best_path = None
+                    for t in targets:
+                        path = zone_map.find_path(self.location.name, t)
+                        if path and len(path) > 1:
+                            if _exclude_rookie(t):
+                                continue
+                            if best_path is None or len(path) < len(best_path):
+                                best_path = path
+                    if best_path and len(best_path) > 1:
+                        next_step_name = best_path[1]
+                        dest = zone_map.get_location(next_step_name)
+                        if dest:
+                            self.location = dest
+                            return Action.MOVE_TOWARDS_SHELTER
                 # fallback: random move
                 moved = self.move(zone_map)
                 return Action.MOVE_RANDOM if moved else Action.IDLE

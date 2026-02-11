@@ -3,6 +3,15 @@ from world import ZoneMap, Location
 
 def get_map() -> ZoneMap:
     m = ZoneMap()
+    # canonical map name used by MAP_QUOTAS and registry
+    m.name = 'Cordon'
+    # authorable hotspots for systemic behavior
+    m.hotspots = ['Factory', 'Farm', 'ATP']
+    try:
+        from world import register_map
+        register_map(m)
+    except Exception:
+        pass
 
     rookie = Location('Rookie Village', 'Small loner settlement and shelter', radiation=0.0, anomaly_risk=0.0, is_shelter=True, owner='Loner')
     mill = Location('Mill', 'Old water mill, neutral ground', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner=None)
