@@ -100,16 +100,23 @@ class Game:
         print(f"DEBUG: Player currently at {loc.name} in {self.player.level_name}")
         print(f"{loc.name}: {loc.description}")
         print('Neighbors:', ', '.join(loc.neighbors.keys()))
-        # Data-driven scan: match by location name and level_name to avoid object identity mismatches
-        current_npcs = [n for n in self.engine.npcs if getattr(n, 'location', None) and getattr(n.location, 'name', None) == getattr(self.player.location, 'name', None) and getattr(n, 'level_name', None) == getattr(self.player, 'level_name', None)]
-        formatted = []
-        for n in current_npcs:
-            role = getattr(n, 'role', None)
-            squad = '(Squad)' if getattr(n, 'squad_id', None) else ''
-            faction = getattr(n, 'faction', 'unknown')
-            tag = f" [{role}]" if role else f" [{faction}]"
-            formatted.append(f"{n.name}{tag} {squad}".strip())
-        print(Fore.WHITE + "NPCs here: " + (", ".join(formatted) if formatted else "None"))
+        # Force full vision: strictly use dynamic engine list as the single source-of-truth.
+        # Normalize level_name to avoid case-mismatch between map names (e.g. 'Cordon' vs 'cordon').
+        player_level = getattr(self.player, 'level_name', None)
+        player_loc_name = getattr(getattr(self.player, 'location', None), 'name', None)
+        npcs_here = [
+            n for n in getattr(self.engine, 'npcs', [])
+            if getattr(n, 'level_name', None) and getattr(n, 'location', None)
+            and (str(getattr(n, 'level_name', '')).lower() == str(player_level or '').lower())
+            and getattr(n.location, 'name', None) == player_loc_name
+        ]
+
+        # Explicit display: show all NPCs present regardless of role/faction
+        if npcs_here:
+            out = [f"{n.name} [{getattr(n, 'role', None) or getattr(n, 'faction', 'Unknown')}]" for n in npcs_here]
+            print(Fore.WHITE + "NPCs here: " + ", ".join(out))
+        else:
+            print(Fore.WHITE + "NPCs here: None")
         # Dedicated corpses display (bright and impossible to miss)
         if loc.corpses and len(loc.corpses) > 0:
             corpse_names = [c.name for c in loc.corpses]
@@ -835,7 +842,9 @@ class Game:
                             self.engine.player = self.player
                         except Exception:
                             pass
-                    # Advance the world and then show current view so player sees NPC movement
+                    # Advance the world and then show current view so player sees NPC movement.
+                    # Ensure tick() completes by waiting for engine.turn to increment (prevents race conditions).
+                    prev_turn = getattr(self.engine, 'turn', -1)
                     try:
                         self.engine.tick(self.player)
                     except Exception:
@@ -843,6 +852,15 @@ class Game:
                             self.tick()
                         except Exception:
                             pass
+                    # wait briefly for tick to register (protects against unusual async-like behavior)
+                    try:
+                        # small loop with a short timeout to ensure deterministic ordering
+                        import time as _time
+                        deadline = _time.time() + 0.5
+                        while getattr(self.engine, 'turn', prev_turn) == prev_turn and _time.time() < deadline:
+                            _time.sleep(0.01)
+                    except Exception:
+                        pass
                     try:
                         self.look()
                     except Exception:

@@ -224,9 +224,25 @@ class NPC(Entity):
                     except Exception as e:
                         print(f"DEBUG ERROR: [entities-starter-item] {e}")
 
-        # ensure these core identity fields are present
-        self.level_name = level_name
-        self.faction = faction
+        # ensure these core identity fields are present and normalized
+        try:
+            self.level_name = (level_name or getattr(location, 'level_name', None) or getattr(location, 'map_name', None) or getattr(self, 'level_name', None) or 'unknown')
+            if isinstance(self.level_name, str):
+                self.level_name = self.level_name.lower()
+        except Exception:
+            self.level_name = (level_name or 'unknown').lower()
+        try:
+            self.faction = faction
+        except Exception:
+            pass
+
+        # If spawned with a Location object, register this NPC on that Location's npc list (helps visibility)
+        try:
+            if getattr(self, 'location', None) and hasattr(self.location, 'npcs'):
+                if self not in self.location.npcs:
+                    self.location.npcs.append(self)
+        except Exception:
+            pass
 
     def move(self, target_location: Location, engine: Optional['SimulationEngine'] = None) -> bool:
         """Role-driven movement for NPCs.
