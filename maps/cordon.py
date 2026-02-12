@@ -10,8 +10,8 @@ def get_map() -> ZoneMap:
     try:
         from world import register_map
         register_map(m)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"DEBUG ERROR: [maps.cordon.register_map] {e}")
 
     rookie = Location('Rookie Village', 'Small loner settlement and shelter', radiation=0.0, anomaly_risk=0.0, is_shelter=True, owner='Loner')
     mill = Location('Mill', 'Old water mill, neutral ground', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner=None)

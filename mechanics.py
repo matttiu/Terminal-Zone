@@ -2,7 +2,7 @@ from __future__ import annotations
 import random
 from typing import Optional
 from entities import Entity
-from items import Gasmask
+from items import Gasmask, Armor, Weapon
 
 
 def process_environment(entity: Entity, pda_feed: Optional[object] = None) -> None:
@@ -19,19 +19,18 @@ def process_environment(entity: Entity, pda_feed: Optional[object] = None) -> No
     if rad <= 0.0:
         return
 
-    # Inventory was changed to an Inventory object; check item names and equipment
+    # Inventory was changed to an Inventory object; check by isinstance for protective gear
     inv_items = getattr(entity.inventory, 'items', [])
-    protected = any(("hazmat" in getattr(i, 'name', '').lower() or "radiation_pill" in getattr(i, 'name', '').lower()) for i in inv_items)
-    # detect gasmask armor to reduce radiation
+    # Items that provide full protection (e.g., heavy armor/hazmat) are Armor with high rad_protection
+    protected = any(isinstance(i, Armor) and getattr(i, 'rad_protection', 0.0) >= 0.9 for i in inv_items)
+    # detect gasmask/armor protection to reduce radiation
     gasmask_protection = 0.0
     for it in inv_items:
         try:
-            if isinstance(it, Gasmask):
+            if isinstance(it, Gasmask) or (isinstance(it, Armor) and getattr(it, 'rad_protection', 0.0) > 0.0):
                 gasmask_protection = max(gasmask_protection, getattr(it, 'rad_protection', 0.0))
-        except Exception:
-            # fallback: check by name
-            if 'gasmask' in getattr(it, 'name', '').lower():
-                gasmask_protection = max(gasmask_protection, 0.5)
+        except Exception as e:
+            print(f"DEBUG ERROR: [mechanics-gasmask-detect] {e}")
     if loc.is_shelter:
         if pda_feed:
             pda_feed.log(f"{entity.name} is sheltering in {loc.name}; emissions reduced")
@@ -86,8 +85,8 @@ def check_anomaly(entity: Entity, pda_feed: Optional[object] = None) -> bool:
             try:
                 if hasattr(pda_feed, 'engine') and getattr(pda_feed.engine, 'anomaly_hp_lost', None) is not None:
                     pda_feed.engine.anomaly_hp_lost += damage
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [mechanics-increment-anomaly-counter] {e}")
         return True
     return False
 

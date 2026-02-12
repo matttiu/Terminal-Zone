@@ -38,15 +38,15 @@ class Game:
             cmod = importlib.import_module('maps.cordon')
             cordon_map = cmod.get_map()
             spawns.seed(self.engine, cordon_map, 'cordon')
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [seed-cordon] {e}")
         try:
             import importlib
             gmod = importlib.import_module('maps.garbage')
             garbage_map = gmod.get_map()
             spawns.seed(self.engine, garbage_map, 'garbage')
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [seed-garbage] {e}")
 
         # Now load the player's starting map (engine.zone_map will be set by load_map)
         self.load_map('cordon')
@@ -58,12 +58,14 @@ class Game:
         start_loc = None
         try:
             start_loc = self.map.get_location('Rookie Village')
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [start-loc-get] {e}")
             start_loc = None
         if not start_loc:
             try:
                 start_loc = next(iter(self.map.locations.values()))
-            except Exception:
+            except Exception as e:
+                print(f"DEBUG ERROR: [start-loc-fallback] {e}")
                 start_loc = None
 
         self.player = Player('You', location=start_loc)
@@ -78,8 +80,8 @@ class Game:
         try:
             self.player.inventory.add(Makarov())
             self.player.inventory.add(Gasmask())
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [player-start-loadout] {e}")
 
         # starting money and scavenge luck/state
         self.player.money = 100
@@ -132,15 +134,16 @@ class Game:
             # Call tick to advance the world (engine-level)
             try:
                 self.engine.tick()
-            except Exception:
+            except Exception as e:
+                print(f"DEBUG ERROR: [move-engine-tick] {e}")
                 try:
                     self.tick()
-                except Exception:
-                    pass
+                except Exception as e2:
+                    print(f"DEBUG ERROR: [move-fallback-tick] {e2}")
             try:
                 print(f"DEBUG: Turn {self.engine.turn} complete. Pop: {len(self.engine.npcs)}")
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [move-debug-print] {e}")
             mechanics.process_environment(self.player, self.engine.pda)
             mechanics.check_anomaly(self.player, self.engine.pda)
             # moving resets per-location scavenge attempt counters
@@ -151,8 +154,8 @@ class Game:
                 if getattr(new_loc, 'transition_to', None):
                     prev = getattr(self.player, 'level_name', None)
                     self.load_map(new_loc.transition_to, came_from=prev)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [move-load-transition] {e}")
             self.display_hud()
             return True
         else:
@@ -171,8 +174,8 @@ class Game:
             try:
                 if isinstance(it, Weapon):
                     ammo += getattr(it, 'ammo_count', 0)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [display-hud-ammo] {e}")
         print(f"Vitals: HP: {self.player.health} | RADS: {self.player.rads:.1f} | AMMO: {ammo} | RU: {self.player.money}")
         # Presence: list NPCs in same location
         present = [n for n in self.engine.npcs if n.location and n.location.name == loc.name]
@@ -195,23 +198,24 @@ class Game:
         """Advance the engine and persist any new PDA lines to the session log."""
         try:
             self.engine.tick()
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [tick-fallback] {e}")
             try:
                 # fallback: ensure engine still advances
                 if hasattr(self.engine, 'turn'):
                     self.engine.turn += 1
-            except Exception:
-                pass
+            except Exception as e2:
+                print(f"DEBUG ERROR: [tick-fallback-increment] {e2}")
         # Advance PDA pointer without writing to disk (persistent logging removed)
         try:
             feed = getattr(self.engine.pda, 'feed', []) or []
             self._pda_last_len = len(feed)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [pda-pointer] {e}")
         try:
             sys.stdout.flush()
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [stdout-flush] {e}")
 
     def load_map(self, map_name: str, came_from: str = None) -> None:
         """Load a map by name from the maps package and attach it to the engine.
@@ -230,33 +234,34 @@ class Game:
                     if getattr(self.engine, 'pop_manager', None) is None:
                         from systems import PopulationManager
                         self.engine.pop_manager = PopulationManager(self.engine, self.engine.zone_map)
-                except Exception:
-                    pass
-            except Exception:
-                pass
+                except Exception as e:
+                    print(f"DEBUG ERROR: [load_map-pop_manager] {e}")
+            except Exception as e:
+                print(f"DEBUG ERROR: [load_map-engine-zone_attach] {e}")
             # if player exists but has no location, place them sensibly
             try:
                 if getattr(self, 'player', None) and getattr(self.player, 'location', None) is None:
                     loc = None
                     try:
                         loc = zm.get_location('Rookie Village')
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [load_map-get-rookie] {e}")
                     if not loc:
                         try:
                             loc = next(iter(zm.locations.values()))
-                        except Exception:
+                        except Exception as e:
+                            print(f"DEBUG ERROR: [load_map-get-any-location] {e}")
                             loc = None
                     if loc:
                         self.player.location = loc
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [load_map-place-player] {e}")
             # set player's level tag
             try:
                 if getattr(self, 'player', None):
                     self.player.level_name = map_name
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [load_map-set-player-level] {e}")
         except Exception as e:
             print(Fore.RED + f'Failed to load map {map_name}: {e}')
 
@@ -302,16 +307,17 @@ class Game:
         # Advance the world after scavenge action (always)
         try:
             self.engine.tick()
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [scavenge-engine-tick] {e}")
             try:
                 self.tick()
-            except Exception:
-                pass
+            except Exception as e2:
+                print(f"DEBUG ERROR: [scavenge-fallback-tick] {e2}")
 
         try:
             print(f"DEBUG: Turn {getattr(self.engine, 'turn', 'unknown')} complete. Pop: {len(getattr(self.engine, 'npcs', []))}")
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [scavenge-debug-print] {e}")
 
         mechanics.process_environment(self.player, self.engine.pda)
         mechanics.check_anomaly(self.player, self.engine.pda)
@@ -330,7 +336,8 @@ class Game:
         # remove item only if consumable
         try:
             consumable = getattr(item, 'is_consumable', True)
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [use-get-consumable] {e}")
             consumable = True
         if consumable:
             self.player.inventory.remove(item)
@@ -395,9 +402,10 @@ class Game:
 
         # Hostility handling using FACTION_HOSTILE (fallback for other factions)
         try:
-            from systems import FACTION_HOSTILE
+            from config import FACTION_HOSTILE
             hostile_to_player = 'Player' in FACTION_HOSTILE.get(faction or '', [])
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [hostility-check] {e}")
             hostile_to_player = False
 
         if hostile_to_player:
@@ -434,8 +442,8 @@ class Game:
                 print(Fore.RED + "ENVIRONMENTAL SENSORS: High Radiation Warning!" + Style.RESET_ALL)
             if loc and getattr(loc, 'anomaly_risk', 0.0) > 0:
                 print(Fore.RED + "ENVIRONMENTAL SENSORS: Anomaly Activity Detected!" + Style.RESET_ALL)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [status-environment-sensors] {e}")
 
     def pda(self, lines: int = 15) -> None:
         # Filter PDA entries to the current level only
@@ -487,8 +495,8 @@ class Game:
                 if it.name == 'Makarov':
                     makarov = it
                     break
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [fire-find-makarov] {e}")
         if not makarov or getattr(makarov, 'ammo_count', 0) <= 0:
             print(Fore.YELLOW + 'No usable Makarov or out of ammo.')
             return
@@ -500,49 +508,51 @@ class Game:
         print(Fore.RED + f'You fire at {target.name} for {damage} damage (hp={target.health})')
         try:
             player_label = getattr(self.player, 'display_name', getattr(self.player, 'name', 'Player'))
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [fire-player-label] {e}")
             player_label = 'Player'
         try:
             target_label = getattr(target, 'display_name', getattr(target, 'name', target))
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [fire-target-label] {e}")
             target_label = getattr(target, 'name', str(target))
         self.engine.pda.log(f'{player_label} fires at {target_label} for {damage} dmg (hp={target.health})')
 
         # Faction shift: if you fire on a Loner, make Loners hostile to Player
         if getattr(target, 'faction', None) == 'Loner':
             try:
-                from systems import FACTION_HOSTILE
+                from config import FACTION_HOSTILE
                 if 'Player' not in FACTION_HOSTILE.get('Loner', []):
                     FACTION_HOSTILE['Loner'].append('Player')
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [mark-loner-hostile] {e}")
 
         # If you fire on Military, mark you as having attacked military (affects military AI)
         if getattr(target, 'faction', None) == 'Military':
             try:
                 self.player.has_attacked_military = True
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [fire-mark-attacked-military] {e}")
 
         # Immediate death sync: if target died, use engine's canonical death handler
         if getattr(target, 'health', 1) <= 0:
             try:
                 self.engine.handle_death(target)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [fire-handle-death] {e}")
         else:
             # Aggro: mark the hit target and their faction-mates in this location hostile to player
             try:
                 target.is_hostile_to_player = True
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [fire-mark-target-hostile] {e}")
             # propagate to same-faction nearby NPCs
             for n in list(self.engine.npcs):
                 if n.location and n.location.name == self.player.location.name and getattr(n, 'faction', None) == getattr(target, 'faction', None):
                     try:
                         n.is_hostile_to_player = True
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [fire-propagate-hostile] {e}")
 
         # Advance world after firing
         self.tick()
@@ -645,14 +655,18 @@ class Game:
             try:
                 try:
                     self.engine.tick()
-                except Exception:
-                    self.tick()
-            except Exception:
-                pass
+                except Exception as e:
+                    print(f"DEBUG ERROR: [loot-engine-tick] {e}")
+                    try:
+                        self.tick()
+                    except Exception as e2:
+                        print(f"DEBUG ERROR: [loot-fallback-tick] {e2}")
+            except Exception as e:
+                print(f"DEBUG ERROR: [loot-tick-outer] {e}")
             try:
                 print(f"DEBUG: Turn {getattr(self.engine, 'turn', 'unknown')} complete. Pop: {len(getattr(self.engine, 'npcs', []))}")
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [loot-debug-print] {e}")
 
     def handle_dialogue_input(self, user_input: str) -> None:
         # Deprecated: keep for backwards-compat but forward to new handler
@@ -676,8 +690,8 @@ class Game:
             # mark NPC hostile then immediately resolve into combat
             try:
                 npc.is_hostile_to_player = True
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [dialogue-mark-hostile] {e}")
             # Faction revenge: mark same-faction NPCs in the same location hostile as well
             try:
                 for other in list(self.engine.npcs):
@@ -686,10 +700,10 @@ class Game:
                     if other.location and npc.location and other.location.name == npc.location.name and getattr(other, 'faction', None) == getattr(npc, 'faction', None):
                         try:
                             other.is_hostile_to_player = True
-                        except Exception:
-                            pass
-            except Exception:
-                pass
+                        except Exception as e:
+                            print(f"DEBUG ERROR: [dialogue-propagate-hostile] {e}")
+            except Exception as e:
+                print(f"DEBUG ERROR: [dialogue-propagate-outer] {e}")
             print(Fore.YELLOW + 'You choose to fight!')
             self.fire(npc.name)
         else:
@@ -749,25 +763,29 @@ class Game:
                                 if hasattr(self.engine, 'update_world_map'):
                                     try:
                                         self.engine.update_world_map(self.map)
-                                    except Exception:
+                                    except Exception as e:
+                                        print(f"DEBUG ERROR: [engine-update-world-map] {e}")
                                         self.engine.world_map = self.map
                                 else:
                                     self.engine.world_map = self.map
-                            except Exception:
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [engine-world-map-outer] {e}")
                                 self.engine.world_map = self.map
 
                             # Re-sync player to the entry node of the new map.
                             # Use a mirror table to map exit names to the proper entry
                             try:
                                 target_node_name = MIRROR_NODES.get(loc.name, loc.name)
-                            except Exception:
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [mirror-node-lookup] {e}")
                                 target_node_name = getattr(loc, 'name', None)
 
                             new_loc = None
                             try:
                                 if target_node_name:
                                     new_loc = self.map.get_location(target_node_name)
-                            except Exception:
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [map-get-location] {e}")
                                 new_loc = None
 
                             if new_loc:
@@ -777,8 +795,8 @@ class Game:
                                 try:
                                     fallback = self.map.get_location('Checkpoint') or next(iter(self.map.locations.values()))
                                     self.player.location = fallback
-                                except Exception:
-                                    pass
+                                except Exception as e:
+                                    print(f"DEBUG ERROR: [map-fallback-entry] {e}")
 
                             print(Fore.GREEN + f"Arrived in {new_level.upper()}. PDA signal re-established.")
                         except Exception as e:
@@ -787,11 +805,12 @@ class Game:
                 # ALWAYS tick the engine to keep A-Life moving during transitions
                 try:
                     self.engine.tick()
-                except Exception:
+                except Exception as e:
+                    print(f"DEBUG ERROR: [engine-tick] {e}")
                     try:
                         self.tick()
-                    except Exception:
-                        pass
+                    except Exception as e2:
+                        print(f"DEBUG ERROR: [fallback-self-tick] {e2}")
             elif verb == 'scavenge':
                 self.scavenge()
             elif verb == 'status':

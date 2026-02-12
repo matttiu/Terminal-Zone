@@ -8,8 +8,8 @@ def get_map() -> ZoneMap:
     try:
         from world import register_map
         register_map(m)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"DEBUG ERROR: [maps.garbage.register_map] {e}")
 
     south_cp = Location('South Checkpoint', 'Checkpoint connecting back to the Cordon', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
     south_cp.is_restricted = True

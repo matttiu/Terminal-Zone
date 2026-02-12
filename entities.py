@@ -200,13 +200,13 @@ class NPC(Entity):
                 if starter is Bullet:
                     try:
                         self.inventory.add(Bullet(6))
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [entities-starter-bullets] {e}")
                 else:
                     try:
                         self.inventory.add(starter())
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [entities-starter-item] {e}")
 
         # ensure these core identity fields are present
         self.level_name = level_name
@@ -244,8 +244,8 @@ class NPC(Entity):
                         self.location = dest
                         return True
                 return False
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [entities-move-migration] {e}")
         role = getattr(self, 'role', 'STALKER')
         # TRADERS do not move
         if role == 'TRADER' or role == 'Trader':
@@ -391,8 +391,8 @@ class NPC(Entity):
                     # Handshake: set `home_node` when a migrant reaches its destination
                     try:
                         self.home_node = target
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [entities-handshake-home_node] {e}")
                     self.current_goal = None
                     self.goal_ticks = 0
                     return Action.IDLE
@@ -410,7 +410,8 @@ class NPC(Entity):
                     self.location = random.choice(neighs)
                     return Action.MOVE_RANDOM
                 return Action.IDLE
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG ERROR: [entities-migration-priority] {e}")
             # on error, clear goal to avoid deadlock
             self.current_goal = None
             self.goal_ticks = 0
@@ -506,8 +507,8 @@ class NPC(Entity):
                         if dest:
                             self.location = dest
                             return Action.MOVE_TOWARDS_SHELTER
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [entities-patrol-find-path-outer] {e}")
         # Autonomous consumption of healing/rad items
         try:
             if getattr(self, 'health', 0) < 70:
@@ -515,42 +516,44 @@ class NPC(Entity):
                 if med:
                     try:
                         msg = med.use(self)
-                    except Exception:
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [entities-med-use] {e}")
                         msg = None
                     try:
                         self.inventory.remove(med)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [entities-remove-med] {e}")
                     if pda_feed:
                         pda_feed.log(f"{self.name} used {med.name} (Emergency Recovery)")
                     return Action.IDLE
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [entities-med-consume-outer] {e}")
         try:
             if getattr(self, 'rads', 0.0) > 2.0:
                 vod = self.inventory.get_item_by_name('Vodka')
                 if vod:
                     try:
                         msg = vod.use(self)
-                    except Exception:
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [entities-vod-use] {e}")
                         msg = None
                     try:
                         self.inventory.remove(vod)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [entities-remove-vod] {e}")
                     if pda_feed:
                         pda_feed.log(f"{self.name} used {vod.name} (Emergency Recovery)")
                     return Action.IDLE
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [entities-vod-consume-outer] {e}")
         roll = random.random()
         # helper to exclude specific targets based on home_node tethering rules
         def _exclude_rookie(target_name: str) -> bool:
             try:
                 if getattr(self, 'home_node', None) in ('ATP', 'Factory') and target_name == 'Rookie Village':
                     return True
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [entities-exclude-rookie] {e}")
             return False
         # PATROL: if assigned a patrol route, move between nodes without search delay
         if getattr(self, 'is_patrolling', False) and self.patrol_route:
@@ -568,8 +571,8 @@ class NPC(Entity):
                     if dest:
                         self.location = dest
                         return Action.MOVE_RANDOM
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [entities-patrol] {e}")
 
         # GOAL PERSISTENCE: if we have a committed goal, follow it for goal_ticks
         if getattr(self, 'current_goal', None) and getattr(self, 'goal_ticks', 0) > 0:
@@ -622,7 +625,8 @@ class NPC(Entity):
                     if self.goal_ticks <= 0:
                         self.current_goal = None
                     return Action.IDLE
-            except Exception:
+            except Exception as e:
+                print(f"DEBUG ERROR: [decide_action-goal-failure] {e}")
                 self.current_goal = None
                 self.goal_ticks = 0
         if in_shelter:
@@ -637,8 +641,8 @@ class NPC(Entity):
                     try:
                         if _exclude_rookie(name):
                             continue
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [_exclude_rookie-check] {e}")
                     # Check if location has a trader NPC (need to query engine NPCs, but we can't access engine here)
                     # Instead, check if location name suggests trader presence
                     if 'Village' in name or 'Market' in name or 'Depot' in name:
@@ -686,8 +690,8 @@ class NPC(Entity):
                     try:
                         if _exclude_rookie(name):
                             continue
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [_exclude_rookie-check] {e}")
                     if 'Village' in name or 'Market' in name or 'Depot' in name:
                         path = zone_map.find_path(self.location.name, name)
                         if path and len(path) > 1:
@@ -779,13 +783,13 @@ class NPC(Entity):
         """Return damage dealt to `player` based on equipped weapon or default."""
         # Only fire if this NPC's faction is hostile to the player's faction
         try:
-            from systems import FACTION_HOSTILE
+            from config import FACTION_HOSTILE
             player_fac = getattr(player, 'faction', None)
             hostile_list = FACTION_HOSTILE.get(getattr(self, 'faction', None), [])
             if player_fac not in hostile_list and not getattr(self, 'is_hostile_to_player', False):
                 return 0
-        except Exception:
-            # if we cannot determine hostility, fall back to is_hostile_to_player flag
+        except Exception as e:
+            print(f"DEBUG ERROR: [fire_at_player-hostility] {e}")
             if not getattr(self, 'is_hostile_to_player', False):
                 return 0
 
@@ -796,8 +800,8 @@ class NPC(Entity):
                     if isinstance(it, Weapon):
                         dmg = getattr(it, 'damage', dmg)
                         break
-                except Exception:
-                    pass
+                except Exception as e:
+                    print(f"DEBUG ERROR: [weapon-damage-read] {e}")
         return dmg
 
 

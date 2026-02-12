@@ -20,12 +20,12 @@ def run_session(session_id: int):
         engine = SimulationEngine([], None)
         try:
             spawns.seed(engine, cordon, 'cordon')
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [stress.seed-cordon] {e}")
         try:
             spawns.seed(engine, garbage, 'garbage')
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"DEBUG ERROR: [stress.seed-garbage] {e}")
 
         # attach active zone_map to cordon for PopulationManager
         try:
@@ -33,10 +33,10 @@ def run_session(session_id: int):
             try:
                 from systems import PopulationManager
                 engine.pop_manager = PopulationManager(engine, engine.zone_map)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [stress.pop-manager-init] {e}")
         except Exception:
-            pass
+            print(f"DEBUG ERROR: [stress.assign-zone-map] failed to attach cordon: {cordon}")
 
         log_path = f'stress_test_sim_{session_id}.txt'
         f = open(log_path, 'w', encoding='utf-8')
@@ -54,7 +54,7 @@ def run_session(session_id: int):
                 try:
                     engine.turn = getattr(engine, 'turn', 0) + 1
                 except Exception:
-                    pass
+                    print(f"DEBUG ERROR: [stress.tick-fallback] could not increment turn")
 
             # record migration movement events
             try:
@@ -69,11 +69,11 @@ def run_session(session_id: int):
                             # Log movement
                             target = cg.get('target', 'unknown')
                             f.write(f"T{t}: MIGRATION MOVE: {npc.name} ({npc.faction}) moved to {cur} Goal: migration->{target}\n")
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [stress.migration-log] {e}")
                     last_loc[uid] = cur
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [stress.migration-loop] {e}")
 
             # Census every 50 ticks
             if t % 50 == 0:
@@ -101,8 +101,8 @@ def run_session(session_id: int):
                     except Exception:
                         lost = 0
                     f.write(f"[T{t}] CENSUS: CORDON [L:{cordon_counts['Loner']} B:{cordon_counts['Bandit']} M:{cordon_counts['Military']} T:{traders}] | GARBAGE [L:{garbage_counts['Loner']} B:{garbage_counts['Bandit']} M:{garbage_counts['Military']}] | LOST:{lost}\n")
-                except Exception:
-                    pass
+                except Exception as e:
+                    print(f"DEBUG ERROR: [stress.census] {e}")
 
         # Final snapshot at T500
         try:
@@ -115,10 +115,10 @@ def run_session(session_id: int):
                     hp = getattr(npc, 'health', 0)
                     items = ', '.join([getattr(it, 'name', str(it)) for it in getattr(npc, 'inventory', {}).items]) if getattr(npc, 'inventory', None) else ''
                     f.write(f"{npc.name} | Faction: {getattr(npc, 'faction', 'unknown')} | Node: {loc} | HP: {hp} | Items: {items}\n")
-                except Exception:
-                    pass
+                except Exception as e:
+                    print(f"DEBUG ERROR: [stress.final-snapshot-item] {e}")
         except Exception:
-            pass
+            print(f"DEBUG ERROR: [stress.final-snapshot] {session_id}")
 
         f.close()
     except Exception:
@@ -127,7 +127,7 @@ def run_session(session_id: int):
             with open(f'stress_test_sim_{session_id}_error.txt', 'w', encoding='utf-8') as ef:
                 ef.write(traceback.format_exc())
         except Exception:
-            pass
+                print(f"DEBUG ERROR: [stress.write-error-file] failed to write error file")
 
 
 if __name__ == '__main__':

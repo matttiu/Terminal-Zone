@@ -21,12 +21,12 @@ def run_deep_audit(ticks=200):
     # seed static spawns
     try:
         spawns.seed(engine_cordon, cordon_map, 'cordon')
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"DEBUG ERROR: [seed-cordon] {e}")
     try:
         spawns.seed(engine_garbage, garbage_map, 'garbage')
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"DEBUG ERROR: [seed-garbage] {e}")
 
     pda_c = engine_cordon.pda
     pda_g = engine_garbage.pda

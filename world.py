@@ -5,6 +5,7 @@ from collections import deque
 import random
 from items import Medkit, Vodka, Artifact, Item
 from colorama import Fore, Style
+from config import FACTION_HOSTILE
 
 if TYPE_CHECKING:
     from entities import Corpse
@@ -220,8 +221,8 @@ class ZoneMap:
                 print(Style.DIM + f"  Radiation: {getattr(cur, 'radiation', 0.0)} | Anomaly risk: {getattr(cur, 'anomaly_risk', 0.0)}" + Style.RESET_ALL)
                 owner = getattr(cur, 'owner', None)
                 print(Style.DIM + f"  Owner: {owner if owner else 'None'}" + Style.RESET_ALL)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"DEBUG ERROR: [print-local-info] {e}")
             print('')
 
             # NEARBY (distance 1)
@@ -233,10 +234,6 @@ class ZoneMap:
                         label = loc.color_label(player_fac if player_fac else 'Loner')
                         hostile = ''
                         owner = getattr(loc, 'owner', None)
-                        try:
-                            from systems import FACTION_HOSTILE
-                        except Exception:
-                            FACTION_HOSTILE = {}
 
                         if owner and player_fac:
                             try:
@@ -246,14 +243,15 @@ class ZoneMap:
                                     if owner == 'Military' and player_obj is not None:
                                         if bool(getattr(player_obj, 'has_attacked_military', False)) and player_fac != 'Military':
                                             hostile = Fore.RED + ' [Hostile]' + Style.RESET_ALL
-                            except Exception:
-                                pass
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [hostility-check] {e}")
 
                         border = ''
                         if getattr(loc, 'transition_to', None):
                             border = Fore.CYAN + ' [BORDER EXIT]' + Style.RESET_ALL
                         nearby_out.append(f"{label}{hostile}{border}")
-                    except Exception:
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [nearby-listing] {e}")
                         nearby_out.append(name)
             print(Style.DIM + "NEARBY:" + Style.RESET_ALL, ', '.join(nearby_out) if nearby_out else 'None')
             print('')
@@ -275,15 +273,13 @@ class ZoneMap:
             print("Unable to display map.")
 
 
-# Global registry of named ZoneMap instances to allow cross-map systems (population census)
-MAP_REGISTRY: Dict[str, ZoneMap] = {}
-
 def register_map(zone_map: ZoneMap) -> None:
     try:
+        from config import MAP_REGISTRY
         if zone_map and getattr(zone_map, 'name', None):
             MAP_REGISTRY[getattr(zone_map, 'name').lower()] = zone_map
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"DEBUG ERROR: [register_map] {e}")
 
 
 __all__ = ["Location", "ZoneMap"]
