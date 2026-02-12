@@ -700,22 +700,24 @@ class NPC(Entity):
             # Shelter weights: Scavenge 70%, Idle 20%, Move 10%
             # If at home_node, bias toward idling and squad formation and slightly reduce scavenge
             if at_home:
-                if roll < 0.5:
+                # Increase movement chance to reduce permanent loitering at home nodes
+                if roll < 0.4:
                     self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
                     self.goal_ticks = 5
                     return Action.SCAVENGE
-                elif roll < 0.9:
+                elif roll < 0.7:
                     return Action.IDLE
                 else:
                     moved = self.move(zone_map)
                     return Action.MOVE_RANDOM if moved else Action.IDLE
             else:
-                if roll < 0.7:
+                # Slightly increase exploration when not strictly at home
+                if roll < 0.6:
                     # commit to scavenge for 5 ticks
                     self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
                     self.goal_ticks = 5
                     return Action.SCAVENGE
-                elif roll < 0.9:
+                elif roll < 0.8:
                     return Action.IDLE
                 else:
                     moved = self.move(zone_map)
@@ -747,18 +749,19 @@ class NPC(Entity):
             # Wild weights: Scavenge 60%, Idle 25%, Move 15%
             # If at_home, bias toward idling/squad formation
             if at_home:
+                # When at home in the wild, increase chance to move (less loitering)
                 if roll < 0.4:
                     # prefer a short local scavenge
                     self.current_goal = {'type': 'scavenge', 'target': getattr(self.location, 'name', None)}
                     self.goal_ticks = 3
                     return Action.SCAVENGE
-                elif roll < 0.85:
+                elif roll < 0.65:
                     return Action.IDLE
                 else:
                     moved = self.move(zone_map)
                     return Action.MOVE_RANDOM if moved else Action.IDLE
             else:
-                if roll < 0.6:
+                if roll < 0.5:
                     # choose target hotspots and commit to a scavenge goal
                     # Data-driven hotspots: prefer explicitly marked POIs or high-risk/interesting nodes
                     targets = [name for name, l in zone_map.locations.items() if getattr(l, 'is_poi', False) or getattr(l, 'is_hotspot', False) or getattr(l, 'is_checkpoint', False) or getattr(l, 'is_crossroads', False) or getattr(l, 'anomaly_risk', 0.0) > 0.15 or getattr(l, 'radiation', 0.0) > 0.1]
@@ -791,7 +794,7 @@ class NPC(Entity):
                         self.current_goal = None
                         self.goal_ticks = 0
                         return Action.SCAVENGE
-                elif roll < 0.85:
+                elif roll < 0.7:
                     return Action.IDLE
                 else:
                     # prefer moving toward scavenging hotspots (Factory or Field)

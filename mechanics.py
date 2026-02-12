@@ -3,6 +3,7 @@ import random
 from typing import Optional
 from entities import Entity
 from items import Gasmask, Armor, Weapon
+import config
 
 
 def process_environment(entity: Entity, pda_feed: Optional[object] = None) -> None:
@@ -22,7 +23,7 @@ def process_environment(entity: Entity, pda_feed: Optional[object] = None) -> No
     # Inventory was changed to an Inventory object; check by isinstance for protective gear
     inv_items = getattr(entity.inventory, 'items', [])
     # Items that provide full protection (e.g., heavy armor/hazmat) are Armor with high rad_protection
-    protected = any(isinstance(i, Armor) and getattr(i, 'rad_protection', 0.0) >= 0.9 for i in inv_items)
+    protected = any(isinstance(i, Armor) and getattr(i, 'rad_protection', 0.0) >= config.RAD_PROTECTION_THRESHOLD for i in inv_items)
     # detect gasmask/armor protection to reduce radiation
     gasmask_protection = 0.0
     for it in inv_items:

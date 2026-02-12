@@ -134,10 +134,25 @@ class Game:
         target_key = dest_name.strip().lower()
 
         # 2. Build a mapping of lowercase neighbor name -> Location for case-insensitive lookup
-        available_moves = {name.lower(): loc for name, loc in self.player.location.neighbors.items()}
+        neighbors = {name: loc for name, loc in self.player.location.neighbors.items()}
+        available_moves = {name.lower(): loc for name, loc in neighbors.items()}
 
+        # Exact case-insensitive match first
+        new_loc = None
         if target_key in available_moves:
             new_loc = available_moves[target_key]
+        else:
+            # Fallback: allow partial or contained matches (e.g., user types 'atp' -> 'ATP')
+            for name, loc in neighbors.items():
+                try:
+                    lname = name.lower()
+                    if lname == target_key or lname.startswith(target_key) or target_key in lname:
+                        new_loc = loc
+                        break
+                except Exception:
+                    continue
+
+        if new_loc is not None:
             # assign the canonical Location object from the active map
             self.player.location = new_loc
             # ensure player's level tag reflects the current map
@@ -179,7 +194,7 @@ class Game:
             self.display_hud()
             return True
         else:
-            print(Fore.RED + f"Cannot move to '{dest_name}'. Available: {list(available_moves.keys())}")
+            print(Fore.RED + f"Cannot move to '{dest_name}'. Available: {list(neighbors.keys())}")
             return False
 
     def display_hud(self):
@@ -826,47 +841,70 @@ class Game:
             elif verb == 'look':
                 self.look()
             elif verb == 'move' and len(cmd) > 1:
-                dest_name = ' '.join(cmd[1:]).title() # Handle 'mill' -> 'Mill'
-                dest_loc = self.map.get_location(dest_name)
-                if dest_loc:
-                    self.player.location = dest_loc # Update the object
-                    self.engine.player = self.player # Sync to engine
-                    print(f"Moving to {dest_name}...")
-                    # If this node causes a transition, change level and re-sync
-                    if getattr(dest_loc, 'transition_to', None):
+                # Normalize input but do not title/capitalize — enforce case-insensitive neighbor matching
+                raw_dest = ' '.join(cmd[1:]).strip()
+                target = raw_dest.lower()
+                # Search neighbor names using a case-insensitive comparison
+                neighbors = self.player.location.neighbors.keys()
+                dest_name = None
+                for n in neighbors:
+                    try:
+                        if n.lower() == target:
+                            dest_name = n
+                            break
+                    except Exception:
+                        continue
+                # Fallback: allow startswith/contains match if exact lowercase match not found
+                if dest_name is None:
+                    for n in neighbors:
                         try:
-                            self.change_level(dest_loc.transition_to)
+                            nl = n.lower()
+                            if nl.startswith(target) or target in nl:
+                                dest_name = n
+                                break
+                        except Exception:
+                            continue
+
+                if dest_name:
+                    dest_loc = self.map.get_location(dest_name)
+                    if dest_loc:
+                        self.player.location = dest_loc # Update the object
+                        self.engine.player = self.player # Sync to engine
+                        print(f"Moving to {dest_name}...")
+                        # If this node causes a transition, change level and re-sync
+                        if getattr(dest_loc, 'transition_to', None):
+                            try:
+                                self.change_level(dest_loc.transition_to)
+                            except Exception:
+                                pass
+                            try:
+                                self.engine.player = self.player
+                            except Exception:
+                                pass
+                        # Advance the world and then show current view so player sees NPC movement.
+                        prev_turn = getattr(self.engine, 'turn', -1)
+                        try:
+                            self.engine.tick(self.player)
+                        except Exception:
+                            try:
+                                self.tick()
+                            except Exception:
+                                pass
+                        try:
+                            import time as _time
+                            deadline = _time.time() + 0.5
+                            while getattr(self.engine, 'turn', prev_turn) == prev_turn and _time.time() < deadline:
+                                _time.sleep(0.01)
                         except Exception:
                             pass
                         try:
-                            self.engine.player = self.player
+                            self.look()
                         except Exception:
                             pass
-                    # Advance the world and then show current view so player sees NPC movement.
-                    # Ensure tick() completes by waiting for engine.turn to increment (prevents race conditions).
-                    prev_turn = getattr(self.engine, 'turn', -1)
-                    try:
-                        self.engine.tick(self.player)
-                    except Exception:
-                        try:
-                            self.tick()
-                        except Exception:
-                            pass
-                    # wait briefly for tick to register (protects against unusual async-like behavior)
-                    try:
-                        # small loop with a short timeout to ensure deterministic ordering
-                        import time as _time
-                        deadline = _time.time() + 0.5
-                        while getattr(self.engine, 'turn', prev_turn) == prev_turn and _time.time() < deadline:
-                            _time.sleep(0.01)
-                    except Exception:
-                        pass
-                    try:
-                        self.look()
-                    except Exception:
-                        pass
+                    else:
+                        print(f"Location '{dest_name}' not found.")
                 else:
-                    print(f"Location '{dest_name}' not found.")
+                    print(f"Location '{raw_dest}' not found.")
             elif verb == 'scavenge':
                 self.scavenge()
             elif verb == 'status':

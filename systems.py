@@ -7,7 +7,7 @@ import mechanics
 import uuid
 
 from items import Item, AK74, Makarov, Bullet, Gasmask
-from config import FACTION_HOSTILE, FACTION_TERRITORY, MAP_QUOTAS, MAP_REGISTRY
+from config import FACTION_HOSTILE, FACTION_TERRITORY, MAP_QUOTAS, MAP_REGISTRY, PDA_MAX_HISTORY
 
 
 class GlobalPDAFeed:
@@ -15,7 +15,7 @@ class GlobalPDAFeed:
 
     def __init__(self) -> None:
         self.feed: List[str] = []
-        self.max_entries: int = 100  # keep recent history; >= 15 as required
+        self.max_entries: int = PDA_MAX_HISTORY  # centralized PDA history limit
         # ensure turn is always present so log() can rely on it
         self._turn = 0
 
@@ -452,6 +452,11 @@ class SimulationEngine:
                     if player and getattr(player, 'location', None) and getattr(player.location, 'name', None) == loc_name:
                         for a in npcs_here:
                             try:
+                                # Ensure the NPC and player are on the same level (case-insensitive)
+                                p_level = str(getattr(player, 'level_name', '') or '').lower()
+                                a_level = str(getattr(a, 'level_name', '') or '').lower()
+                                if p_level != a_level:
+                                    continue
                                 a.is_hostile_to_player = True
                                 self.pda.log(self._prefixed(f"Encounter: {a.name} spotted the Player at {loc_name}", a))
                             except Exception as e:
@@ -482,8 +487,7 @@ class SimulationEngine:
             except Exception as e:
                 print(f"DEBUG ERROR: [process_squads] {e}")
 
-        # Final console debug to monitor total engine count
-        print(f"DEBUG: Turn {self.turn} complete. Pop: {len(self.npcs)}")
+        # Final console debug moved to main UI to avoid duplicate prints
 
     def process_squads(self) -> None:
         """Form temporary squads of IDLE STALKERS of the same faction at a node.
@@ -609,12 +613,14 @@ class PopulationManager:
         except Exception as e:
             print(f"DEBUG ERROR: [maintain_population-cleanup] {e}")
 
-        # Ensure each registered map in MAP_QUOTAS meets its configured quotas.
-        for map_key, quota in MAP_QUOTAS.items():
+        # Ensure each registered map in MAP_REGISTRY meets its configured quotas.
+        for mk, zone in MAP_REGISTRY.items():
             try:
-                mk = (map_key or '').lower()
-                zone = MAP_REGISTRY.get(mk)
-                if not zone:
+                if not mk or not zone:
+                    continue
+                # Normalize key for MAP_QUOTAS lookup
+                quota = MAP_QUOTAS.get(mk) or MAP_QUOTAS.get(str(mk).lower(), {})
+                if not quota:
                     continue
 
                 # Count NPCs assigned to this zone (by npc.level_name)
@@ -622,7 +628,7 @@ class PopulationManager:
                 for npc in self.engine.npcs:
                     try:
                         nlevel = (getattr(npc, 'level_name', '') or '').lower()
-                        if nlevel == mk and getattr(npc, 'health', 0) > 0:
+                        if nlevel == str(mk).lower() and getattr(npc, 'health', 0) > 0:
                             fac = getattr(npc, 'faction', None)
                             if fac in counts:
                                 counts[fac] += 1
@@ -647,9 +653,8 @@ class PopulationManager:
                         deficit = targ - counts.get(fac, 0)
                         if deficit <= 0:
                             continue
-                        # Ensure per-map quotas are met independently of global engine caps.
                         spawn_count = deficit
-                        allowed_gateways = [l for l in edge_locs if (mk in FACTION_TERRITORY.get(fac, [])) or getattr(l, 'owner', None) == fac]
+                        allowed_gateways = [l for l in edge_locs if (str(mk).lower() in FACTION_TERRITORY.get(fac, [])) or getattr(l, 'owner', None) == fac]
                         spawn_loc = random.choice(allowed_gateways) if allowed_gateways else random.choice(edge_locs)
                         from entities import generate_stalker_name, NPC
                         for _ in range(spawn_count):

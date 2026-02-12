@@ -33,7 +33,8 @@ def get_map() -> ZoneMap:
     m.connect('Bridge', 'Farm')
     m.connect('Farm', 'Factory')
     m.connect('Factory', 'Checkpoint')
-    # ATP now branches only from Farm to create a committed Bandit outpost
+    # ATP should be reachable from both Farm and Factory to avoid one-way dead-ends
     m.connect('Farm', 'ATP')
+    m.connect('Factory', 'ATP')
 
     return m
