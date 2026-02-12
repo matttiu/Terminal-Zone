@@ -1,0 +1,1075 @@
+============================================================
+ZONE BLACK BOX: 200 TICK DEEP SIMULATION
+FILE: zone_audit_20260212_180606.txt
+INITIAL STALKER COUNT: 7
+============================================================
+
+
+
+[T001] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T001] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'migration', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ South Checkpoint | Goal: {'type': 'migration', 'target': 'Depot'}
+[LOG] [CORDON] T1: [PDA] Cordon | Boris 'Sable' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Mikhail 'Shade' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Kirill 'Hawk' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Viktor 'Hawk' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Ivan 'Sable' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Yuri 'Hawk' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Ivan 'Patch' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Ivan 'Hawk' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Alexei 'Rook' (Loner) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Sergei 'Sable' (Bandit) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Sergei 'Patch' (Bandit) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Nikolai 'Hawk' (Bandit) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Yuri 'Shade' (Bandit) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Ivan 'Fox' (Bandit) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Kirill 'Wolf' (Military) spawned at Checkpoint.
+[LOG] [CORDON] T1: [PDA] Cordon | Dmitri 'Wolf' (Military) spawned at Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Yuri 'Rook' (Loner) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Yuri 'Hawk' (Loner) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Dmitri 'Shade' (Bandit) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Alexei 'Hawk' (Bandit) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Yuri 'Patch' (Bandit) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Sergei 'Hawk' (Bandit) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Mikhail 'Sable' (Bandit) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Ivan 'Sable' (Bandit) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Dmitri 'Fox' (Bandit) spawned at South Checkpoint.
+[LOG] [GARBAGE] T1: [PDA] Garbage | Alexei 'Sable' (Bandit) spawned at South Checkpoint.
+
+[T002] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [CORDON] T2: [CORDON] Ivan 'Sable' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Yuri 'Hawk' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Ivan 'Patch' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Ivan 'Hawk' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Alexei 'Rook' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Sergei 'Sable' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Sergei 'Patch' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Nikolai 'Hawk' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Yuri 'Shade' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Ivan 'Fox' moved from Checkpoint to Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Boris 'Sable' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Boris 'Sable' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Boris 'Sable' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Boris 'Sable' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Boris 'Sable' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Mikhail 'Shade' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Mikhail 'Shade' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Mikhail 'Shade' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Mikhail 'Shade' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Mikhail 'Shade' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Kirill 'Hawk' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Kirill 'Hawk' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Kirill 'Hawk' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Kirill 'Hawk' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Kirill 'Hawk' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Viktor 'Hawk' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Viktor 'Hawk' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Viktor 'Hawk' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Viktor 'Hawk' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Viktor 'Hawk' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Sable' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Sable' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Sable' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Sable' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Sable' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Hawk' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Hawk' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Hawk' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Hawk' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Hawk' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Patch' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Patch' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Patch' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Patch' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Patch' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Hawk' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Hawk' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Hawk' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Hawk' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Hawk' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Alexei 'Rook' eyes Sergei 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Alexei 'Rook' eyes Sergei 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Alexei 'Rook' eyes Nikolai 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Alexei 'Rook' eyes Yuri 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Alexei 'Rook' eyes Ivan 'Fox' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Boris 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Mikhail 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Kirill 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Viktor 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Ivan 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Yuri 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Ivan 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Ivan 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Sable' eyes Alexei 'Rook' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Boris 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Mikhail 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Kirill 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Viktor 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Ivan 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Yuri 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Ivan 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Ivan 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Sergei 'Patch' eyes Alexei 'Rook' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Boris 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Mikhail 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Kirill 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Viktor 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Ivan 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Yuri 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Ivan 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Ivan 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Nikolai 'Hawk' eyes Alexei 'Rook' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Boris 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Mikhail 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Kirill 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Viktor 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Ivan 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Yuri 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Ivan 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Ivan 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Yuri 'Shade' eyes Alexei 'Rook' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Boris 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Mikhail 'Shade' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Kirill 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Viktor 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Ivan 'Sable' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Yuri 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Ivan 'Patch' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Ivan 'Hawk' at Factory
+[LOG] [CORDON] T2: [CORDON] Skirmish: Ivan 'Fox' eyes Alexei 'Rook' at Factory
+[LOG] [GARBAGE] T2: [GARBAGE] Yuri 'Rook' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Yuri 'Hawk' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Dmitri 'Shade' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Alexei 'Hawk' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Yuri 'Patch' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Sergei 'Hawk' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Mikhail 'Sable' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Ivan 'Sable' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Dmitri 'Fox' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Alexei 'Sable' moved from South Checkpoint to Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Dmitri 'Shade' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Alexei 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Yuri 'Patch' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Sergei 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Mikhail 'Sable' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Ivan 'Sable' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Dmitri 'Fox' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Rook' eyes Alexei 'Sable' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Dmitri 'Shade' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Alexei 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Yuri 'Patch' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Sergei 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Mikhail 'Sable' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Ivan 'Sable' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Dmitri 'Fox' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Hawk' eyes Alexei 'Sable' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Dmitri 'Shade' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Dmitri 'Shade' eyes Yuri 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Alexei 'Hawk' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Alexei 'Hawk' eyes Yuri 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Patch' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Yuri 'Patch' eyes Yuri 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Sergei 'Hawk' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Sergei 'Hawk' eyes Yuri 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Mikhail 'Sable' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Mikhail 'Sable' eyes Yuri 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Ivan 'Sable' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Ivan 'Sable' eyes Yuri 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Dmitri 'Fox' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Dmitri 'Fox' eyes Yuri 'Hawk' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Alexei 'Sable' eyes Yuri 'Rook' at Flea Market
+[LOG] [GARBAGE] T2: [GARBAGE] Skirmish: Alexei 'Sable' eyes Yuri 'Hawk' at Flea Market
+
+[T003] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [CORDON] T3: [CORDON] Ivan 'Sable' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Yuri 'Hawk' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Ivan 'Patch' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Ivan 'Hawk' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Alexei 'Rook' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Sergei 'Sable' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Sergei 'Patch' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Nikolai 'Hawk' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Yuri 'Shade' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Ivan 'Fox' moved from Factory to Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Boris 'Sable' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Boris 'Sable' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Boris 'Sable' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Boris 'Sable' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Boris 'Sable' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Mikhail 'Shade' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Mikhail 'Shade' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Mikhail 'Shade' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Mikhail 'Shade' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Mikhail 'Shade' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Kirill 'Hawk' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Kirill 'Hawk' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Kirill 'Hawk' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Kirill 'Hawk' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Kirill 'Hawk' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Viktor 'Hawk' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Viktor 'Hawk' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Viktor 'Hawk' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Viktor 'Hawk' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Viktor 'Hawk' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Sable' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Sable' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Sable' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Sable' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Sable' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Hawk' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Hawk' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Hawk' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Hawk' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Hawk' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Patch' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Patch' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Patch' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Patch' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Patch' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Hawk' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Hawk' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Hawk' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Hawk' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Hawk' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Alexei 'Rook' eyes Sergei 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Alexei 'Rook' eyes Sergei 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Alexei 'Rook' eyes Nikolai 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Alexei 'Rook' eyes Yuri 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Alexei 'Rook' eyes Ivan 'Fox' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Boris 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Mikhail 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Kirill 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Viktor 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Ivan 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Yuri 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Ivan 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Ivan 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Sable' eyes Alexei 'Rook' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Boris 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Mikhail 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Kirill 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Viktor 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Ivan 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Yuri 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Ivan 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Ivan 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Sergei 'Patch' eyes Alexei 'Rook' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Boris 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Mikhail 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Kirill 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Viktor 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Ivan 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Yuri 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Ivan 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Ivan 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Nikolai 'Hawk' eyes Alexei 'Rook' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Boris 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Mikhail 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Kirill 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Viktor 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Ivan 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Yuri 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Ivan 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Ivan 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Yuri 'Shade' eyes Alexei 'Rook' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Boris 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Mikhail 'Shade' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Kirill 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Viktor 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Ivan 'Sable' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Yuri 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Ivan 'Patch' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Ivan 'Hawk' at Farm
+[LOG] [CORDON] T3: [CORDON] Skirmish: Ivan 'Fox' eyes Alexei 'Rook' at Farm
+[LOG] [GARBAGE] T3: [GARBAGE] Dmitri 'Shade' moved from Flea Market to Depot
+[LOG] [GARBAGE] T3: [GARBAGE] Alexei 'Hawk' moved from Flea Market to Depot
+[LOG] [GARBAGE] T3: [GARBAGE] Yuri 'Patch' moved from Flea Market to Depot
+[LOG] [GARBAGE] T3: [GARBAGE] Sergei 'Hawk' moved from Flea Market to Depot
+[LOG] [GARBAGE] T3: [GARBAGE] Mikhail 'Sable' moved from Flea Market to Depot
+[LOG] [GARBAGE] T3: [GARBAGE] Ivan 'Sable' moved from Flea Market to Depot
+[LOG] [GARBAGE] T3: [GARBAGE] Dmitri 'Fox' moved from Flea Market to Depot
+[LOG] [GARBAGE] T3: [GARBAGE] Alexei 'Sable' moved from Flea Market to Depot
+
+[T004] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [CORDON] T4: [CORDON] Boris 'Sable' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Mikhail 'Shade' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Kirill 'Hawk' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Viktor 'Hawk' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Ivan 'Sable' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Yuri 'Hawk' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Ivan 'Patch' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Ivan 'Hawk' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Alexei 'Rook' moved from Farm to Bridge
+[LOG] [CORDON] T4: [CORDON] Sergei 'Sable' moved from Farm to ATP
+[LOG] [CORDON] T4: [CORDON] Sergei 'Patch' moved from Farm to ATP
+[LOG] [CORDON] T4: [CORDON] Nikolai 'Hawk' moved from Farm to ATP
+[LOG] [CORDON] T4: [CORDON] Yuri 'Shade' moved from Farm to ATP
+[LOG] [CORDON] T4: [CORDON] Ivan 'Fox' moved from Farm to ATP
+[LOG] [GARBAGE] T4: [GARBAGE] Yuri 'Rook' moved from Flea Market to Vehicle Graveyard
+
+[T005] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [CORDON] T5: [CORDON] Boris 'Sable' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Mikhail 'Shade' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Kirill 'Hawk' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Viktor 'Hawk' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Ivan 'Sable' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Yuri 'Hawk' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Ivan 'Patch' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Ivan 'Hawk' moved from Bridge to Mill
+[LOG] [CORDON] T5: [CORDON] Alexei 'Rook' moved from Bridge to Mill
+[LOG] [GARBAGE] T5: [GARBAGE] Ivan 'Sable' moved from Depot to Northern Checkpoint
+
+[T006] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [CORDON] T6: [CORDON] Boris 'Sable' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Mikhail 'Shade' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Kirill 'Hawk' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Viktor 'Hawk' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Ivan 'Sable' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Yuri 'Hawk' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Ivan 'Patch' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Ivan 'Hawk' moved from Mill to Rookie Village
+[LOG] [CORDON] T6: [CORDON] Alexei 'Rook' moved from Mill to Rookie Village
+[LOG] [GARBAGE] T6: [GARBAGE] Alexei 'Hawk' moved from Depot to Northern Checkpoint
+
+[T007] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T008] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [GARBAGE] T8: [GARBAGE] Yuri 'Rook' moved from Vehicle Graveyard to Flea Market
+
+[T009] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [CORDON] T9: [CORDON] Boris 'Sable' moved from Rookie Village to Mill
+[LOG] [GARBAGE] T9: [GARBAGE] Ivan 'Sable' moved from Northern Checkpoint to Depot
+
+[T010] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [GARBAGE] T10: [GARBAGE] Alexei 'Hawk' moved from Northern Checkpoint to Depot
+
+[T011] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T012] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T013] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+[LOG] [CORDON] T13: [CORDON] Boris 'Sable' moved from Mill to Rookie Village
+
+[T014] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T015] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T016] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T017] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T018] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T019] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T020] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T021] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T022] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T023] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T024] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T025] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T025] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+[T026] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T027] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T028] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T029] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T030] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T031] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T032] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T033] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T034] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T035] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T036] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T037] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T038] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T039] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T040] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T041] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T042] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T043] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T044] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T045] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T046] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T047] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T048] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T049] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T050] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T050] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+[T051] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T052] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T053] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T054] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T055] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T056] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T057] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T058] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T059] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T060] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T061] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T062] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T063] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T064] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T065] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T066] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T067] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T068] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T069] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T070] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T071] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T072] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T073] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T074] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T075] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T075] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+[T076] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T077] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T078] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T079] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T080] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T081] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T082] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T083] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T084] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T085] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T086] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T087] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T088] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T089] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T090] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T091] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T092] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T093] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T094] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T095] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T096] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T097] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T098] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T099] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T100] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T100] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+[T101] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T102] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T103] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T104] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T105] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T106] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T107] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T108] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T109] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T110] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T111] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T112] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T113] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T114] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T115] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T116] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T117] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T118] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T119] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T120] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T121] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T122] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T123] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T124] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T125] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T125] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+[T126] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T127] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T128] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T129] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T130] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T131] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T132] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T133] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T134] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T135] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T136] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T137] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T138] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T139] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T140] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T141] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T142] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T143] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T144] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T145] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T146] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T147] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T148] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T149] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T150] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T150] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+[T151] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T152] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T153] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T154] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T155] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T156] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T157] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T158] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T159] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T160] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T161] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T162] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T163] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T164] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T165] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T166] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T167] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T168] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T169] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T170] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T171] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T172] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T173] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T174] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T175] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T175] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+[T176] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T177] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T178] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T179] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T180] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T181] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T182] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T183] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T184] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T185] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T186] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T187] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T188] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T189] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T190] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T191] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T192] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T193] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T194] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T195] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T196] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T197] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T198] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T199] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T200] --- CENSUS: CORDON [L:10 B:5 M:4 T:0] | GARBAGE [L:2 B:10 M:0 T:0] | LOST [C:0 G:0] ---
+
+[T200] --- STATUS: 33 STALKERS ACTIVE ---
+  > [CORDON] Sidorovich         | Trader   | @ Rookie Village | Goal: None
+  > [CORDON] Wolf               | Loner    | @ Rookie Village | Goal: None
+  > [CORDON] Bridge Guard 1     | Military | @ Bridge       | Goal: None
+  > [CORDON] Bridge Guard 2     | Military | @ Bridge       | Goal: None
+  > [CORDON] Boris 'Sable'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Mikhail 'Shade'    | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Kirill 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Viktor 'Hawk'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Sable'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Yuri 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Patch'       | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Ivan 'Hawk'        | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Alexei 'Rook'      | Loner    | @ Rookie Village | Goal: {'type': 'scavenge', 'target': 'Rookie Village'}
+  > [CORDON] Sergei 'Sable'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Sergei 'Patch'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Nikolai 'Hawk'     | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Yuri 'Shade'       | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Ivan 'Fox'         | Bandit   | @ ATP          | Goal: {'type': 'scavenge', 'target': 'ATP'}
+  > [CORDON] Kirill 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [CORDON] Dmitri 'Wolf'      | Military | @ Checkpoint   | Goal: {'type': 'scavenge', 'target': 'Checkpoint'}
+  > [GARBAGE] Flea Market Trader | Trader   | @ Flea Market  | Goal: None
+  > [GARBAGE] Depot Guard 1      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Depot Guard 2      | Bandit   | @ Depot        | Goal: None
+  > [GARBAGE] Yuri 'Rook'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Yuri 'Hawk'        | Loner    | @ Flea Market  | Goal: {'type': 'scavenge', 'target': 'Flea Market'}
+  > [GARBAGE] Dmitri 'Shade'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Yuri 'Patch'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Sergei 'Hawk'      | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Mikhail 'Sable'    | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Ivan 'Sable'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Dmitri 'Fox'       | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+  > [GARBAGE] Alexei 'Sable'     | Bandit   | @ Depot        | Goal: {'type': 'scavenge', 'target': 'Depot'}
+
+============================================================
+FINAL ZONE SUMMARY
+============================================================
+SURVIVOR: Sidorovich         | HP: 100 | Gear: Medkit
+SURVIVOR: Wolf               | HP: 100 | Gear: Vodka
+SURVIVOR: Bridge Guard 1     | HP: 100 | Gear: Medkit
+SURVIVOR: Bridge Guard 2     | HP: 100 | Gear: 
+SURVIVOR: Boris 'Sable'      | HP: 100 | Gear: Bullets
+SURVIVOR: Mikhail 'Shade'    | HP: 100 | Gear: Medkit
+SURVIVOR: Kirill 'Hawk'      | HP: 100 | Gear: Bullets
+SURVIVOR: Viktor 'Hawk'      | HP: 100 | Gear: Medkit
+SURVIVOR: Ivan 'Sable'       | HP: 100 | Gear: Bullets
+SURVIVOR: Yuri 'Hawk'        | HP: 100 | Gear: 
+SURVIVOR: Ivan 'Patch'       | HP: 100 | Gear: 
+SURVIVOR: Ivan 'Hawk'        | HP: 100 | Gear: Bullets
+SURVIVOR: Alexei 'Rook'      | HP: 100 | Gear: Vodka
+SURVIVOR: Sergei 'Sable'     | HP: 100 | Gear: Medkit
+SURVIVOR: Sergei 'Patch'     | HP: 100 | Gear: 
+SURVIVOR: Nikolai 'Hawk'     | HP: 100 | Gear: Medkit
+SURVIVOR: Yuri 'Shade'       | HP: 100 | Gear: 
+SURVIVOR: Ivan 'Fox'         | HP: 100 | Gear: 
+SURVIVOR: Kirill 'Wolf'      | HP: 100 | Gear: Medkit
+SURVIVOR: Dmitri 'Wolf'      | HP: 100 | Gear: 
+SURVIVOR: Flea Market Trader | HP: 100 | Gear: Medkit
+SURVIVOR: Depot Guard 1      | HP: 100 | Gear: Vodka
+SURVIVOR: Depot Guard 2      | HP: 100 | Gear: Bullets
+SURVIVOR: Yuri 'Rook'        | HP: 100 | Gear: Bullets
+SURVIVOR: Yuri 'Hawk'        | HP: 100 | Gear: 
+SURVIVOR: Dmitri 'Shade'     | HP: 100 | Gear: Vodka
+SURVIVOR: Alexei 'Hawk'      | HP: 100 | Gear: Bullets
+SURVIVOR: Yuri 'Patch'       | HP: 100 | Gear: Vodka
+SURVIVOR: Sergei 'Hawk'      | HP: 100 | Gear: 
+SURVIVOR: Mikhail 'Sable'    | HP: 100 | Gear: 
+SURVIVOR: Ivan 'Sable'       | HP: 100 | Gear: 
+SURVIVOR: Dmitri 'Fox'       | HP: 100 | Gear: Vodka
+SURVIVOR: Alexei 'Sable'     | HP: 100 | Gear: Vodka

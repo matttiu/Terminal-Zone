@@ -1,5 +1,8 @@
 import sys
+import pathlib
 import datetime
+# Ensure project root (parent of `tools/`) is on sys.path so `main` can be imported
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from main import Game
 from world import ZoneMap
 import maps.cordon as cordon_mod
