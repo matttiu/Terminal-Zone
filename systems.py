@@ -370,12 +370,15 @@ class SimulationEngine:
                 try:
                     if not getattr(n, 'location', None) or getattr(n, 'health', 0) <= 0:
                         continue
-                    loc_map.setdefault(n.location, []).append(n)
+                    loc_name = getattr(n.location, 'name', None)
+                    if not loc_name:
+                        continue
+                    loc_map.setdefault(loc_name, []).append(n)
                 except Exception as e:
                     print(f"DEBUG ERROR: [loc-map-build] {e}")
 
             player = getattr(self, 'player', None)
-            for loc, npcs_here in loc_map.items():
+            for loc_name, npcs_here in loc_map.items():
                 # NPC-vs-NPC: detect hostility and set pending targets
                 if len(npcs_here) > 1:
                     for a in npcs_here:
@@ -386,7 +389,7 @@ class SimulationEngine:
                                 if getattr(b, 'faction', None) in FACTION_HOSTILE.get(getattr(a, 'faction', None), []):
                                     a.pending_target = b
                                     try:
-                                        self.pda.log(self._prefixed(f"Skirmish: {a.name} eyes {b.name} at {loc.name}", a))
+                                        self.pda.log(self._prefixed(f"Skirmish: {a.name} eyes {b.name} at {loc_name}", a))
                                     except Exception as e:
                                         print(f"DEBUG ERROR: [pda-log-skirmish] {e}")
                             except Exception as e:
@@ -394,11 +397,11 @@ class SimulationEngine:
 
                 # NPC-vs-Player: if player present, mark NPCs hostile and ensure player's display priority
                 try:
-                    if player and getattr(player, 'location', None) is loc:
+                    if player and getattr(player, 'location', None) and getattr(player.location, 'name', None) == loc_name:
                         for a in npcs_here:
                             try:
                                 a.is_hostile_to_player = True
-                                self.pda.log(self._prefixed(f"Encounter: {a.name} spotted the Player at {loc.name}", a))
+                                self.pda.log(self._prefixed(f"Encounter: {a.name} spotted the Player at {loc_name}", a))
                             except Exception as e:
                                 print(f"DEBUG ERROR: [player-encounter] {e}")
                 except Exception as e:
@@ -651,8 +654,19 @@ class PopulationManager:
                     except Exception as e:
                         print(f"DEBUG ERROR: [preserve-trader-flag] {e}")
                     self.engine.npcs.append(new_npc)
-                    if new_npc not in spawn_loc.npcs:
-                        spawn_loc.npcs.append(new_npc)
+                    try:
+                        target_loc_name = getattr(spawn_loc, 'name', None)
+                        present_count = len([nn for nn in self.engine.npcs if getattr(nn, 'location', None) and getattr(nn.location, 'name', None) == target_loc_name])
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [spawn-present-count] {e}")
+                        present_count = 0
+                    # Only update the location's local list if no engine-tracked NPCs are present
+                    if present_count == 0:
+                        try:
+                            if hasattr(spawn_loc, 'npcs'):
+                                spawn_loc.npcs.append(new_npc)
+                        except Exception as e:
+                            print(f"DEBUG ERROR: [spawn-append-local] {e}")
                     try:
                         self.engine.pda.log(f"[PDA] {new_npc.level_name} | {new_npc.name} ({new_npc.faction}) spawned at {getattr(spawn_loc, 'name', 'unknown')}.")
                     except Exception as e:
