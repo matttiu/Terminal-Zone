@@ -16,9 +16,22 @@ class GlobalPDAFeed:
     def __init__(self) -> None:
         self.feed: List[str] = []
         self.max_entries: int = 100  # keep recent history; >= 15 as required
+        # ensure turn is always present so log() can rely on it
+        self._turn = 0
 
-    def log(self, message: str) -> None:
-        entry = f"T{self._turn}: {message}" if hasattr(self, "_turn") else message
+    def log(self, message: str, level_name: str = None) -> None:
+        # Normalize message to include a level tag when missing.
+        try:
+            if not isinstance(message, str):
+                message = str(message)
+            if not message.startswith('['):
+                if level_name:
+                    message = f"[{level_name.upper()}] {message}"
+                else:
+                    message = f"[PDA] {message}"
+        except Exception:
+            pass
+        entry = f"{message} T{self._turn}" if hasattr(self, "_turn") else message
         self.feed.append(entry)
         # Trim to the most recent entries to preserve memory and ensure buffer >=15
         if len(self.feed) > self.max_entries:
@@ -151,6 +164,17 @@ class SimulationEngine:
         # population manager handles spawning/migration across this map
         try:
             self.pop_manager = PopulationManager(self, self.zone_map)
+            # Perform an initial population seeding/maintenance for every map
+            # in the shared MAP_REGISTRY so all zones are bootstrapped.
+            try:
+                for key, zone in MAP_REGISTRY.items():
+                    try:
+                        pm = PopulationManager(self, zone)
+                        pm.maintain_population()
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [initial-seed-map-{key}] {e}")
+            except Exception:
+                pass
         except Exception:
             self.pop_manager = None
         # give PDA a backref so other systems can increment counters
@@ -306,18 +330,31 @@ class SimulationEngine:
                 if npc in self.npcs:
                     self.npcs.remove(npc)
 
-    def tick(self) -> None:
+    def tick(self, player: Entity = None) -> None:
         """The heartbeat of the Zone. Handles spawning, AI decisions, and movement logs."""
         # Advance the clock
         self.turn += 1
         if hasattr(self, 'pda') and self.pda:
             self.pda.set_turn(self.turn)
+        # If a live player object was provided, use it as the canonical player
+        if player is not None:
+            try:
+                self.player = player
+            except Exception:
+                pass
 
         # PHASE A: Environment (radiation/anomalies) - process first so deaths happen immediately
         for npc in list(self.npcs):
             try:
                 if not npc.location or getattr(npc, 'health', 0) <= 0:
                     continue
+                # Resolve the appropriate zone map for this NPC based on its level_name
+                try:
+                    nlevel = (getattr(npc, 'level_name', '') or '').lower()
+                    zone_for_npc = MAP_REGISTRY.get(nlevel, self.zone_map)
+                except Exception:
+                    zone_for_npc = self.zone_map
+
                 if hasattr(mechanics, 'process_environment'):
                     try:
                         mechanics.process_environment(npc, self.pda)
@@ -337,10 +374,15 @@ class SimulationEngine:
                 if not npc.location or getattr(npc, 'health', 0) <= 0:
                     continue
                 old_loc = npc.location
-                # NPC calculates their next action (Migration, Scavenging, or Idling)
-                # We pass the ZoneMap object so NPCs use Location objects not strings
+                # Resolve the appropriate zone map for this NPC based on its level_name
                 try:
-                    npc.decide_action(self.zone_map, self.pda)
+                    nlevel = (getattr(npc, 'level_name', '') or '').lower()
+                    zone_for_npc = MAP_REGISTRY.get(nlevel, self.zone_map)
+                except Exception:
+                    zone_for_npc = self.zone_map
+                # NPC calculates their next action (Migration, Scavenging, or Idling)
+                try:
+                    npc.decide_action(zone_for_npc, self.pda)
                 except Exception as e:
                     print(f"DEBUG ERROR: [decide_action] {e}")
 
@@ -357,6 +399,16 @@ class SimulationEngine:
                             self.pda.log(f"[{level_tag}] {npc.name} moved from {old_loc.name} to {npc.location.name}")
                         except Exception as e:
                             print(f"DEBUG ERROR: [pda-log-move] {e}")
+                        # If this NPC arrived at the live player's location, lock its state
+                        try:
+                            player = getattr(self, 'player', None)
+                            if player and getattr(player, 'location', None) is npc.location and getattr(player, 'level_name', None) == getattr(npc, 'level_name', None):
+                                try:
+                                    npc.state = 'INTERACTING'
+                                except Exception:
+                                    npc.state = 'IDLE'
+                        except Exception:
+                            pass
                 except Exception as e:
                     print(f"DEBUG ERROR: [post-move-fix] {e}")
             except Exception as e:
@@ -557,120 +609,117 @@ class PopulationManager:
         except Exception as e:
             print(f"DEBUG ERROR: [maintain_population-cleanup] {e}")
 
-        # Iterate through all registered maps and ensure each meets local MAP_QUOTAS
-        # Use the shared MAP_REGISTRY from config (persistent hub)
-
-        # Only manage spawns for this manager's attached zone_map to avoid cross-engine duplication
-        map_key = (getattr(self.zone_map, 'name', '') or '').lower()
-        quota = MAP_QUOTAS.get(map_key)
-        if not quota:
-            return
-        zone = MAP_REGISTRY.get(map_key, self.zone_map)
-        if not zone:
-            zone = self.zone_map
-
-        # Count NPCs assigned to this zone (by npc.level_name or npc.location map name)
-        counts = {fac: 0 for fac in quota.keys()}
-        for npc in self.engine.npcs:
-            nlevel = (getattr(npc, 'level_name', '') or '').lower()
-            if nlevel == map_key:
-                fac = getattr(npc, 'faction', None)
-                if fac in counts and getattr(npc, 'health', 0) > 0:
-                    counts[fac] += 1
-
-        # For each faction under quota, spawn the deficit at this zone's gateways
-        edge_locs = [l for name, l in zone.locations.items() if getattr(l, 'transition_to', None) is not None]
-        # Garbage-specific fallback: ensure 'Depot' is considered a gateway for spawning
-        if not edge_locs:
+        # Ensure each registered map in MAP_QUOTAS meets its configured quotas.
+        for map_key, quota in MAP_QUOTAS.items():
             try:
-                depot = zone.get_location('Depot')
-                if depot:
-                    edge_locs = [depot]
-            except Exception:
-                edge_locs = []
-        if not edge_locs:
-            return
+                mk = (map_key or '').lower()
+                zone = MAP_REGISTRY.get(mk)
+                if not zone:
+                    continue
 
-        for fac, targ in quota.items():
-            deficit = targ - counts.get(fac, 0)
-            if deficit <= 0:
-                continue
-            # limit spawn to available engine capacity
-            remaining = max(0, self.engine.max_npcs - len(self.engine.npcs))
-            if remaining <= 0:
-                return
-            spawn_count = min(deficit, remaining)
-            # choose gateway allowed by territory if possible
-            allowed_gateways = [l for l in edge_locs if (map_key in FACTION_TERRITORY.get(fac, [])) or getattr(l, 'owner', None) == fac]
-            spawn_loc = random.choice(allowed_gateways) if allowed_gateways else random.choice(edge_locs)
-            from entities import generate_stalker_name, NPC
-            for _ in range(spawn_count):
-                    new_name = generate_stalker_name()
-                    assigned_level = getattr(spawn_loc, 'level_name', getattr(zone, 'name', None) or map_key)
-                    new_npc = NPC(new_name, level_name=assigned_level, faction=fac, location=spawn_loc)
-                    # if spawned at gateway, set migration goal toward nearest owned node
+                # Count NPCs assigned to this zone (by npc.level_name)
+                counts = {fac: 0 for fac in quota.keys()}
+                for npc in self.engine.npcs:
                     try:
-                        if getattr(spawn_loc, 'transition_to', None):
-                            owned = [loc for loc in zone.locations.values() if getattr(loc, 'owner', None) == fac]
-                            if owned:
-                                best = None
-                                best_len = None
-                                for c in owned:
-                                    try:
-                                        path = zone.find_path(spawn_loc.name, c.name)
-                                    except Exception as e:
-                                        print(f"DEBUG ERROR: [find-path-spawn] {e}")
-                                        path = None
-                                    if path:
-                                        l = len(path)
-                                        if best_len is None or l < best_len:
-                                            best_len = l
-                                            best = c
-                                if best:
-                                    new_npc.current_goal = {'type': 'migration', 'target': best.name}
-                                    new_npc.goal_node = best.name
-                                    new_npc.state = 'MOVING'
-                    except Exception as e:
-                        print(f"DEBUG ERROR: [spawn-migration-goal] {e}")
-                    # ensure home_node is set
+                        nlevel = (getattr(npc, 'level_name', '') or '').lower()
+                        if nlevel == mk and getattr(npc, 'health', 0) > 0:
+                            fac = getattr(npc, 'faction', None)
+                            if fac in counts:
+                                counts[fac] += 1
+                    except Exception:
+                        continue
+
+                # Determine spawn gateways for this zone
+                edge_locs = [l for name, l in zone.locations.items() if getattr(l, 'transition_to', None) is not None]
+                if not edge_locs:
                     try:
-                        if getattr(new_npc, 'home_node', None) is None:
-                            if getattr(spawn_loc, 'owner', None) == fac:
-                                new_npc.home_node = spawn_loc.name
-                            else:
-                                # pick an owned node if available
-                                owned_nodes = [n for n in zone.locations.values() if getattr(n, 'owner', None) == fac]
-                                new_npc.home_node = owned_nodes[0].name if owned_nodes else spawn_loc.name
-                    except Exception as e:
-                        print(f"DEBUG ERROR: [assign-new-home-node] {e}")
-                        try:
-                            new_npc.home_node = spawn_loc.name
-                        except Exception as e2:
-                            print(f"DEBUG ERROR: [assign-new-home-node-fallback] {e2}")
-                    # Ensure traders are preserved: mark traders and never remove them during rebalance
+                        depot = zone.get_location('Depot')
+                        if depot:
+                            edge_locs = [depot]
+                    except Exception:
+                        edge_locs = []
+                if not edge_locs:
+                    continue
+
+                # For each faction under quota, spawn the deficit at this zone's gateways
+                for fac, targ in quota.items():
                     try:
-                        if getattr(new_npc, 'is_trader', False):
-                            new_npc.level_name = getattr(zone, 'name', None) or assigned_level
+                        deficit = targ - counts.get(fac, 0)
+                        if deficit <= 0:
+                            continue
+                        # Ensure per-map quotas are met independently of global engine caps.
+                        spawn_count = deficit
+                        allowed_gateways = [l for l in edge_locs if (mk in FACTION_TERRITORY.get(fac, [])) or getattr(l, 'owner', None) == fac]
+                        spawn_loc = random.choice(allowed_gateways) if allowed_gateways else random.choice(edge_locs)
+                        from entities import generate_stalker_name, NPC
+                        for _ in range(spawn_count):
+                            new_name = generate_stalker_name()
+                            assigned_level = getattr(spawn_loc, 'level_name', getattr(zone, 'name', None) or mk)
+                            new_npc = NPC(new_name, level_name=assigned_level, faction=fac, location=spawn_loc)
+                            # if spawned at gateway, set migration goal toward nearest owned node
+                            try:
+                                if getattr(spawn_loc, 'transition_to', None):
+                                    owned = [loc for loc in zone.locations.values() if getattr(loc, 'owner', None) == fac]
+                                    if owned:
+                                        best = None
+                                        best_len = None
+                                        for c in owned:
+                                            try:
+                                                path = zone.find_path(spawn_loc.name, c.name)
+                                            except Exception as e:
+                                                print(f"DEBUG ERROR: [find-path-spawn] {e}")
+                                                path = None
+                                            if path:
+                                                l = len(path)
+                                                if best_len is None or l < best_len:
+                                                    best_len = l
+                                                    best = c
+                                        if best:
+                                            new_npc.current_goal = {'type': 'migration', 'target': best.name}
+                                            new_npc.goal_node = best.name
+                                            new_npc.state = 'MOVING'
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [spawn-migration-goal] {e}")
+                            # ensure home_node is set
+                            try:
+                                if getattr(new_npc, 'home_node', None) is None:
+                                    if getattr(spawn_loc, 'owner', None) == fac:
+                                        new_npc.home_node = spawn_loc.name
+                                    else:
+                                        owned_nodes = [n for n in zone.locations.values() if getattr(n, 'owner', None) == fac]
+                                        new_npc.home_node = owned_nodes[0].name if owned_nodes else spawn_loc.name
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [assign-new-home-node] {e}")
+                                try:
+                                    new_npc.home_node = spawn_loc.name
+                                except Exception as e2:
+                                    print(f"DEBUG ERROR: [assign-new-home-node-fallback] {e2}")
+                            try:
+                                if getattr(new_npc, 'is_trader', False):
+                                    new_npc.level_name = getattr(zone, 'name', None) or assigned_level
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [preserve-trader-flag] {e}")
+                            self.engine.npcs.append(new_npc)
+                            try:
+                                target_loc_name = getattr(spawn_loc, 'name', None)
+                                present_count = len([nn for nn in self.engine.npcs if getattr(nn, 'location', None) and getattr(nn.location, 'name', None) == target_loc_name])
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [spawn-present-count] {e}")
+                                present_count = 0
+                            if present_count == 0:
+                                try:
+                                    if hasattr(spawn_loc, 'npcs'):
+                                        spawn_loc.npcs.append(new_npc)
+                                except Exception as e:
+                                    print(f"DEBUG ERROR: [spawn-append-local] {e}")
+                            try:
+                                self.engine.pda.log(f"[PDA] {new_npc.level_name} | {new_npc.name} ({new_npc.faction}) spawned at {getattr(spawn_loc, 'name', 'unknown')}.")
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [pda-log-spawn] {e}")
                     except Exception as e:
-                        print(f"DEBUG ERROR: [preserve-trader-flag] {e}")
-                    self.engine.npcs.append(new_npc)
-                    try:
-                        target_loc_name = getattr(spawn_loc, 'name', None)
-                        present_count = len([nn for nn in self.engine.npcs if getattr(nn, 'location', None) and getattr(nn.location, 'name', None) == target_loc_name])
-                    except Exception as e:
-                        print(f"DEBUG ERROR: [spawn-present-count] {e}")
-                        present_count = 0
-                    # Only update the location's local list if no engine-tracked NPCs are present
-                    if present_count == 0:
-                        try:
-                            if hasattr(spawn_loc, 'npcs'):
-                                spawn_loc.npcs.append(new_npc)
-                        except Exception as e:
-                            print(f"DEBUG ERROR: [spawn-append-local] {e}")
-                    try:
-                        self.engine.pda.log(f"[PDA] {new_npc.level_name} | {new_npc.name} ({new_npc.faction}) spawned at {getattr(spawn_loc, 'name', 'unknown')}.")
-                    except Exception as e:
-                        print(f"DEBUG ERROR: [pda-log-spawn] {e}")
+                        print(f"DEBUG ERROR: [spawn-faction-outer] {e}")
+            except Exception as e:
+                print(f"DEBUG ERROR: [maintain_population-map-loop] {e}")
 
     def update(self) -> None:
         """New update() wrapper called each tick by the engine.

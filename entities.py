@@ -1,9 +1,12 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 import random
 from world import Location, ZoneMap
 from items import Item, Weapon, Medkit, Vodka, Bullet
+if TYPE_CHECKING:
+    # avoid circular import at runtime; used only for type hints
+    from systems import SimulationEngine
 import uuid
 from enum import IntEnum
 
@@ -89,27 +92,40 @@ class Entity:
     def display_name(self) -> str:
         return f"{self.name} [{self.faction}]"
 
-    def move(self, target_name: Optional[str] = None) -> bool:
-        """Move to a neighboring location.
+    def move(self, target_location: Location, engine: Optional['SimulationEngine'] = None) -> bool:
+        """Move the entity to `target_location`.
 
-        If `target_name` is provided, attempt to move to that named neighbor.
-        If omitted, pick a random neighbor. Returns True if moved.
+        This signature accepts a `Location` object as the canonical target. For
+        backward compatibility callers may pass a `ZoneMap` object; in that
+        case the entity will perform its legacy random-neighbor behaviour using
+        the provided map.
         """
-        if not self.location:
-            raise ValueError("Entity has no current location set")
+        if target_location is None:
+            return False
 
-        if target_name:
-            neighbor = self.location.neighbors.get(target_name)
-            if neighbor:
-                self.location = neighbor
+        # If a ZoneMap was passed, preserve legacy behaviour (choose a neighbor)
+        try:
+            if isinstance(target_location, ZoneMap):
+                # pick a random neighbor of current location
+                if not self.location:
+                    raise ValueError("Entity has no current location set")
+                neighs = self.location.get_neighbors()
+                if not neighs:
+                    return False
+                self.location = random.choice(neighs)
                 return True
-            return False
+        except Exception:
+            # fall through to treating target_location as a Location
+            pass
 
-        neighbors = self.location.get_neighbors()
-        if not neighbors:
+        # Otherwise expect a Location instance and move directly
+        try:
+            if not isinstance(target_location, Location):
+                raise ValueError("target_location must be a Location")
+            self.location = target_location
+            return True
+        except Exception:
             return False
-        self.location = random.choice(neighbors)
-        return True
 
     def talk(self) -> str:
         """Return a random dialogue line if available."""
@@ -212,13 +228,21 @@ class NPC(Entity):
         self.level_name = level_name
         self.faction = faction
 
-    def move(self, zone_map: "ZoneMap") -> bool:
+    def move(self, target_location: Location, engine: Optional['SimulationEngine'] = None) -> bool:
         """Role-driven movement for NPCs.
 
-        - TRADER: never moves
-        - GUARD: 90% chance to stay at `home_node`; 10% chance to visit a neighbor and return
-        - STALKER: if `goal_node` set, step toward it using `zone_map.get_path()`; else 20% chance to move randomly
+        The `target_location` argument may be a `ZoneMap` (legacy callers) or a
+        `Location` (explicit move). When a `ZoneMap` is supplied we preserve the
+        former behaviour where the NPC chooses its destination using the map's
+        pathfinding utilities.
         """
+        # resolve zone_map: either target_location is a ZoneMap, or use engine
+        zone_map = None
+        if isinstance(target_location, ZoneMap):
+            zone_map = target_location
+        else:
+            zone_map = getattr(engine, 'zone_map', None) if engine is not None else None
+
         if not getattr(self, 'location', None):
             return False
         # Migration lock: if NPC has an active migration goal, always move toward it
@@ -234,12 +258,12 @@ class NPC(Entity):
                     return False
                 # attempt to find path and step toward it
                 try:
-                    path = zone_map.get_path(getattr(self.location, 'name', None), target)
+                    path = zone_map.get_path(getattr(self.location, 'name', None), target) if zone_map else None
                 except Exception:
                     path = None
                 if path and len(path) > 1:
                     next_step = path[1]
-                    dest = zone_map.get_location(next_step)
+                    dest = zone_map.get_location(next_step) if zone_map else None
                     if dest:
                         self.location = dest
                         return True
@@ -256,7 +280,7 @@ class NPC(Entity):
             home = getattr(self, 'home_node', None)
             # If currently off-home and flagged to return, go back
             if getattr(self, '_returning_home', False) and home:
-                dest = zone_map.get_location(home)
+                dest = zone_map.get_location(home) if zone_map else None
                 if dest:
                     self.location = dest
                 self._returning_home = False
@@ -278,7 +302,7 @@ class NPC(Entity):
             else:
                 # If not at home, attempt to go home most of the time
                 if home:
-                    dest = zone_map.get_location(home)
+                    dest = zone_map.get_location(home) if zone_map else None
                     if dest:
                         self.location = dest
                         return True

@@ -8,6 +8,7 @@ from world import ZoneMap, Location
 from entities import Player, NPC
 from systems import SimulationEngine, EntityManager
 import spawns
+import config
 from items import Medkit, Vodka, Artifact, Makarov, Gasmask, Bullet, Weapon
 import mechanics
 import random
@@ -94,14 +95,15 @@ class Game:
         self.current_convo = None
 
     def look(self):
+        # Directly reference the player's live location object
         loc = self.player.location
-        print(f"DEBUG: {len(self.engine.npcs)} NPCs simulating in the Zone.")
-        print(f"{Fore.CYAN}{loc.name}{Style.RESET_ALL}: {loc.description}")
+        print(f"DEBUG: Player currently at {loc.name} in {self.player.level_name}")
+        print(f"{loc.name}: {loc.description}")
         print('Neighbors:', ', '.join(loc.neighbors.keys()))
-        # Existing NPC display logic (match engine by location name)
-        present = [n for n in self.engine.npcs if n.location and getattr(n.location, 'name', None) == loc.name and getattr(n, 'level_name', None) == getattr(self.player, 'level_name', None)]
+        # Data-driven scan: match by location name and level_name to avoid object identity mismatches
+        current_npcs = [n for n in self.engine.npcs if getattr(n, 'location', None) and getattr(n.location, 'name', None) == getattr(self.player.location, 'name', None) and getattr(n, 'level_name', None) == getattr(self.player, 'level_name', None)]
         formatted = []
-        for n in present:
+        for n in current_npcs:
             role = getattr(n, 'role', None)
             squad = '(Squad)' if getattr(n, 'squad_id', None) else ''
             faction = getattr(n, 'faction', 'unknown')
@@ -129,11 +131,22 @@ class Game:
 
         if target_key in available_moves:
             new_loc = available_moves[target_key]
+            # assign the canonical Location object from the active map
             self.player.location = new_loc
+            # ensure player's level tag reflects the current map
+            try:
+                self.player.level_name = getattr(self.map, 'name', getattr(self.player, 'level_name', None))
+            except Exception:
+                pass
+            # ensure engine references the live player object
+            try:
+                self.engine.player = self.player
+            except Exception:
+                pass
             print(Fore.GREEN + f"You move to {new_loc.name}")
             # Call tick to advance the world (engine-level)
             try:
-                self.engine.tick()
+                self.engine.tick(self.player)
             except Exception as e:
                 print(f"DEBUG ERROR: [move-engine-tick] {e}")
                 try:
@@ -197,7 +210,7 @@ class Game:
     def tick(self) -> None:
         """Advance the engine and persist any new PDA lines to the session log."""
         try:
-            self.engine.tick()
+            self.engine.tick(self.player)
         except Exception as e:
             print(f"DEBUG ERROR: [tick-fallback] {e}")
             try:
@@ -222,9 +235,10 @@ class Game:
         Minimal loader to ensure initialization and transitions work for tests.
         """
         try:
-            import importlib
-            mod = importlib.import_module(f'maps.{map_name}')
-            zm = mod.get_map()
+            # Use registry as source-of-truth to avoid creating duplicate map objects
+            zm = config.MAP_REGISTRY.get(map_name)
+            if zm is None:
+                raise KeyError(f"Map '{map_name}' not found in MAP_REGISTRY")
             self.map = zm
             # ensure engine knows the active zone map
             try:
@@ -260,10 +274,69 @@ class Game:
             try:
                 if getattr(self, 'player', None):
                     self.player.level_name = map_name
+                    try:
+                        self.engine.player = self.player
+                    except Exception:
+                        pass
             except Exception as e:
                 print(f"DEBUG ERROR: [load_map-set-player-level] {e}")
         except Exception as e:
             print(Fore.RED + f'Failed to load map {map_name}: {e}')
+
+    def change_level(self, new_level: str) -> None:
+        """Change the active level to `new_level` and re-sync player/engine references."""
+        try:
+            prev_node = getattr(self.player, 'location', None)
+            prev_name = getattr(prev_node, 'name', None)
+        except Exception:
+            prev_name = None
+        try:
+            zm = config.MAP_REGISTRY.get(new_level)
+            if zm is None:
+                raise KeyError(f"Map '{new_level}' not found in MAP_REGISTRY")
+            self.map = zm
+            # attach to engine
+            try:
+                if hasattr(self.engine, 'update_world_map'):
+                    try:
+                        self.engine.update_world_map(self.map)
+                    except Exception:
+                        self.engine.world_map = self.map
+                else:
+                    self.engine.world_map = self.map
+                self.engine.zone_map = self.map
+            except Exception:
+                pass
+            # determine entry node using mirror table
+            try:
+                target_node_name = MIRROR_NODES.get(prev_name, prev_name)
+            except Exception:
+                target_node_name = prev_name
+            new_loc = None
+            try:
+                if target_node_name:
+                    new_loc = self.map.get_location(target_node_name)
+            except Exception:
+                new_loc = None
+            if new_loc is None:
+                try:
+                    new_loc = self.map.get_location('Checkpoint') or next(iter(self.map.locations.values()))
+                except Exception:
+                    new_loc = None
+            if new_loc:
+                self.player.location = new_loc
+            # update player level tag and engine sync
+            try:
+                self.player.level_name = new_level
+            except Exception:
+                pass
+            try:
+                self.engine.player = self.player
+            except Exception:
+                pass
+            print(Fore.GREEN + f"Arrived in {new_level.upper()}. PDA signal re-established.")
+        except Exception as e:
+            print(Fore.RED + f"CRITICAL: Sector transition failed: {e}")
 
     def scavenge(self) -> None:
         loc = self.player.location
@@ -306,7 +379,7 @@ class Game:
 
         # Advance the world after scavenge action (always)
         try:
-            self.engine.tick()
+            self.engine.tick(self.player)
         except Exception as e:
             print(f"DEBUG ERROR: [scavenge-engine-tick] {e}")
             try:
@@ -446,19 +519,30 @@ class Game:
             print(f"DEBUG ERROR: [status-environment-sensors] {e}")
 
     def pda(self, lines: int = 15) -> None:
-        # Filter PDA entries to the current level only
+        # Radio-like PDA: show only [PDA], [GLOBAL], or the player's current [LEVEL]
         try:
             lvl = getattr(self.player, 'level_name', None)
         except Exception:
             lvl = None
-        if not lvl:
-            print('PDA: Static noise... No local signals detected.')
-            return
-        feed = self.engine.pda.dump(self.player.level_name)
+        feed = getattr(self.engine.pda, 'feed', []) or []
         if not feed:
             print('PDA: Static noise... No local signals detected.')
             return
-        for l in feed[-lines:]:
+        level_tag = f"[{lvl.upper()}]" if lvl else None
+        filtered = []
+        for e in feed:
+            try:
+                if e.startswith('[PDA]') or e.startswith('[GLOBAL]'):
+                    filtered.append(e)
+                    continue
+                if level_tag and e.startswith(level_tag):
+                    filtered.append(e)
+            except Exception:
+                continue
+        if not filtered:
+            print('PDA: Static noise... No local signals detected.')
+            return
+        for l in filtered[-lines:]:
             try:
                 if 'ANOMALY:' in l:
                     print(Fore.CYAN + l)
@@ -654,7 +738,7 @@ class Game:
         finally:
             try:
                 try:
-                    self.engine.tick()
+                    self.engine.tick(self.player)
                 except Exception as e:
                     print(f"DEBUG ERROR: [loot-engine-tick] {e}")
                     try:
@@ -735,82 +819,36 @@ class Game:
             elif verb == 'look':
                 self.look()
             elif verb == 'move' and len(cmd) > 1:
-                dest_name = ' '.join(cmd[1:])
-                # Attempt to move the player (prefer Player.move if available)
-                success = False
-                try:
-                    success = self.player.move(dest_name, self.map)
-                except Exception:
-                    try:
-                        success = self.move(dest_name)
-                    except Exception:
-                        success = False
-                if success:
-                    # CHECK FOR BORDER TRANSITION
-                    loc = self.player.location
-                    if hasattr(loc, 'transition_to') and loc.transition_to:
-                        new_level = loc.transition_to
-                        print(Fore.CYAN + f"\n--- LEAVING AREA: Loading {new_level.upper()} ---")
-
-                        # Dynamic Module Import for Maps
-                        import importlib
+                dest_name = ' '.join(cmd[1:]).title() # Handle 'mill' -> 'Mill'
+                dest_loc = self.map.get_location(dest_name)
+                if dest_loc:
+                    self.player.location = dest_loc # Update the object
+                    self.engine.player = self.player # Sync to engine
+                    print(f"Moving to {dest_name}...")
+                    # If this node causes a transition, change level and re-sync
+                    if getattr(dest_loc, 'transition_to', None):
                         try:
-                            m_mod = importlib.import_module(f'maps.{new_level}')
-                            # Update the game's active map
-                            self.map = m_mod.get_map()
-                            # Update engine map reference (use helper if present)
-                            try:
-                                if hasattr(self.engine, 'update_world_map'):
-                                    try:
-                                        self.engine.update_world_map(self.map)
-                                    except Exception as e:
-                                        print(f"DEBUG ERROR: [engine-update-world-map] {e}")
-                                        self.engine.world_map = self.map
-                                else:
-                                    self.engine.world_map = self.map
-                            except Exception as e:
-                                print(f"DEBUG ERROR: [engine-world-map-outer] {e}")
-                                self.engine.world_map = self.map
-
-                            # Re-sync player to the entry node of the new map.
-                            # Use a mirror table to map exit names to the proper entry
-                            try:
-                                target_node_name = MIRROR_NODES.get(loc.name, loc.name)
-                            except Exception as e:
-                                print(f"DEBUG ERROR: [mirror-node-lookup] {e}")
-                                target_node_name = getattr(loc, 'name', None)
-
-                            new_loc = None
-                            try:
-                                if target_node_name:
-                                    new_loc = self.map.get_location(target_node_name)
-                            except Exception as e:
-                                print(f"DEBUG ERROR: [map-get-location] {e}")
-                                new_loc = None
-
-                            if new_loc:
-                                self.player.location = new_loc
-                            else:
-                                # Fallback to a safe entry point if mirror fails
-                                try:
-                                    fallback = self.map.get_location('Checkpoint') or next(iter(self.map.locations.values()))
-                                    self.player.location = fallback
-                                except Exception as e:
-                                    print(f"DEBUG ERROR: [map-fallback-entry] {e}")
-
-                            print(Fore.GREEN + f"Arrived in {new_level.upper()}. PDA signal re-established.")
-                        except Exception as e:
-                            print(Fore.RED + f"CRITICAL: Sector transition failed: {e}")
-
-                # ALWAYS tick the engine to keep A-Life moving during transitions
-                try:
-                    self.engine.tick()
-                except Exception as e:
-                    print(f"DEBUG ERROR: [engine-tick] {e}")
+                            self.change_level(dest_loc.transition_to)
+                        except Exception:
+                            pass
+                        try:
+                            self.engine.player = self.player
+                        except Exception:
+                            pass
+                    # Advance the world and then show current view so player sees NPC movement
                     try:
-                        self.tick()
-                    except Exception as e2:
-                        print(f"DEBUG ERROR: [fallback-self-tick] {e2}")
+                        self.engine.tick(self.player)
+                    except Exception:
+                        try:
+                            self.tick()
+                        except Exception:
+                            pass
+                    try:
+                        self.look()
+                    except Exception:
+                        pass
+                else:
+                    print(f"Location '{dest_name}' not found.")
             elif verb == 'scavenge':
                 self.scavenge()
             elif verb == 'status':
