@@ -29,6 +29,11 @@ except Exception:
                     print('LOG ERROR:', msg)
 
         @staticmethod
+        def debug(msg, *args, **kwargs):
+            # Silently ignore debug messages in fallback mode
+            pass
+
+        @staticmethod
         def info(msg):
             print(msg)
 
