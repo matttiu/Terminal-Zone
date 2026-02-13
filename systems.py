@@ -30,7 +30,11 @@ except Exception:
 
         @staticmethod
         def debug(msg, *args, **kwargs):
-            # Silently ignore debug messages in fallback mode
+            """Fallback debug method that silently discards messages.
+            
+            Accepts *args and **kwargs for API compatibility with standard
+            Python logging (e.g., log.debug("msg: %s", value)).
+            """
             pass
 
         @staticmethod

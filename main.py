@@ -288,7 +288,7 @@ class Game:
         Minimal loader to ensure initialization and transitions work for tests.
         """
         try:
-            # Log transition for debugging and player feedback
+            # User feedback: Show transition message when moving between zones
             if came_from:
                 try:
                     print(f"Transitioning from {came_from} to {map_name}...")
