@@ -9,7 +9,7 @@ from entities import Player, NPC
 from systems import SimulationEngine, EntityManager
 import spawns
 import config
-from items import Medkit, Vodka, Artifact, Makarov, Gasmask, Bullet, Weapon
+import items as items_module
 import mechanics
 import random
 
@@ -26,28 +26,29 @@ MIRROR_NODES = {
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, seed: int = None):
         print(Fore.GREEN + "--- INITIALIZING SYSTEM: TERMINAL ZONE ---")
         print(Fore.YELLOW + "A-Life Heartbeat: ACTIVE\n")
 
-        # Create a universal SimulationEngine registry before loading maps
+        # Create the engine and seed maps/plugins listed in config.MAP_MODULES
         self.map = None
-        self.engine = SimulationEngine([], None)
-        # Seed both known maps into the single engine (best-effort)
+        self.engine = SimulationEngine([], None, seed=seed)
         try:
             import importlib
-            cmod = importlib.import_module('maps.cordon')
-            cordon_map = cmod.get_map()
-            spawns.seed(self.engine, cordon_map, 'cordon')
-        except Exception as e:
-            print(f"DEBUG ERROR: [seed-cordon] {e}")
-        try:
-            import importlib
-            gmod = importlib.import_module('maps.garbage')
-            garbage_map = gmod.get_map()
-            spawns.seed(self.engine, garbage_map, 'garbage')
-        except Exception as e:
-            print(f"DEBUG ERROR: [seed-garbage] {e}")
+            for mod in getattr(config, 'MAP_MODULES', []):
+                try:
+                    m = importlib.import_module(mod)
+                    if hasattr(m, 'get_map'):
+                        zm = m.get_map()
+                        # allow maps to register themselves via config.register_map
+                        try:
+                            spawns.seed(self.engine, zm, getattr(zm, 'name', None) or mod.split('.')[-1])
+                        except Exception:
+                            pass
+                except Exception as e:
+                    print(f"DEBUG ERROR: [seed-map-{mod}] {e}")
+        except Exception:
+            pass
 
         # Now load the player's starting map (engine.zone_map will be set by load_map)
         self.load_map('cordon')
@@ -79,8 +80,8 @@ class Game:
 
         # give the player a starting loadout: 1x Makarov and 1x Gasmask
         try:
-            self.player.inventory.add(Makarov())
-            self.player.inventory.add(Gasmask())
+            self.player.inventory.add(items_module.Makarov())
+            self.player.inventory.add(items_module.Gasmask())
         except Exception as e:
             print(f"DEBUG ERROR: [player-start-loadout] {e}")
 
@@ -111,9 +112,16 @@ class Game:
             and getattr(n.location, 'name', None) == player_loc_name
         ]
 
-        # Explicit display: show all NPCs present regardless of role/faction
+        # Explicit display: prefer faction (more meaningful than role) and show role secondary
         if npcs_here:
-            out = [f"{n.name} [{getattr(n, 'role', None) or getattr(n, 'faction', 'Unknown')}]" for n in npcs_here]
+            out = []
+            for n in npcs_here:
+                faction = getattr(n, 'faction', 'Unknown')
+                role = getattr(n, 'role', None)
+                if role and role.upper() != faction.upper():
+                    out.append(f"{n.name} [{faction} / {role}]")
+                else:
+                    out.append(f"{n.name} [{faction}]")
             print(Fore.WHITE + "NPCs here: " + ", ".join(out))
         else:
             print(Fore.WHITE + "NPCs here: None")
@@ -207,7 +215,7 @@ class Game:
         ammo = 0
         for it in self.player.inventory.items:
             try:
-                if isinstance(it, Weapon):
+                if isinstance(it, items_module.Weapon):
                     ammo += getattr(it, 'ammo_count', 0)
             except Exception as e:
                 print(f"DEBUG ERROR: [display-hud-ammo] {e}")
@@ -223,7 +231,10 @@ class Game:
                 role = getattr(n, 'role', None)
                 squad = ' (Squad)' if getattr(n, 'squad_id', None) else ''
                 faction = getattr(n, 'faction', 'unknown')
-                tag = f" [{role}]" if role else f" [{faction}]"
+                tag = f" [{faction}]" if faction else f" [{role}]"
+                # include role in parentheses when present and different from faction
+                if role and role.upper() != faction.upper():
+                    tag = f" [{faction} ({role})]"
                 out.append(f"{n.name}{tag}{squad}" + hp_label + loot_label)
             print('Presence: ' + ', '.join(out))
         else:
@@ -389,7 +400,7 @@ class Game:
             # failure -> increase pity (scavenge_luck)
             self.player.scavenge_luck = min(0.5, self.player.scavenge_luck + 0.05)
             if random.random() < self.player.scavenge_luck:
-                cons = Artifact(artifact_value=50)
+                cons = items_module.Artifact(artifact_value=50)
                 added = self.player.inventory.add(cons)
                 if added:
                     print(Fore.GREEN + f'You found: {cons.name} (pity)')
@@ -438,11 +449,11 @@ class Game:
             self.player.inventory.remove(item)
 
         # Color feedback by item type
-        if isinstance(item, Medkit):
+        if isinstance(item, items_module.Medkit):
             print(Fore.GREEN + (msg or f'Used {item.name}'))
-        elif isinstance(item, Vodka):
+        elif isinstance(item, items_module.Vodka):
             print(Fore.CYAN + (msg or f'Used {item.name}'))
-        elif isinstance(item, Artifact):
+        elif isinstance(item, items_module.Artifact):
             print(Fore.YELLOW + (msg or f'Examined {item.name}'))
         else:
             print(Fore.WHITE + (msg or f'Used {item.name}'))
@@ -723,40 +734,91 @@ class Game:
             stock.append(item)
         print(Fore.GREEN + f'Sold {item.name} for {price} RU')
 
-    def loot(self):
+    def loot(self, index: int = None, auto_loot_all: bool = False) -> None:
+        """Loot corpses at the player's location.
+
+        - `index` (1-based): programmatic choice of corpse to loot.
+        - `auto_loot_all`: when True, loot everything from all corpses.
+        Interactive mode will always enumerate corpses before asking.
+        """
         try:
             loc = self.player.location
-            corpses = loc.corpses  # ONLY show corpses at the player's current spot
+            corpses = getattr(loc, 'corpses', [])  # ONLY show corpses at the player's current spot
             if not corpses:
                 print("No corpses here to loot.")
                 return
-            print("Available corpses:")
-            for i, corpse in enumerate(corpses, 1):
-                print(f"{i}. {corpse.name}")
-            try:
-                choice = int(input("Choose a corpse number: "))
-                if 1 <= choice <= len(corpses):
-                    corpse = corpses[choice - 1]
-                    # If there are no items, inform the player
-                    if not corpse.items:
-                        print(Fore.YELLOW + "The corpse is empty.")
-                        return
-                    # move items to player inventory and report each item looted
-                    for item in list(corpse.items):
+
+            # If auto-loot-all requested, attempt to loot every corpse
+            if auto_loot_all or (len(corpses) == 1 and getattr(self, '_auto_loot_all', False)):
+                for c in list(corpses):
+                    if not getattr(c, 'items', None):
+                        continue
+                    for item in list(c.items):
                         if self.player.inventory.add(item):
-                            print(Fore.GREEN + f"Looted: {item.name}")
-                            corpse.items.remove(item)
+                            print(Fore.GREEN + f"Looted: {item.name} from {c.name}")
+                            try:
+                                c.items.remove(item)
+                            except Exception:
+                                pass
                         else:
                             print(Fore.YELLOW + f"Couldn't carry {item.name} (too heavy).")
                             break
-                    if not corpse.items:
-                        corpses.pop(choice - 1)
-                    else:
-                        print("Partially looted the corpse.")
-                else:
+                    if not getattr(c, 'items', None):
+                        try:
+                            corpses.remove(c)
+                        except Exception:
+                            pass
+                return
+
+            # If an explicit index was provided programmatically, use it
+            if isinstance(index, int):
+                choice = index
+            else:
+                # Interactive: enumerate corpses clearly and accept 'all' or a number
+                print('Corpses here:')
+                for i, c in enumerate(corpses, start=1):
+                    cnt = len(getattr(c, 'items', [])) if getattr(c, 'items', None) is not None else 0
+                    print(f"  {i}. {c.name} - {cnt} item(s)")
+                try:
+                    raw = input("Choose a corpse number (or 'all'): ").strip().lower()
+                except Exception:
+                    print("Invalid input.")
+                    return
+                if raw == 'all':
+                    self.loot(auto_loot_all=True)
+                    return
+                try:
+                    choice = int(raw)
+                except Exception:
                     print("Invalid choice.")
-            except ValueError:
-                print("Invalid input.")
+                    return
+
+            if 1 <= choice <= len(corpses):
+                corpse = corpses[choice - 1]
+                # If there are no items, inform the player
+                if not getattr(corpse, 'items', None):
+                    print(Fore.YELLOW + "The corpse is empty.")
+                    return
+                # move items to player inventory and report each item looted
+                for item in list(corpse.items):
+                    if self.player.inventory.add(item):
+                        print(Fore.GREEN + f"Looted: {item.name}")
+                        try:
+                            corpse.items.remove(item)
+                        except Exception:
+                            pass
+                    else:
+                        print(Fore.YELLOW + f"Couldn't carry {item.name} (too heavy).")
+                        break
+                if not getattr(corpse, 'items', None):
+                    try:
+                        corpses.pop(choice - 1)
+                    except Exception:
+                        pass
+                else:
+                    print("Partially looted the corpse.")
+            else:
+                print("Invalid choice.")
         finally:
             try:
                 try:

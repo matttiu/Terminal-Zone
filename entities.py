@@ -3,10 +3,12 @@ from dataclasses import dataclass, field
 from typing import List, Optional, TYPE_CHECKING
 import random
 from world import Location, ZoneMap
-from items import Item, Weapon, Medkit, Vodka, Bullet
+import items as items_module
 if TYPE_CHECKING:
     # avoid circular import at runtime; used only for type hints
     from systems import SimulationEngine
+    # import item classes for type checkers (Pylance) without incurring runtime import
+    from items import Item, Weapon
 import uuid
 from enum import IntEnum
 
@@ -210,12 +212,12 @@ class NPC(Entity):
         self.hostile_actions = set()
         # Small chance to spawn with a basic consumable so looting feels rewarding
         if random.random() < 0.5:
-            starter = random.choice([Medkit, Vodka, Bullet])
+            starter = random.choice([items_module.Medkit, items_module.Vodka, items_module.Bullet])
             if starter is not None:
                 # bullets require a count parameter
-                if starter is Bullet:
+                if starter is items_module.Bullet:
                     try:
-                        self.inventory.add(Bullet(6))
+                        self.inventory.add(items_module.Bullet(6))
                     except Exception as e:
                         print(f"DEBUG ERROR: [entities-starter-bullets] {e}")
                 else:

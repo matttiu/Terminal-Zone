@@ -1,9 +1,14 @@
 from entities import NPC
 from entities import generate_stalker_name
+import items as items_module
 
 
 def seed(engine, zone_map, level_name: str):
     """Place initial static entities for a given level into engine.npcs."""
+    try:
+        level_name = str(level_name).lower()
+    except Exception:
+        level_name = ''
     if level_name == 'cordon':
         # Sidorovich (Trader) at Rookie Village
         rv = zone_map.get_location('Rookie Village')
@@ -47,3 +52,42 @@ def seed(engine, zone_map, level_name: str):
             g.state = 'IDLE'
             g.home_node = 'Depot'
             engine.npcs.append(g)
+
+    # Deterministic test spawns for automated tests
+    try:
+        if str(level_name).lower() == 'deterministic':
+            tp = zone_map.get_location('TraderPost')
+            if tp:
+                t = NPC('DetTrader', level_name=level_name, faction='Trader', location=tp)
+                t.role = 'TRADER'
+                t.state = 'IDLE'
+                t.is_stationary = True
+                # give simple, cheap stock for deterministic tests
+                try:
+                    t.stock = [items_module.Medkit(), items_module.Vodka()]
+                except Exception:
+                    t.stock = []
+                engine.npcs.append(t)
+
+            cf = zone_map.get_location('CombatField')
+            if cf:
+                b = NPC('Bandit One', level_name=level_name, faction='Bandit', location=cf)
+                l = NPC('Loner One', level_name=level_name, faction='Loner', location=cf)
+                # make health low so deterministic engagement is easy to test
+                try:
+                    b.health = 30
+                    l.health = 20
+                except Exception:
+                    pass
+                try:
+                    # Keep deterministic combatants stationary so tests are reliable
+                    b.is_stationary = True
+                    l.is_stationary = True
+                    b.role = 'COMBATANT'
+                    l.role = 'COMBATANT'
+                except Exception:
+                    pass
+                engine.npcs.append(b)
+                engine.npcs.append(l)
+    except Exception:
+        pass

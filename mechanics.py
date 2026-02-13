@@ -1,8 +1,10 @@
 from __future__ import annotations
 import random
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from entities import Entity
-from items import Gasmask, Armor, Weapon
+import items as items_module
+if TYPE_CHECKING:
+    from items import Armor, Weapon
 import config
 
 
@@ -23,12 +25,12 @@ def process_environment(entity: Entity, pda_feed: Optional[object] = None) -> No
     # Inventory was changed to an Inventory object; check by isinstance for protective gear
     inv_items = getattr(entity.inventory, 'items', [])
     # Items that provide full protection (e.g., heavy armor/hazmat) are Armor with high rad_protection
-    protected = any(isinstance(i, Armor) and getattr(i, 'rad_protection', 0.0) >= config.RAD_PROTECTION_THRESHOLD for i in inv_items)
+    protected = any(isinstance(i, items_module.Armor) and getattr(i, 'rad_protection', 0.0) >= config.RAD_PROTECTION_THRESHOLD for i in inv_items)
     # detect gasmask/armor protection to reduce radiation
     gasmask_protection = 0.0
     for it in inv_items:
         try:
-            if isinstance(it, Gasmask) or (isinstance(it, Armor) and getattr(it, 'rad_protection', 0.0) > 0.0):
+            if isinstance(it, items_module.Gasmask) or (isinstance(it, items_module.Armor) and getattr(it, 'rad_protection', 0.0) > 0.0):
                 gasmask_protection = max(gasmask_protection, getattr(it, 'rad_protection', 0.0))
         except Exception as e:
             print(f"DEBUG ERROR: [mechanics-gasmask-detect] {e}")

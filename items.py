@@ -1,6 +1,8 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
+from typing import Dict, Type
+import json
 
 
 @dataclass
@@ -13,6 +15,30 @@ class Item:
     def use(self, entity) -> Optional[str]:
         """Apply item effect to an entity. Returns a short message or None."""
         return None
+
+    def serialize(self) -> dict:
+        return {"class": self.__class__.__name__, "attrs": self.__dict__}
+
+    @classmethod
+    def deserialize(cls, data: dict):
+        # Basic deserialization using class lookup in ITEM_REGISTRY
+        name = data.get("class")
+        from items import ITEM_REGISTRY
+        factory = ITEM_REGISTRY.get(name)
+        if not factory:
+            return None
+        # Attempt to reconstruct using no-arg constructor and patch attrs
+        try:
+            inst = factory()
+            attrs = data.get("attrs", {}) or {}
+            for k, v in attrs.items():
+                try:
+                    setattr(inst, k, v)
+                except Exception:
+                    continue
+            return inst
+        except Exception:
+            return None
 
 
 @dataclass
@@ -103,3 +129,23 @@ class AK74(Weapon):
 
 
 __all__.extend(["Weapon", "Armor", "Bullet", "Makarov", "Gasmask"]) 
+
+# Lightweight registry to support plugin-like instantiation by name
+ITEM_REGISTRY: Dict[str, Type[Item]] = {}
+
+def register_item(cls: Type[Item]):
+    ITEM_REGISTRY[cls.__name__] = cls
+    return cls
+
+# Register builtins
+for _cls in (Item, Medkit, Vodka, Artifact, Weapon, Armor, Bullet, Makarov, Gasmask, AK74):
+    try:
+        ITEM_REGISTRY[_cls.__name__] = _cls
+    except Exception:
+        pass
+
+def create_item_by_name(name: str, *args, **kwargs):
+    cls = ITEM_REGISTRY.get(name)
+    if not cls:
+        return None
+    return cls(*args, **kwargs)

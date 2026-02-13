@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, TYPE_CHECKING
 from collections import deque
 import random
-from items import Medkit, Vodka, Artifact, Item
+import items as items_module
 from colorama import Fore, Style
 from config import FACTION_HOSTILE
 
@@ -101,11 +101,11 @@ class Location:
 
         choice = random.random()
         if choice < 0.4:
-            return Medkit()
+            return items_module.Medkit()
         elif choice < 0.8:
-            return Vodka()
+            return items_module.Vodka()
         else:
-            return Artifact()
+            return items_module.Artifact()
 
 
 class ZoneMap:

@@ -1,12 +1,14 @@
 from __future__ import annotations
 import random
-from typing import List
+from typing import List, TYPE_CHECKING
 from entities import Entity, NPC, Action, generate_stalker_name, Inventory, Corpse
 from world import ZoneMap
 import mechanics
 import uuid
 
-from items import Item, AK74, Makarov, Bullet, Gasmask
+if TYPE_CHECKING:
+    from items import Item
+import items as items_module
 from config import FACTION_HOSTILE, FACTION_TERRITORY, MAP_QUOTAS, MAP_REGISTRY, PDA_MAX_HISTORY
 
 
@@ -85,11 +87,25 @@ class EntityManager:
             # starter gear: give a weapon and some bullets to each NPC
             try:
                 # Mandatory armament for all NPCs: Makarov + 20 rounds
-                npc.inventory.add(Makarov())
-                npc.inventory.add(Bullet(20))
+                try:
+                    npc.inventory.add(items_module.Makarov())
+                    npc.inventory.add(items_module.Bullet(20))
+                except Exception:
+                    # fallback: try registry factory
+                    mak = items_module.create_item_by_name('Makarov')
+                    if mak:
+                        npc.inventory.add(mak)
+                    b = items_module.create_item_by_name('Bullet', 20)
+                    if b:
+                        npc.inventory.add(b)
                 # some NPCs may carry a gasmask for resilience
                 if random.random() < 0.25:
-                    npc.inventory.add(Gasmask())
+                    try:
+                        npc.inventory.add(items_module.Gasmask())
+                    except Exception:
+                        gm = items_module.create_item_by_name('Gasmask')
+                        if gm:
+                            npc.inventory.add(gm)
             except Exception as e:
                 print(f"DEBUG ERROR: [starter-gear] {e}")
             # Assign simple patrol routes to Military NPCs (if the map contains the nodes)
@@ -150,13 +166,20 @@ class EntityManager:
 class SimulationEngine:
     """Runs A-Life: moves NPCs, handles scavenging, and logs events."""
 
-    def __init__(self, npcs: List[Entity], zone_map: ZoneMap) -> None:
+    def __init__(self, npcs: List[Entity], zone_map: ZoneMap, seed: int = None) -> None:
         # Start with an empty NPC list; callers should spawn via EntityManager
         self.npcs = []
         # Maximum NPC cap for this engine to avoid uncontrolled spawning
         self.max_npcs = 20
         self.turn = 0
         self.pda = GlobalPDAFeed()
+        # Optional deterministic seeding for tests
+        try:
+            if seed is not None:
+                import random as _rnd
+                _rnd.seed(seed)
+        except Exception:
+            pass
         # track damage sources for reporting
         self.anomaly_hp_lost = 0
         self.combat_hp_lost = 0
@@ -258,8 +281,7 @@ class SimulationEngine:
                     corpse_items = list(npc.inventory.items) if getattr(npc, 'inventory', None) else []
                     # Always ensure a small pile of bullets so corpses are not completely empty
                     try:
-                        from items import Bullet
-                        corpse_items.append(Bullet(random.randint(5, 15)))
+                        corpse_items.append(items_module.Bullet(random.randint(5, 15)))
                     except Exception as e:
                         print(f"DEBUG ERROR: [corpse-bullet-add] {e}")
                     new_corpse = Corpse(npc.name, corpse_items)
@@ -463,8 +485,106 @@ class SimulationEngine:
                                 print(f"DEBUG ERROR: [player-encounter] {e}")
                 except Exception as e:
                     print(f"DEBUG ERROR: [player-encounter-outer] {e}")
+                # Additional rule: entering a Military-owned restricted node
+                # should alert Military forces on the same level and make them
+                # hostile to the player unless the player is Military.
+                try:
+                    if player and getattr(player, 'location', None):
+                        loc_owner = getattr(player.location, 'owner', None)
+                        is_restricted = bool(getattr(player.location, 'is_restricted', False))
+                        player_fac = getattr(player, 'faction', None)
+                        if loc_owner == 'Military' and is_restricted and player_fac != 'Military':
+                            # mark relevant Military NPCs hostile (same level)
+                            for npc in list(self.npcs):
+                                try:
+                                    if getattr(npc, 'faction', None) == 'Military' and (getattr(npc, 'level_name', None) or '').lower() == (getattr(player, 'level_name', '') or '').lower():
+                                        npc.is_hostile_to_player = True
+                                        try:
+                                            self.pda.log(self._prefixed(f"Alert: {npc.name} detects an intruder at {player.location.name}", npc))
+                                        except Exception:
+                                            pass
+                                except Exception:
+                                    continue
+                except Exception as e:
+                    print(f"DEBUG ERROR: [military-restricted-aggro] {e}")
         except Exception as e:
             print(f"DEBUG ERROR: [phase-C] {e}")
+
+        # PHASE C.5: Simple combat resolution for NPC-vs-NPC and NPC-vs-player
+        try:
+            # For each NPC with a pending_target, perform one attack
+            for attacker in list(self.npcs):
+                try:
+                    target = getattr(attacker, 'pending_target', None)
+                    if not target:
+                        continue
+                    if getattr(attacker, 'health', 0) <= 0:
+                        continue
+                    if getattr(target, 'health', 0) <= 0:
+                        attacker.pending_target = None
+                        continue
+                    # Only resolve if co-located
+                    if not getattr(attacker, 'location', None) or not getattr(target, 'location', None):
+                        continue
+                    if attacker.location.name != target.location.name:
+                        continue
+                    # Determine weapon/damage
+                    dmg = None
+                    used_weapon = None
+                    try:
+                        for it in getattr(attacker, 'inventory', []).items:
+                            try:
+                                if hasattr(it, 'damage') and getattr(it, 'ammo_count', 0) > 0:
+                                    dmg = getattr(it, 'damage', None)
+                                    used_weapon = it
+                                    break
+                            except Exception:
+                                continue
+                    except Exception:
+                        pass
+                    if dmg is None:
+                        dmg = 10
+                    # consume ammo if weapon present
+                    try:
+                        if used_weapon and getattr(used_weapon, 'ammo_count', 0) > 0:
+                            used_weapon.ammo_count = max(0, used_weapon.ammo_count - 1)
+                        else:
+                            # fallback: try to consume any Bullet item (best-effort)
+                            for it in list(getattr(attacker, 'inventory', []).items):
+                                if getattr(it, 'name', '').lower().startswith('bullet'):
+                                    try:
+                                        # reduce weight as a proxy for count
+                                        attacker.inventory.items.remove(it)
+                                    except Exception:
+                                        pass
+                                    break
+                    except Exception:
+                        pass
+                    # Apply damage
+                    try:
+                        target.health -= int(dmg)
+                        self.pda.log(self._prefixed(f"{attacker.name} fires at {target.name} for {int(dmg)} dmg (hp={getattr(target, 'health', 'unknown')})", attacker))
+                    except Exception as e:
+                        print(f"DEBUG ERROR: [combat-apply-damage] {e}")
+                    # check death
+                    try:
+                        if getattr(target, 'health', 1) <= 0:
+                            try:
+                                self.handle_death(target)
+                            except Exception as e:
+                                print(f"DEBUG ERROR: [combat-handle-death] {e}")
+                            attacker.pending_target = None
+                            # attackers may gain kill credit
+                            try:
+                                attacker.kills = getattr(attacker, 'kills', 0) + 1
+                            except Exception:
+                                pass
+                    except Exception:
+                        pass
+                except Exception as e:
+                    print(f"DEBUG ERROR: [combat-loop-attacker] {e}")
+        except Exception as e:
+            print(f"DEBUG ERROR: [phase-C-combat] {e}")
 
         # PHASE D: World State maintenance - cleanup and population adjustments
         try:
@@ -487,8 +607,15 @@ class SimulationEngine:
             except Exception as e:
                 print(f"DEBUG ERROR: [process_squads] {e}")
 
-        # Final console debug moved to main UI to avoid duplicate prints
+    # Final console debug moved to main UI to avoid duplicate prints
 
+    def save_state(self, filepath: str) -> None:
+        # Persistence API removed: use an explicit plugin if you need snapshots.
+        raise NotImplementedError('Persistence disabled; implement as a plugin')
+
+    def load_state(self, filepath: str, zone_map: ZoneMap = None) -> None:
+        # Persistence API removed: use an explicit plugin if you need snapshots.
+        raise NotImplementedError('Persistence disabled; implement as a plugin')
     def process_squads(self) -> None:
         """Form temporary squads of IDLE STALKERS of the same faction at a node.
 
@@ -559,7 +686,6 @@ class SimulationEngine:
                             print(f"DEBUG ERROR: [dissolve-squad-member] {e}")
         except Exception as e:
             print(f"DEBUG ERROR: [process_squads] {e}")
-
 
 class PopulationManager:
     """Maintain population targets and spawn migrants at gateways."""
@@ -726,6 +852,26 @@ class PopulationManager:
             except Exception as e:
                 print(f"DEBUG ERROR: [maintain_population-map-loop] {e}")
 
+        # Simple trader restock: ensure stationary traders have stock when empty
+        try:
+            for n in list(self.engine.npcs):
+                try:
+                    if getattr(n, 'role', '').upper() == 'TRADER' and getattr(n, 'is_stationary', False):
+                        stock = getattr(n, 'stock', None)
+                        if not stock:
+                            try:
+                                n.stock = [items_module.Medkit(), items_module.Vodka()]
+                                try:
+                                    self.engine.pda.log(self._prefixed(f"Trader {n.name} restocked at {getattr(n.location,'name','unknown')}", n))
+                                except Exception:
+                                    pass
+                            except Exception:
+                                n.stock = []
+                except Exception:
+                    continue
+        except Exception as e:
+            print(f"DEBUG ERROR: [trader-restock] {e}")
+
     def update(self) -> None:
         """New update() wrapper called each tick by the engine.
 
@@ -745,6 +891,8 @@ class PopulationManager:
                 print(f"DEBUG ERROR: [maintain_population-call] {e}")
         except Exception:
             print(f"DEBUG ERROR: [PopulationManager.update] unexpected error")
+
+    # PopulationManager persistence removed; use SimulationEngine.save_state/load_state
 
     def scavenge(self, npc: Entity):
         # Use location's scavenge method if available

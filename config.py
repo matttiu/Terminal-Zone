@@ -4,7 +4,21 @@ This file centralizes balance constants and keeps light registries
 used by cross-map systems. Additions here should be engine-wide
 constants only (avoid heavy logic to prevent circular imports).
 """
+
+__all__ = [
+    "MAX_GLOBAL_NPCs",
+    "PDA_MAX_HISTORY",
+    "RAD_PROTECTION_THRESHOLD",
+    "SCV_SUCCESS_CHANCE",
+    "BASE_ANOMALY_DAMAGE",
+    "MAP_QUOTAS",
+    "FACTION_HOSTILE",
+    "FACTION_TERRITORY",
+    "MAP_REGISTRY",
+]
 from typing import Dict
+import importlib
+from typing import Any
 
 # Engine-wide balance constants (Tactical Cleanup V1.1)
 MAX_GLOBAL_NPCs = 40
@@ -45,6 +59,53 @@ FACTION_TERRITORY = {
 
 # Global registry of named ZoneMap instances to allow cross-map systems (population census)
 MAP_REGISTRY: Dict[str, object] = {}
+
+# Mod lists: edit these to add maps or plugins (module paths)
+MAP_MODULES = [
+    "maps.cordon",
+    "maps.garbage",
+    "maps.deterministic",
+]
+
+PLUGIN_MODULES = [
+    # "my_mod.traders",
+]
+
+
+def register_map(name: str, zone_obj: Any) -> None:
+    if not name:
+        return
+    MAP_REGISTRY[name.lower()] = zone_obj
+
+
+def load_modules(mods: list[str]) -> None:
+    for m in mods:
+        try:
+            importlib.import_module(m)
+        except Exception:
+            continue
+
+
+def initialize() -> None:
+    load_modules(MAP_MODULES)
+    load_modules(PLUGIN_MODULES)
+
+
+# Optional registries for mod authors
+MAP_QUOTAS = MAP_QUOTAS
+TRADER_REGISTRY: Dict[str, Any] = {}
+
+def register_trader(name: str, data: dict) -> None:
+    if not name:
+        return
+    TRADER_REGISTRY[name] = data or {}
+
+
+# Auto-initialize registries where possible
+try:
+    initialize()
+except Exception:
+    pass
 
 __all__ = [
     "MAX_GLOBAL_NPCs",
