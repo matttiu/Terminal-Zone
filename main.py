@@ -288,6 +288,12 @@ class Game:
         Minimal loader to ensure initialization and transitions work for tests.
         """
         try:
+            # Log transition for debugging and player feedback
+            if came_from:
+                try:
+                    print(f"Transitioning from {came_from} to {map_name}...")
+                except Exception:
+                    pass
             # Use registry as source-of-truth to avoid creating duplicate map objects
             zm = config.MAP_REGISTRY.get(map_name)
             if zm is None:

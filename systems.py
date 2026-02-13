@@ -607,14 +607,16 @@ class SimulationEngine:
                     dmg = None
                     used_weapon = None
                     try:
-                        for it in getattr(attacker, 'inventory', []).items:
-                            try:
-                                if hasattr(it, 'damage') and getattr(it, 'ammo_count', 0) > 0:
-                                    dmg = getattr(it, 'damage', None)
-                                    used_weapon = it
-                                    break
-                            except Exception:
-                                continue
+                        attacker_inv = getattr(attacker, 'inventory', None)
+                        if attacker_inv and hasattr(attacker_inv, 'items'):
+                            for it in attacker_inv.items:
+                                try:
+                                    if hasattr(it, 'damage') and getattr(it, 'ammo_count', 0) > 0:
+                                        dmg = getattr(it, 'damage', None)
+                                        used_weapon = it
+                                        break
+                                except Exception:
+                                    continue
                     except Exception:
                         pass
                     if dmg is None:
@@ -625,14 +627,16 @@ class SimulationEngine:
                             used_weapon.ammo_count = max(0, used_weapon.ammo_count - 1)
                         else:
                             # fallback: try to consume any Bullet item (best-effort)
-                            for it in list(getattr(attacker, 'inventory', []).items):
-                                if getattr(it, 'name', '').lower().startswith('bullet'):
-                                    try:
-                                        # reduce weight as a proxy for count
-                                        attacker.inventory.items.remove(it)
-                                    except Exception:
-                                        pass
-                                    break
+                            attacker_inv = getattr(attacker, 'inventory', None)
+                            if attacker_inv and hasattr(attacker_inv, 'items'):
+                                for it in list(attacker_inv.items):
+                                    if getattr(it, 'name', '').lower().startswith('bullet'):
+                                        try:
+                                            # reduce weight as a proxy for count
+                                            attacker.inventory.items.remove(it)
+                                        except Exception:
+                                            pass
+                                        break
                     except Exception:
                         pass
                     # Apply damage
