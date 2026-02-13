@@ -1,8 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Optional
-from typing import Dict, Type
-import json
+from typing import Optional, Dict, Type
 
 
 @dataclass
@@ -21,13 +19,13 @@ class Item:
 
     @classmethod
     def deserialize(cls, data: dict):
-        # Basic deserialization using class lookup in ITEM_REGISTRY
+        """Reconstruct an Item instance from serialized data using
+        the module-level ITEM_REGISTRY.
+        """
         name = data.get("class")
-        from items import ITEM_REGISTRY
         factory = ITEM_REGISTRY.get(name)
         if not factory:
             return None
-        # Attempt to reconstruct using no-arg constructor and patch attrs
         try:
             inst = factory()
             attrs = data.get("attrs", {}) or {}
@@ -35,9 +33,15 @@ class Item:
                 try:
                     setattr(inst, k, v)
                 except Exception:
+                    # best-effort: continue applying remaining attrs
                     continue
             return inst
-        except Exception:
+        except Exception as e:
+            # Fall back to project-style debug printing
+            try:
+                print(f"DEBUG ERROR: items.deserialize error for {name}: {e}")
+            except Exception:
+                pass
             return None
 
 
@@ -84,9 +88,6 @@ class Artifact(Item):
         return f"Gained artifact worth {self.artifact_value}, but +{self.rad_penalty} rads"
 
 
-__all__ = ["Item", "Medkit", "Vodka", "Artifact"]
-
-
 @dataclass
 class Weapon(Item):
     ammo_count: int = 0
@@ -112,7 +113,6 @@ class Bullet(Item):
         super().__init__(name="Bullets", weight=0.01 * count, value=1 * count, is_consumable=True)
 
 
-# Specific equipment
 class Makarov(Weapon):
     def __init__(self):
         super().__init__(name="Makarov", ammo_count=8, damage=12, weight=1.5, value=120)
@@ -128,14 +128,14 @@ class AK74(Weapon):
         super().__init__(name="AK-74", ammo_count=30, damage=45, weight=4.5, value=400)
 
 
-__all__.extend(["Weapon", "Armor", "Bullet", "Makarov", "Gasmask"]) 
-
 # Lightweight registry to support plugin-like instantiation by name
 ITEM_REGISTRY: Dict[str, Type[Item]] = {}
+
 
 def register_item(cls: Type[Item]):
     ITEM_REGISTRY[cls.__name__] = cls
     return cls
+
 
 # Register builtins
 for _cls in (Item, Medkit, Vodka, Artifact, Weapon, Armor, Bullet, Makarov, Gasmask, AK74):
@@ -144,8 +144,30 @@ for _cls in (Item, Medkit, Vodka, Artifact, Weapon, Armor, Bullet, Makarov, Gasm
     except Exception:
         pass
 
+
 def create_item_by_name(name: str, *args, **kwargs):
     cls = ITEM_REGISTRY.get(name)
     if not cls:
         return None
-    return cls(*args, **kwargs)
+    try:
+        return cls(*args, **kwargs)
+    except Exception as e:
+        try:
+            print(f"DEBUG ERROR: items.create_item_by_name failed for {name}: {e}")
+        except Exception:
+            pass
+        return None
+
+
+__all__ = [
+    "Item",
+    "Medkit",
+    "Vodka",
+    "Artifact",
+    "Weapon",
+    "Armor",
+    "Bullet",
+    "Makarov",
+    "Gasmask",
+    "AK74",
+]

@@ -10,6 +10,29 @@ if TYPE_CHECKING:
     from items import Item
 import items as items_module
 from config import FACTION_HOSTILE, FACTION_TERRITORY, MAP_QUOTAS, MAP_REGISTRY, PDA_MAX_HISTORY
+from config import REINFORCEMENT_DELAY_RANGE
+
+# Guarded logger import: prefer tools.tz_logging, fallback to minimal logger
+try:
+    from tools import tz_logging as log
+except Exception:
+    class _FallbackLog:
+        @staticmethod
+        def log_exception(msg, e=None):
+            try:
+                import traceback
+                traceback.print_exc()
+            except Exception:
+                try:
+                    print('LOG ERROR:', msg, getattr(e, '__repr__', lambda: e)())
+                except Exception:
+                    print('LOG ERROR:', msg)
+
+        @staticmethod
+        def info(msg):
+            print(msg)
+
+    log = _FallbackLog()
 
 
 class GlobalPDAFeed:
@@ -200,6 +223,13 @@ class SimulationEngine:
                 pass
         except Exception:
             self.pop_manager = None
+        # Entity manager for controlled spawns (used by reinforcement scheduling)
+        try:
+            self.entity_manager = EntityManager(self, self.zone_map)
+        except Exception:
+            self.entity_manager = EntityManager(self, self.zone_map) if hasattr(self, 'zone_map') else None
+        # reinforcement queue: list of {'turn': int, 'faction': str, 'location': str, 'count': int}
+        self.reinforcement_queue = []
         # give PDA a backref so other systems can increment counters
         try:
             self.pda.engine = self
@@ -304,6 +334,17 @@ class SimulationEngine:
                     self.npcs.remove(npc)
             except Exception as e:
                 print(f"DEBUG ERROR: [remove-npc-from-engine] {e}")
+            # Schedule reinforcements when Military are killed (delayed spawn)
+            try:
+                if getattr(npc, 'faction', None) == 'Military':
+                    import random as _rnd
+                    delay = int(_rnd.randint(*REINFORCEMENT_DELAY_RANGE))
+                    # spawn 1-2 reinforcements at the death location after `delay` turns
+                    loc_name = getattr(npc, 'location', None) and getattr(npc.location, 'name', None)
+                    if loc_name and self.entity_manager:
+                        self.schedule_reinforcement('Military', loc_name, _rnd.randint(1, 2), delay)
+            except Exception:
+                pass
         except Exception as e:
             print(f"DEBUG ERROR: [handle_death] {e}")
 
@@ -479,8 +520,25 @@ class SimulationEngine:
                                 a_level = str(getattr(a, 'level_name', '') or '').lower()
                                 if p_level != a_level:
                                     continue
-                                a.is_hostile_to_player = True
-                                self.pda.log(self._prefixed(f"Encounter: {a.name} spotted the Player at {loc_name}", a))
+                                # Determine whether this NPC actually considers the player hostile
+                                try:
+                                    player_faction = getattr(player, 'faction', None)
+                                    attacker_faction = getattr(a, 'faction', None)
+                                    hostile_list = FACTION_HOSTILE.get(attacker_faction, [])
+                                    is_hostile = player_faction in hostile_list
+                                    a.is_hostile_to_player = bool(is_hostile)
+                                    if is_hostile:
+                                        try:
+                                            a.pending_target = getattr(self, 'player', None)
+                                            log.debug("pending_target assigned: %s -> Player at %s", a.name, loc_name)
+                                        except Exception as e:
+                                            log.log_exception("failed to assign pending_target", e)
+                                        self.pda.log(self._prefixed(f"Encounter: {a.name} spotted the Player at {loc_name}", a))
+                                    else:
+                                        # NPC saw player but does not consider them an enemy.
+                                        self.pda.log(self._prefixed(f"Encounter: {a.name} spotted Player (not hostile) at {loc_name}", a))
+                                except Exception as e:
+                                    log.log_exception("player-encounter-hostility-check", e)
                             except Exception as e:
                                 print(f"DEBUG ERROR: [player-encounter] {e}")
                 except Exception as e:
@@ -528,6 +586,23 @@ class SimulationEngine:
                         continue
                     if attacker.location.name != target.location.name:
                         continue
+                    # Prevent friendly-fire: ensure attacker considers this target hostile
+                    try:
+                        attacker_faction = getattr(attacker, 'faction', None)
+                        target_faction = getattr(target, 'faction', None)
+                        hostile_to_target = False
+                        # If target is the canonical player, use the explicit hostility flag or faction mapping
+                        player = getattr(self, 'player', None)
+                        if target is player:
+                            hostile_to_target = bool(getattr(attacker, 'is_hostile_to_player', False) or (getattr(player, 'faction', None) in FACTION_HOSTILE.get(attacker_faction, [])))
+                        else:
+                            hostile_to_target = target_faction in FACTION_HOSTILE.get(attacker_faction, [])
+                        if not hostile_to_target:
+                            log.debug("Skipping attack: %s would attack non-hostile %s at %s", getattr(attacker, 'name', '<unk>'), getattr(target, 'name', '<unk>'), getattr(attacker.location, 'name', '<nowhere>'))
+                            attacker.pending_target = None
+                            continue
+                    except Exception:
+                        pass
                     # Determine weapon/damage
                     dmg = None
                     used_weapon = None
@@ -563,7 +638,10 @@ class SimulationEngine:
                     # Apply damage
                     try:
                         target.health -= int(dmg)
+                        # PDA-visible message
                         self.pda.log(self._prefixed(f"{attacker.name} fires at {target.name} for {int(dmg)} dmg (hp={getattr(target, 'health', 'unknown')})", attacker))
+                        # Engine debug log for auditing combat resolution
+                        log.debug("combat: %s -> %s dmg=%s hp_after=%s loc=%s", attacker.name, target.name, int(dmg), getattr(target, 'health', 'unknown'), getattr(attacker.location, 'name', None))
                     except Exception as e:
                         print(f"DEBUG ERROR: [combat-apply-damage] {e}")
                     # check death
@@ -600,12 +678,69 @@ class SimulationEngine:
         except Exception as e:
             print(f"DEBUG ERROR: [phase-D] {e}")
 
+        # Trader restock hook
+        try:
+            try:
+                import spawns as sp
+                try:
+                    sp.restock_traders(self)
+                except Exception:
+                    pass
+            except Exception:
+                pass
+        except Exception:
+            pass
+
         # 4. SQUAD SYSTEMS (kept after world maintenance to reflect up-to-date pop)
         if hasattr(self, 'process_squads'):
             try:
                 self.process_squads()
             except Exception as e:
                 print(f"DEBUG ERROR: [process_squads] {e}")
+
+        # Process reinforcements queue: spawn groups whose scheduled turn has arrived
+        try:
+            pending = []
+            for job in list(self.reinforcement_queue):
+                try:
+                    if int(job.get('turn', 0)) <= self.turn:
+                        # perform spawn
+                        fac = job.get('faction')
+                        loc = job.get('location')
+                        cnt = int(job.get('count', 1))
+                        try:
+                            if self.entity_manager:
+                                # spawn as a small group at the requested location
+                                self.entity_manager.spawn_group(cnt, fac, loc)
+                                try:
+                                    self.pda.log(self._prefixed(f"Reinforcements: {cnt} {fac} arrived at {loc}"))
+                                except Exception:
+                                    pass
+                        except Exception as e:
+                            print(f"DEBUG ERROR: [reinforce-spawn] {e}")
+                        pending.append(job)
+                except Exception:
+                    continue
+            # remove processed jobs
+            for j in pending:
+                try:
+                    self.reinforcement_queue.remove(j)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    def schedule_reinforcement(self, faction: str, location_name: str, count: int = 1, delay: int = 3) -> None:
+        """Schedule `count` NPCs of `faction` to spawn at `location_name` after `delay` turns."""
+        try:
+            job = {'turn': self.turn + int(delay), 'faction': faction, 'location': location_name, 'count': int(count)}
+            self.reinforcement_queue.append(job)
+            try:
+                self.pda.log(self._prefixed(f"[PDA] Reinforcements scheduled: {count} {faction} in {delay} turns at {location_name}"))
+            except Exception:
+                pass
+        except Exception:
+            pass
 
     # Final console debug moved to main UI to avoid duplicate prints
 

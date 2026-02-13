@@ -12,6 +12,24 @@ if TYPE_CHECKING:
 import uuid
 from enum import IntEnum
 
+# Guarded logger: prefer tools.tz_logging when available
+try:
+    from tools import tz_logging as log
+except Exception:
+    class _FallbackLog:
+        @staticmethod
+        def log_exception(msg, e=None):
+            try:
+                import traceback
+                traceback.print_exc()
+            except Exception:
+                try:
+                    print('LOG ERROR:', msg, getattr(e, '__repr__', lambda: e)())
+                except Exception:
+                    print('LOG ERROR:', msg)
+
+    log = _FallbackLog()
+
 
 class Action(IntEnum):
     MOVE_SHELTER = 1
@@ -231,20 +249,21 @@ class NPC(Entity):
             self.level_name = (level_name or getattr(location, 'level_name', None) or getattr(location, 'map_name', None) or getattr(self, 'level_name', None) or 'unknown')
             if isinstance(self.level_name, str):
                 self.level_name = self.level_name.lower()
-        except Exception:
+        except Exception as e:
+            log.log_exception("entities: failed to normalize level_name", e)
             self.level_name = (level_name or 'unknown').lower()
         try:
             self.faction = faction
-        except Exception:
-            pass
+        except Exception as e:
+            log.log_exception("entities: failed to assign faction", e)
 
         # If spawned with a Location object, register this NPC on that Location's npc list (helps visibility)
         try:
             if getattr(self, 'location', None) and hasattr(self.location, 'npcs'):
                 if self not in self.location.npcs:
                     self.location.npcs.append(self)
-        except Exception:
-            pass
+        except Exception as e:
+            log.log_exception("entities: failed to register NPC on location.npcs", e)
 
     def move(self, target_location: Location, engine: Optional['SimulationEngine'] = None) -> bool:
         """Role-driven movement for NPCs.
@@ -838,16 +857,26 @@ class NPC(Entity):
             if not getattr(self, 'is_hostile_to_player', False):
                 return 0
 
-        dmg = 10
-        if Weapon is not None:
+        # Weapon-driven damage: prefer equipped Weapon.damage; fallback to unarmed
+        default_unarmed = 2
+        dmg = default_unarmed
+        try:
+            weapon_cls = getattr(items_module, 'Weapon', None)
             for it in getattr(self, 'inventory', Inventory()).items:
                 try:
-                    if isinstance(it, Weapon):
-                        dmg = getattr(it, 'damage', dmg)
+                    # Use duck-typing: if item has a numeric 'damage' attr, use it
+                    if hasattr(it, 'damage') and getattr(it, 'damage', None) is not None:
+                        dmg = int(getattr(it, 'damage'))
+                        break
+                    # Fallback to isinstance check if Weapon class is present
+                    if weapon_cls is not None and isinstance(it, weapon_cls):
+                        dmg = int(getattr(it, 'damage', dmg))
                         break
                 except Exception as e:
                     print(f"DEBUG ERROR: [weapon-damage-read] {e}")
-        return dmg
+        except Exception as e:
+            print(f"DEBUG ERROR: [fire_at_player-weapon-scan] {e}")
+        return int(dmg)
 
 
 class Corpse:

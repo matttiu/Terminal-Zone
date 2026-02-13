@@ -9,7 +9,7 @@ def get_map() -> ZoneMap:
     m.hotspots = ['Factory', 'Farm', 'ATP', 'Rookie Village']
     # Metadata for worldbuilding: preferred trader spawn points and POIs
     m.trader_points = [
-        {'name': 'Sidorovich', 'location': 'Rookie Village', 'notes': 'Primary trader for Cordon', 'stock': ['Medkit', 'Vodka']}
+        {'name': 'Sidorovich', 'location': 'Rookie Village', 'notes': 'Primary trader for Cordon', 'stock': ['Medkit', 'Vodka', 'Makarov', 'Bullets'], 'restock_freq': 200}
     ]
     try:
         from world import register_map

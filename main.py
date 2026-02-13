@@ -17,12 +17,8 @@ import random
 # Persistent session logging removed to optimize runtime I/O.
 
 
-# MIRROR NODES: Connect exit names to entrance names in different maps
-MIRROR_NODES = {
-    'Checkpoint': 'South Checkpoint',   # Cordon -> Garbage
-    'South Checkpoint': 'Checkpoint',   # Garbage -> Cordon
-    'Northern Checkpoint': 'South Exit' # Garbage -> Rostok (Example)
-}
+# Map transition mirror table removed: maps and Location objects
+# should declare their own `transition_to`/`transition_from` attributes.
 
 
 class Game:
@@ -174,6 +170,30 @@ class Game:
             except Exception:
                 pass
             print(Fore.GREEN + f"You move to {new_loc.name}")
+            # If entering a restricted Military-owned node, offer bribe dialog instead of instant hostility
+            try:
+                if getattr(new_loc, 'is_restricted', False) and getattr(new_loc, 'owner', None) == 'Military' and getattr(self.player, 'faction', None) != 'Military':
+                    # find a Military NPC at this location to negotiate with
+                    guards = [n for n in getattr(self.engine, 'npcs', []) if getattr(n, 'faction', None) == 'Military' and getattr(n, 'location', None) == new_loc]
+                    if guards:
+                        guard = guards[0]
+                        try:
+                            from config import FACTION_BRIBE
+                            br = int(FACTION_BRIBE.get('Military', 100))
+                        except Exception:
+                            br = 100
+                        try:
+                            setattr(guard, '_bribe_amount', br)
+                        except Exception:
+                            pass
+                        print(Fore.CYAN + f"{guard.name} says: 'Clearance required. Move along or pay up.'")
+                        print(Fore.YELLOW + f"Choose [1] Bribe {br} RU or [2] Fight (type 1 or 2).")
+                        self.active_dialogue = guard
+                        self.current_convo = guard
+                        # do NOT advance the world automatically; await player's input
+                        return True
+            except Exception:
+                pass
             # Call tick to advance the world (engine-level)
             try:
                 self.engine.tick(self.player)
@@ -340,22 +360,59 @@ class Game:
                 self.engine.zone_map = self.map
             except Exception:
                 pass
-            # determine entry node using mirror table
-            try:
-                target_node_name = MIRROR_NODES.get(prev_name, prev_name)
-            except Exception:
-                target_node_name = prev_name
+            # determine entry node using map-driven metadata. Prefer explicit
+            # `transition_from` or `entry_aliases` on locations, then exact name
+            # match (case-insensitive), otherwise fall back to 'Checkpoint' or
+            # the first available node.
             new_loc = None
             try:
-                if target_node_name:
-                    new_loc = self.map.get_location(target_node_name)
+                # Determine source name from the previous location (avoid undefined vars)
+                previous_level = None
+                try:
+                    prev_node = getattr(self.player, 'location', None)
+                    previous_level = getattr(getattr(prev_node, 'zone_map', None), 'name', None) if prev_node is not None else None
+                except Exception:
+                    previous_level = getattr(self.player, 'level_name', None)
+                src_name = prev_name or previous_level or getattr(self.player, 'level_name', None)
+                # 1) Look for location that explicitly declares it is an entry
+                # from `src_name` (map authors may add `transition_from` attr)
+                if src_name:
+                    for ln, loc in self.map.locations.items():
+                        try:
+                            if getattr(loc, 'transition_from', None) and str(getattr(loc, 'transition_from')).lower() == str(src_name).lower():
+                                new_loc = loc
+                                break
+                        except Exception:
+                            continue
+                # 2) Try exact name match (case-insensitive)
+                if new_loc is None and src_name:
+                    try:
+                        new_loc = self.map.get_location(src_name)
+                    except Exception:
+                        new_loc = None
+                # 3) Try to find a location that lists `entry_aliases` containing src_name
+                if new_loc is None and src_name:
+                    for ln, loc in self.map.locations.items():
+                        try:
+                            aliases = getattr(loc, 'entry_aliases', []) or []
+                            if any(str(a).lower() == str(src_name).lower() for a in aliases):
+                                new_loc = loc
+                                break
+                        except Exception:
+                            continue
+                # 4) Fallbacks
+                if new_loc is None:
+                    try:
+                        new_loc = self.map.get_location('Checkpoint')
+                    except Exception:
+                        new_loc = None
+                if new_loc is None:
+                    try:
+                        new_loc = next(iter(self.map.locations.values()))
+                    except Exception:
+                        new_loc = None
             except Exception:
                 new_loc = None
-            if new_loc is None:
-                try:
-                    new_loc = self.map.get_location('Checkpoint') or next(iter(self.map.locations.values()))
-                except Exception:
-                    new_loc = None
             if new_loc:
                 self.player.location = new_loc
             # update player level tag and engine sync
@@ -489,21 +546,65 @@ class Game:
         # Faction-based handling (clearer, and supports partial matching)
         faction = getattr(target, 'faction', None)
         if faction == 'Bandit':
-            print(Fore.RED + "{0} says: 'Your money or your life, Loner!'".format(target.name))
-            print(Fore.YELLOW + "Choose [1] Pay 50 RU or [2] Fight (type 1 or 2).")
-            # set both pointers so the REPL can accept numeric choices, and so move() can clear location locks
-            self.active_dialogue = target
-            self.current_convo = target
+            # Bandits shoot on sight for a Loner player; no pay option
+            print(Fore.RED + "{0} opens fire on you!".format(target.name))
+            try:
+                target.is_hostile_to_player = True
+            except Exception as e:
+                print(f"DEBUG ERROR: [bandit-mark-hostile] {e}")
+            # propagate hostility to same-faction NPCs in the same location
+            try:
+                for n in list(self.engine.npcs):
+                    if n is target:
+                        continue
+                    if n.location and target.location and n.location.name == target.location.name and getattr(n, 'faction', None) == getattr(target, 'faction', None):
+                        try:
+                            n.is_hostile_to_player = True
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+            try:
+                self.engine.pda.log(f"{getattr(target, 'display_name', target.name)} opens fire on Player")
+            except Exception:
+                pass
+            # Advance world one tick to let combat resolve naturally
+            try:
+                self.tick()
+            except Exception:
+                pass
             return
 
         if faction in ('Loner', 'Trader'):
             # Friendly or informational NPCs: give flavor and do not set current_convo
             if faction == 'Loner':
                 print(Fore.CYAN + f"{target.name} says: 'Watch out for the anomalies nearby.'")
+                try:
+                    self.engine.pda.log(f"[{getattr(self.player,'level_name','UNKNOWN').upper()}] {target.name} says: 'Watch out for the anomalies nearby.'")
+                except Exception:
+                    pass
             else:
-                print(Fore.CYAN + f"{target.name} says: '{target.talk()}'")
+                line = target.talk()
+                print(Fore.CYAN + f"{target.name} says: '{line}'")
+                try:
+                    self.engine.pda.log(f"[{getattr(self.player,'level_name','UNKNOWN').upper()}] {target.name} says: '{line}'")
+                except Exception:
+                    pass
             self.active_dialogue = None
             self.current_convo = None
+            return
+
+        # Military officers can be bribed. Offer a bribe dialog rather than a generic pay-or-fight.
+        if faction == 'Military':
+            bribe_amount = 100
+            print(Fore.CYAN + f"{target.name} says: 'Clearance required. Move along or pay up.'")
+            print(Fore.YELLOW + f"Choose [1] Bribe {bribe_amount} RU or [2] Fight (type 1 or 2).")
+            self.active_dialogue = target
+            self.current_convo = target
+            try:
+                setattr(target, '_bribe_amount', bribe_amount)
+            except Exception:
+                pass
             return
 
         # Hostility handling using FACTION_HOSTILE (fallback for other factions)
@@ -694,7 +795,11 @@ class Game:
             print(Fore.YELLOW + 'Trader does not have that item.')
             return
         # numeric currency: check player's money (RU)
-        price = getattr(target, 'value', 0)
+        try:
+            from config import TRADER_ECONOMICS
+            price = int(getattr(target, 'value', 0) * float(TRADER_ECONOMICS.get('buy_multiplier', 1.0)))
+        except Exception:
+            price = getattr(target, 'value', 0)
         if self.player.money < price:
             print(Fore.YELLOW + f'You need {price} RU to buy {target.name}. You have {self.player.money} RU.')
             return
@@ -719,7 +824,11 @@ class Game:
         if not item:
             print(Fore.YELLOW + 'You do not have that item.')
             return
-        price = getattr(item, 'value', 0)
+        try:
+            from config import TRADER_ECONOMICS
+            price = int(getattr(item, 'value', 0) * float(TRADER_ECONOMICS.get('sell_multiplier', 1.0)))
+        except Exception:
+            price = getattr(item, 'value', 0)
         # remove item from player and pay RU
         removed = self.player.inventory.remove(item)
         if not removed:
@@ -848,10 +957,25 @@ class Game:
             return
         choice = choice.strip()
         if choice == '1':
-            # Attempt to pay 50 RU (used by hostile NPC demand)
-            if self.player.money >= 50:
-                self.player.money -= 50
-                print(Fore.GREEN + f'You paid 50 RU to {npc.name}.')
+            # Attempt to pay/bribe. Default 50 RU unless NPC specifies a different bribe amount.
+            bribe_amount = getattr(npc, '_bribe_amount', 50)
+            try:
+                bribe_amount = int(bribe_amount)
+            except Exception:
+                bribe_amount = 50
+            if self.player.money >= bribe_amount:
+                self.player.money -= bribe_amount
+                print(Fore.GREEN + f'You paid {bribe_amount} RU to {npc.name}.')
+                # If bribing Military, remove immediate hostility and log acceptance
+                try:
+                    if getattr(npc, 'faction', None) == 'Military':
+                        npc.is_hostile_to_player = False
+                        try:
+                            self.engine.pda.log(f"{getattr(npc, 'display_name', npc.name)} accepted bribe from Player")
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
             else:
                 print(Fore.YELLOW + "You don't have enough RU.")
         elif choice == '2':

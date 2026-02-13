@@ -1,11 +1,6 @@
-"""Lightweight import/smoke check for the Terminal Zone project.
-
-Run this from any location; the script will add the repository root to
-`sys.path` based on this file's location so `config` can be imported.
-This reports registries and a few basic values without raising on
-missing optional modules.
-"""
 import sys
+from pathlib import Path
+from pprint import pprint
 from pathlib import Path
 from pprint import pprint
 

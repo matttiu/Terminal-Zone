@@ -93,8 +93,9 @@ def run():
         try:
             import items as items_module
             g.player.inventory.add(items_module.Makarov())
-        except Exception:
-            pass
+        except Exception as e:
+            from tz_logging import log_exception
+            log_exception("deterministic_playtest.tick() error", e)
     # Fire once (player.fire deals 35 dmg in code)
     g.fire('Bandit One')
     # After firing, ensure Bandit One is dead and removed from engine.npcs

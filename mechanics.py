@@ -71,8 +71,13 @@ def check_anomaly(entity: Entity, pda_feed: Optional[object] = None) -> bool:
     roll = random.random()
     if roll < risk:
         # Apply a small random effect; anomaly damage is increased (bolt lethality)
-        damage = random.randint(1, max(1, int(risk * 10)))
-        damage = damage * 2
+        # Use configured base anomaly damage as the effective scale floor.
+        # This ensures world tuning is centralized in `config.py`.
+        try:
+            base = int(getattr(config, 'BASE_ANOMALY_DAMAGE', 10))
+        except Exception:
+            base = 10
+        damage = random.randint(1, max(1, int(risk * base)))
         # Perception 'bolt' check: chance to avoid (bolt chose a different path)
         perception_roll = random.random()
         # 50% base chance to notice/avoid; this can be extended with items/skills later
