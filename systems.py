@@ -777,6 +777,25 @@ class PopulationManager:
                 for fac, targ in quota.items():
                     try:
                         deficit = targ - counts.get(fac, 0)
+                        # If this faction has a setpiece NPC present in this zone (e.g., static traders),
+                        # do not attempt to spawn replacements here. This allows world-built traders
+                        # and unique NPCs to remain authoritative.
+                        try:
+                            setpiece_present = False
+                            for n in list(self.engine.npcs):
+                                try:
+                                    if getattr(n, 'faction', None) == fac and getattr(n, 'is_setpiece', False):
+                                        # match by level_name normalized
+                                        nlevel = (getattr(n, 'level_name', '') or '').lower()
+                                        if nlevel == str(mk).lower():
+                                            setpiece_present = True
+                                            break
+                                except Exception:
+                                    continue
+                            if setpiece_present:
+                                deficit = 0
+                        except Exception:
+                            pass
                         if deficit <= 0:
                             continue
                         spawn_count = deficit

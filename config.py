@@ -87,7 +87,25 @@ def load_modules(mods: list[str]) -> None:
 
 
 def initialize() -> None:
-    load_modules(MAP_MODULES)
+    # Import map modules and, where available, call their `get_map()` to
+    # obtain a ZoneMap instance and register it. This avoids relying solely
+    # on side-effect registration during module import and makes loading
+    # deterministic for tooling.
+    for mod_path in MAP_MODULES:
+        try:
+            module = importlib.import_module(mod_path)
+            gm = getattr(module, 'get_map', None)
+            if callable(gm):
+                try:
+                    zm = gm()
+                    # register by map name (lowercased inside register_map)
+                    register_map(getattr(zm, 'name', None), zm)
+                except Exception:
+                    pass
+        except Exception:
+            continue
+
+    # Plugins may not expose get_map; import them to allow registration side-effects
     load_modules(PLUGIN_MODULES)
 
 

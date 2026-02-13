@@ -6,7 +6,11 @@ def get_map() -> ZoneMap:
     # canonical map name used by MAP_QUOTAS and registry
     m.name = 'Cordon'
     # authorable hotspots for systemic behavior
-    m.hotspots = ['Factory', 'Farm', 'ATP']
+    m.hotspots = ['Factory', 'Farm', 'ATP', 'Rookie Village']
+    # Metadata for worldbuilding: preferred trader spawn points and POIs
+    m.trader_points = [
+        {'name': 'Sidorovich', 'location': 'Rookie Village', 'notes': 'Primary trader for Cordon', 'stock': ['Medkit', 'Vodka']}
+    ]
     try:
         from world import register_map
         register_map(m)
@@ -23,8 +27,10 @@ def get_map() -> ZoneMap:
     checkpoint = Location('Checkpoint', 'Frontline checkpoint between sectors', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
     checkpoint.is_restricted = True
     checkpoint.transition_to = 'garbage'
+    watchtower = Location('Watchtower', 'Old observation post with clear views', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner='Military')
+    riverside = Location('Riverside', 'Shoreline with salvageable wrecks', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner=None)
 
-    for L in (rookie, mill, atp, bridge, farm, factory, checkpoint):
+    for L in (rookie, mill, atp, bridge, farm, factory, checkpoint, watchtower, riverside):
         m.add_location(L)
 
     # create a north-south corridor: Rookie -> Mill -> Bridge -> Farm -> Factory -> Checkpoint
@@ -36,5 +42,8 @@ def get_map() -> ZoneMap:
     # ATP should be reachable from both Farm and Factory to avoid one-way dead-ends
     m.connect('Farm', 'ATP')
     m.connect('Factory', 'ATP')
+    # additional local links
+    m.connect('Rookie Village', 'Riverside')
+    m.connect('Mill', 'Watchtower')
 
     return m

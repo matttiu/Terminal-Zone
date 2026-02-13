@@ -15,6 +15,7 @@ def seed(engine, zone_map, level_name: str):
         if rv:
             s = NPC('Sidorovich', level_name=level_name, faction='Trader', location=rv)
             s.role = 'TRADER'
+            s.is_setpiece = True
             s.state = 'IDLE'
             s.is_stationary = True
             engine.npcs.append(s)
@@ -41,6 +42,7 @@ def seed(engine, zone_map, level_name: str):
         if flea:
             trader = NPC('Flea Market Trader', level_name=level_name, faction='Trader', location=flea)
             trader.role = 'TRADER'
+            trader.is_setpiece = True
             trader.state = 'IDLE'
             trader.is_stationary = True
             engine.npcs.append(trader)

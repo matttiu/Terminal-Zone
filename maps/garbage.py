@@ -4,7 +4,11 @@ from world import ZoneMap, Location
 def get_map() -> ZoneMap:
     m = ZoneMap()
     m.name = 'Garbage'
-    m.hotspots = ['Depot', 'Flea Market']
+    m.hotspots = ['Depot', 'Flea Market', 'Vehicle Graveyard']
+    # Metadata for worldbuilding: trader and POI hints
+    m.trader_points = [
+        {'name': 'Flea Market Trader', 'location': 'Flea Market', 'notes': 'Local bazaar trader', 'stock': ['Vodka', 'Medkit']}
+    ]
     try:
         from world import register_map
         register_map(m)
@@ -19,7 +23,9 @@ def get_map() -> ZoneMap:
     graveyard = Location('Vehicle Graveyard', 'Rusting hulks and radiation hotspots', radiation=0.6, anomaly_risk=0.4, is_shelter=False, owner=None)
     north_cp = Location('Northern Checkpoint', 'Northern transit point, neutral observation post', radiation=0.0, anomaly_risk=0.0, owner=None)
 
-    for L in (south_cp, flea, depot, graveyard, north_cp):
+    shack = Location('Scrap Shack', 'Makeshift shelter and scavenger outpost', radiation=0.0, anomaly_risk=0.0, is_shelter=True, owner='Loner')
+    obs = Location('Observation Post', 'Neutral vantage point', radiation=0.0, anomaly_risk=0.0, is_shelter=False, owner=None)
+    for L in (south_cp, flea, depot, graveyard, north_cp, shack, obs):
         m.add_location(L)
 
     # connections as specified
@@ -27,5 +33,7 @@ def get_map() -> ZoneMap:
     m.connect('Flea Market', 'Depot')
     m.connect('Flea Market', 'Vehicle Graveyard')
     m.connect('Depot', 'Northern Checkpoint')
+    m.connect('Flea Market', 'Scrap Shack')
+    m.connect('Vehicle Graveyard', 'Observation Post')
 
     return m
