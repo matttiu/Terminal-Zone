@@ -18,15 +18,32 @@ try:
 except Exception:
     class _FallbackLog:
         @staticmethod
+        def debug(msg, *args, **kwargs):
+            pass
+        
+        @staticmethod
+        def info(msg):
+            print(f"[INFO] {msg}")
+        
+        @staticmethod
+        def warning(msg):
+            print(f"[WARN] {msg}")
+        
+        @staticmethod
+        def error(msg):
+            print(f"[ERROR] {msg}")
+        
+        @staticmethod
         def log_exception(msg, e=None):
             try:
                 import traceback
+                if e:
+                    print(f"[EXCEPTION] {msg}: {e}")
+                else:
+                    print(f"[EXCEPTION] {msg}")
                 traceback.print_exc()
             except Exception:
-                try:
-                    print('LOG ERROR:', msg, getattr(e, '__repr__', lambda: e)())
-                except Exception:
-                    print('LOG ERROR:', msg)
+                print(f"[EXCEPTION] {msg}")
 
     log = _FallbackLog()
 
@@ -167,8 +184,11 @@ class Entity:
 class Player(Entity):
     """Player-specific logic can be extended here."""
 
-    # Track if the player has attacked Military forces (used by Military AI)
-    has_attacked_military = False
+    def __init__(self, *args, **kwargs):
+        # Delegate dataclass initialization to Entity
+        super().__init__(*args, **kwargs)
+        # Track which factions the player has attacked (per-instance set)
+        self.has_attacked = set()
 
     def move_to(self, target_name: str, zone_map: ZoneMap) -> bool:
         """Attempt to move to `target_name` if adjacent to current location.
@@ -197,6 +217,8 @@ class NPC(Entity):
         super().__init__(name=name, location=location, faction=faction, level_name=level_name, **kwargs)
         # unique id for engine bookkeeping
         self.uid = getattr(self, 'uid', str(uuid.uuid4()))
+        # Weapon currently held in hand (preferred for combat resolution)
+        self.equipped_weapon = None
         self.is_stationary = getattr(self, 'is_stationary', False)
         # Role / state system
         self.role = kwargs.get('role', getattr(self, 'role', 'STALKER'))
@@ -265,15 +287,57 @@ class NPC(Entity):
         except Exception as e:
             log.log_exception("entities: failed to register NPC on location.npcs", e)
 
-    def move(self, target_location: Location, engine: Optional['SimulationEngine'] = None) -> bool:
-        """Role-driven movement for NPCs.
+    def equip(self, item) -> None:
+        """Equip an item: set as `equipped_weapon` if it's a weapon and ensure it's in inventory."""
+        try:
+            # add to inventory if not present
+            if item is None:
+                return
+            if item not in self.inventory.items:
+                try:
+                    self.inventory.add(item)
+                except Exception:
+                    # best-effort: append
+                    try:
+                        self.inventory.items.append(item)
+                    except Exception:
+                        pass
+            # prefer to mark as equipped if it exposes weapon-like attrs
+            if hasattr(item, 'damage'):
+                self.equipped_weapon = item
+        except Exception:
+            pass
 
-        The `target_location` argument may be a `ZoneMap` (legacy callers) or a
-        `Location` (explicit move). When a `ZoneMap` is supplied we preserve the
-        former behaviour where the NPC chooses its destination using the map's
-        pathfinding utilities.
+    def die(self) -> None:
+        """Lightweight death cleanup executed on the entity instance.
+
+        This removes the entity from its Location.npcs list when possible.
+        The engine is responsible for creating corpses and further bookkeeping.
         """
-        # resolve zone_map: either target_location is a ZoneMap, or use engine
+        try:
+            if getattr(self, 'location', None) and hasattr(self.location, 'npcs') and self in self.location.npcs:
+                try:
+                    self.location.npcs.remove(self)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    def move(self, target_location: Location, engine: Optional['SimulationEngine'] = None) -> bool:
+        """Robust NPC move implementation.
+
+        Behavior:
+        - Accepts either a `ZoneMap` (legacy) or `Location` as `target_location`.
+        - Resolves neighbor entries that may be stored as strings using the
+          provided `zone_map` or `engine.zone_map`.
+        - If NPC has an active migration goal, it will path toward it.
+        - If NPC is at a scavenge/patrol `current_goal` with `goal_ticks>0`,
+          it performs a local action and only moves once ticks reach zero.
+        - Stationary actors (traders or those with `is_stationary=True`) do
+          not move.
+        - Non-stationary stalkers attempt movement ~70% of the time.
+        """
+        # determine zone_map
         zone_map = None
         if isinstance(target_location, ZoneMap):
             zone_map = target_location
@@ -282,99 +346,154 @@ class NPC(Entity):
 
         if not getattr(self, 'location', None):
             return False
-        # Migration lock: if NPC has an active migration goal, always move toward it
-        try:
-            if getattr(self, 'current_goal', None) and isinstance(self.current_goal, dict) and self.current_goal.get('type') == 'migration':
-                target = self.current_goal.get('target')
-                if not target:
-                    return False
-                # if already at target, clear goal
-                if getattr(self.location, 'name', None) == target:
-                    self.current_goal = None
-                    self.goal_ticks = 0
-                    return False
-                # attempt to find path and step toward it
+
+        # helper to resolve neighbors into Location objects
+        def _resolve_neighbors(loc):
+            out = []
+            try:
+                raw = getattr(loc, 'neighbors', {})
+            except Exception:
+                raw = {}
+            if isinstance(raw, dict):
+                for k, v in raw.items():
+                    if isinstance(v, str):
+                        if zone_map:
+                            r = zone_map.get_location(v)
+                            if r:
+                                out.append(r)
+                    else:
+                        out.append(v)
+            else:
                 try:
-                    path = zone_map.get_path(getattr(self.location, 'name', None), target) if zone_map else None
+                    for v in loc.get_neighbors():
+                        if isinstance(v, str):
+                            if zone_map:
+                                r = zone_map.get_location(v)
+                                if r:
+                                    out.append(r)
+                        else:
+                            out.append(v)
                 except Exception:
-                    path = None
-                if path and len(path) > 1:
-                    next_step = path[1]
-                    dest = zone_map.get_location(next_step) if zone_map else None
-                    if dest:
-                        self.location = dest
-                        return True
-                return False
-        except Exception as e:
-            print(f"DEBUG ERROR: [entities-move-migration] {e}")
+                    pass
+            return out
+
         role = getattr(self, 'role', 'STALKER')
-        # TRADERS do not move
-        if role == 'TRADER' or role == 'Trader':
+
+        # Stationary actors (explicit flag) do not move
+        if getattr(self, 'is_stationary', False):
+            return False
+        # Traders explicitly do not move
+        if str(role).upper() == 'TRADER':
             return False
 
-        # GUARDS prefer to stay at home_node
-        if role == 'GUARD' or role == 'Guard':
-            home = getattr(self, 'home_node', None)
-            # If currently off-home and flagged to return, go back
-            if getattr(self, '_returning_home', False) and home:
-                dest = zone_map.get_location(home) if zone_map else None
+        # MIGRATION: if set, path one step toward target
+        if getattr(self, 'current_goal', None) and isinstance(self.current_goal, dict) and self.current_goal.get('type') == 'migration':
+            target = self.current_goal.get('target')
+            if not target:
+                return False
+            if getattr(self.location, 'name', None) == target:
+                self.current_goal = None
+                self.goal_ticks = 0
+                return False
+            try:
+                if zone_map:
+                    path = zone_map.get_path(getattr(self.location, 'name', None), target)
+                else:
+                    path = None
+            except Exception:
+                path = None
+            if path and len(path) > 1:
+                next_step = path[1]
+                dest = zone_map.get_location(next_step) if zone_map else None
                 if dest:
                     self.location = dest
-                self._returning_home = False
+                    return True
+            # fallback: try a neighbor
+            neighs = _resolve_neighbors(self.location)
+            if neighs:
+                self.location = random.choice(neighs)
                 return True
+            return False
 
-            # If at home, 90% chance to stay
+        # If we have a goal with ticks and are at the goal, perform local action
+        if getattr(self, 'current_goal', None) and getattr(self, 'goal_ticks', 0) > 0:
+            goal = self.current_goal
+            if isinstance(goal, dict):
+                gtype = goal.get('type')
+                gtarget = goal.get('target')
+            else:
+                gtype = None
+                gtarget = None
+            if gtarget and getattr(self.location, 'name', None) == gtarget:
+                # Local action: scavenge or idle
+                try:
+                    if gtype == 'scavenge' and engine is not None:
+                        try:
+                            engine.scavenge(self)
+                        except Exception:
+                            pass
+                    # decrement tick
+                    self.goal_ticks = max(0, int(self.goal_ticks) - 1)
+                except Exception:
+                    # defensive: still decrement
+                    try:
+                        self.goal_ticks = max(0, int(self.goal_ticks) - 1)
+                    except Exception:
+                        self.goal_ticks = 0
+                # if ticks exhausted, force a move to a neighbor/hotspot
+                if self.goal_ticks <= 0:
+                    neighs = _resolve_neighbors(self.location)
+                    if neighs:
+                        self.location = random.choice(neighs)
+                        return True
+                    # teleport fallback
+                    try:
+                        hotspots = getattr(zone_map, 'hotspots', None) if zone_map else None
+                        if hotspots:
+                            dest = zone_map.get_location(random.choice(hotspots))
+                            if dest:
+                                self.location = dest
+                                return True
+                    except Exception:
+                        pass
+                return False
+
+        # Guards: preserve simple home tether behaviour but still allow movement
+        if str(role).upper() == 'GUARD':
+            home = getattr(self, 'home_node', None)
             if home and getattr(self.location, 'name', None) == home:
                 if random.random() < 0.9:
                     return False
-                # else visit a random neighbor
-                neighs = self.location.get_neighbors()
-                if not neighs:
-                    return False
-                dest = random.choice(neighs)
-                self.location = dest
-                # mark to return next tick
-                self._returning_home = True
-                return True
-            else:
-                # If not at home, attempt to go home most of the time
-                if home:
-                    dest = zone_map.get_location(home) if zone_map else None
-                    if dest:
-                        self.location = dest
-                        return True
-                # fallback random move
-                neighs = self.location.get_neighbors()
-                if not neighs:
-                    return False
+            # otherwise attempt a neighbor move
+            neighs = _resolve_neighbors(self.location)
+            if neighs:
                 self.location = random.choice(neighs)
                 return True
+            return False
 
-        # STALKERS
-        if role == 'STALKER' or role == 'Loner' or role == 'Stalker':
-            goal = getattr(self, 'goal_node', None)
-            if goal:
-                # use zone_map.get_path which returns a list of names
-                try:
-                    path = zone_map.get_path(getattr(self.location, 'name', None), goal)
-                except Exception:
-                    path = None
-                if path and len(path) > 1:
-                    next_step = path[1]
-                    dest = zone_map.get_location(next_step)
-                    if dest:
-                        self.location = dest
+        # General movement: 70% chance to try moving
+        if random.random() > 0.7:
+            return False
+        neighs = _resolve_neighbors(self.location)
+        if not neighs:
+            # teleport to hotspot or random node to break deadlock
+            try:
+                if zone_map:
+                    hotspots = getattr(zone_map, 'hotspots', None)
+                    if hotspots:
+                        cand = zone_map.get_location(random.choice(hotspots))
+                        if cand:
+                            self.location = cand
+                            return True
+                    # final fallback
+                    if zone_map.locations:
+                        self.location = random.choice(list(zone_map.locations.values()))
                         return True
-                    return False
+            except Exception:
                 return False
-            else:
-                if random.random() < 0.2:
-                    neighs = self.location.get_neighbors()
-                    if not neighs:
-                        return False
-                    self.location = random.choice(neighs)
-                    return True
-                return False
+        # pick a neighbor and move
+        self.location = random.choice(neighs)
+        return True
 
     def decide_action(self, zone_map: ZoneMap, pda_feed=None) -> Optional[Action]:
         # Death check
@@ -845,38 +964,36 @@ class NPC(Entity):
 
     def fire_at_player(self, player: Entity) -> int:
         """Return damage dealt to `player` based on equipped weapon or default."""
-        # Only fire if this NPC's faction is hostile to the player's faction
+        # Determine hostility via the relation matrix (data-driven)
         try:
-            from config import FACTION_HOSTILE
+            from config import RELATION_MATRIX
             player_fac = getattr(player, 'faction', None)
-            hostile_list = FACTION_HOSTILE.get(getattr(self, 'faction', None), [])
-            if player_fac not in hostile_list and not getattr(self, 'is_hostile_to_player', False):
+            my_fac = getattr(self, 'faction', None)
+            relation = RELATION_MATRIX.get(my_fac, {}).get(player_fac, 0) if my_fac is not None else 0
+            if relation != -1 and not getattr(self, 'is_hostile_to_player', False):
                 return 0
-        except Exception as e:
-            print(f"DEBUG ERROR: [fire_at_player-hostility] {e}")
+        except Exception:
             if not getattr(self, 'is_hostile_to_player', False):
                 return 0
 
-        # Weapon-driven damage: prefer equipped Weapon.damage; fallback to unarmed
+        # Weapon-driven damage: prefer equipped_weapon.damage; fallback to light unarmed hit
         default_unarmed = 2
-        dmg = default_unarmed
         try:
-            weapon_cls = getattr(items_module, 'Weapon', None)
+            if getattr(self, 'equipped_weapon', None) is not None and hasattr(self.equipped_weapon, 'damage'):
+                return int(getattr(self.equipped_weapon, 'damage', default_unarmed))
+        except Exception:
+            pass
+        # final fallback: scan inventory for a weapon-like item (very rare now)
+        try:
             for it in getattr(self, 'inventory', Inventory()).items:
                 try:
-                    # Use duck-typing: if item has a numeric 'damage' attr, use it
                     if hasattr(it, 'damage') and getattr(it, 'damage', None) is not None:
-                        dmg = int(getattr(it, 'damage'))
-                        break
-                    # Fallback to isinstance check if Weapon class is present
-                    if weapon_cls is not None and isinstance(it, weapon_cls):
-                        dmg = int(getattr(it, 'damage', dmg))
-                        break
-                except Exception as e:
-                    print(f"DEBUG ERROR: [weapon-damage-read] {e}")
-        except Exception as e:
-            print(f"DEBUG ERROR: [fire_at_player-weapon-scan] {e}")
-        return int(dmg)
+                        return int(getattr(it, 'damage'))
+                except Exception:
+                    continue
+        except Exception:
+            pass
+        return int(default_unarmed)
 
 
 class Corpse:

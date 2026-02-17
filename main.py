@@ -12,6 +12,7 @@ import config
 import items as items_module
 import mechanics
 import random
+from utils import normalize_level_name, get_npcs_at_location, get_traders_at_location
 
 
 # Persistent session logging removed to optimize runtime I/O.
@@ -23,10 +24,9 @@ import random
 
 class Game:
     def __init__(self, seed: int = None):
-        print(Fore.GREEN + "--- INITIALIZING SYSTEM: TERMINAL ZONE ---")
-        print(Fore.YELLOW + "A-Life Heartbeat: ACTIVE\n")
+        print(Fore.GREEN + "=== TERMINAL ZONE ===")
+        print(Fore.YELLOW + "A-Life Active\n")
 
-        # Create the engine and seed maps/plugins listed in config.MAP_MODULES
         self.map = None
         self.engine = SimulationEngine([], None, seed=seed)
         try:
@@ -36,34 +36,28 @@ class Game:
                     m = importlib.import_module(mod)
                     if hasattr(m, 'get_map'):
                         zm = m.get_map()
-                        # allow maps to register themselves via config.register_map
                         try:
                             spawns.seed(self.engine, zm, getattr(zm, 'name', None) or mod.split('.')[-1])
                         except Exception:
                             pass
-                except Exception as e:
-                    print(f"DEBUG ERROR: [seed-map-{mod}] {e}")
+                except Exception:
+                    pass
         except Exception:
             pass
 
-        # Now load the player's starting map (engine.zone_map will be set by load_map)
         self.load_map('cordon')
 
-        # track last PDA feed length so we can append only new lines to session log
         self._pda_last_len = 0
 
-        # create player and place at a sensible start (rookie village if present)
         start_loc = None
         try:
             start_loc = self.map.get_location('Rookie Village')
-        except Exception as e:
-            print(f"DEBUG ERROR: [start-loc-get] {e}")
+        except Exception:
             start_loc = None
         if not start_loc:
             try:
                 start_loc = next(iter(self.map.locations.values()))
-            except Exception as e:
-                print(f"DEBUG ERROR: [start-loc-fallback] {e}")
+            except Exception:
                 start_loc = None
 
         self.player = Player('You', location=start_loc)
@@ -74,54 +68,37 @@ class Game:
         # track active dialogue state for number-key dialog choices
         self.active_dialogue = None
 
-        # give the player a starting loadout: 1x Makarov and 1x Gasmask
         try:
             self.player.inventory.add(items_module.Makarov())
             self.player.inventory.add(items_module.Gasmask())
-        except Exception as e:
-            print(f"DEBUG ERROR: [player-start-loadout] {e}")
+        except Exception:
+            pass
 
-        # starting money and scavenge luck/state
         self.player.money = 100
         self.player.scavenge_luck = 0.10
         self.scavenge_attempts = {}
 
-        # show HUD at game start
         self.display_hud()
-        # track a lightweight conversation pointer (used to avoid location-lock issues)
         self.current_convo = None
 
     def look(self):
-        # Directly reference the player's live location object
         loc = self.player.location
-        print(f"DEBUG: Player currently at {loc.name} in {self.player.level_name}")
         print(f"{loc.name}: {loc.description}")
         print('Neighbors:', ', '.join(loc.neighbors.keys()))
-        # Force full vision: strictly use dynamic engine list as the single source-of-truth.
-        # Normalize level_name to avoid case-mismatch between map names (e.g. 'Cordon' vs 'cordon').
-        player_level = getattr(self.player, 'level_name', None)
-        player_loc_name = getattr(getattr(self.player, 'location', None), 'name', None)
-        npcs_here = [
-            n for n in getattr(self.engine, 'npcs', [])
-            if getattr(n, 'level_name', None) and getattr(n, 'location', None)
-            and (str(getattr(n, 'level_name', '')).lower() == str(player_level or '').lower())
-            and getattr(n.location, 'name', None) == player_loc_name
-        ]
-
-        # Explicit display: prefer faction (more meaningful than role) and show role secondary
+        npcs_here = get_npcs_at_location(self.engine, loc)
         if npcs_here:
             out = []
             for n in npcs_here:
                 faction = getattr(n, 'faction', 'Unknown')
                 role = getattr(n, 'role', None)
+                hp = getattr(n, 'health', '?')
                 if role and role.upper() != faction.upper():
-                    out.append(f"{n.name} [{faction} / {role}]")
+                    out.append(f"{n.name} [{faction}/{role}] HP:{hp}")
                 else:
-                    out.append(f"{n.name} [{faction}]")
+                    out.append(f"{n.name} [{faction}] HP:{hp}")
             print(Fore.WHITE + "NPCs here: " + ", ".join(out))
         else:
             print(Fore.WHITE + "NPCs here: None")
-        # Dedicated corpses display (bright and impossible to miss)
         if loc.corpses and len(loc.corpses) > 0:
             corpse_names = [c.name for c in loc.corpses]
             print(Fore.YELLOW + "CORPSES: " + ", ".join(corpse_names))
@@ -157,23 +134,18 @@ class Game:
                     continue
 
         if new_loc is not None:
-            # assign the canonical Location object from the active map
             self.player.location = new_loc
-            # ensure player's level tag reflects the current map
             try:
                 self.player.level_name = getattr(self.map, 'name', getattr(self.player, 'level_name', None))
             except Exception:
                 pass
-            # ensure engine references the live player object
             try:
                 self.engine.player = self.player
             except Exception:
                 pass
             print(Fore.GREEN + f"You move to {new_loc.name}")
-            # If entering a restricted Military-owned node, offer bribe dialog instead of instant hostility
             try:
                 if getattr(new_loc, 'is_restricted', False) and getattr(new_loc, 'owner', None) == 'Military' and getattr(self.player, 'faction', None) != 'Military':
-                    # find a Military NPC at this location to negotiate with
                     guards = [n for n in getattr(self.engine, 'npcs', []) if getattr(n, 'faction', None) == 'Military' and getattr(n, 'location', None) == new_loc]
                     if guards:
                         guard = guards[0]
@@ -186,39 +158,26 @@ class Game:
                             setattr(guard, '_bribe_amount', br)
                         except Exception:
                             pass
-                        print(Fore.CYAN + f"{guard.name} says: 'Clearance required. Move along or pay up.'")
-                        print(Fore.YELLOW + f"Choose [1] Bribe {br} RU or [2] Fight (type 1 or 2).")
+                        print(Fore.CYAN + f"{guard.name}: 'Clearance required. Pay {br} RU or leave.'")
+                        print(Fore.YELLOW + f"[1] Pay  [2] Fight")
                         self.active_dialogue = guard
                         self.current_convo = guard
-                        # do NOT advance the world automatically; await player's input
                         return True
             except Exception:
                 pass
-            # Call tick to advance the world (engine-level)
             try:
                 self.engine.tick(self.player)
-            except Exception as e:
-                print(f"DEBUG ERROR: [move-engine-tick] {e}")
-                try:
-                    self.tick()
-                except Exception as e2:
-                    print(f"DEBUG ERROR: [move-fallback-tick] {e2}")
-            try:
-                print(f"DEBUG: Turn {self.engine.turn} complete. Pop: {len(self.engine.npcs)}")
-            except Exception as e:
-                print(f"DEBUG ERROR: [move-debug-print] {e}")
+            except Exception:
+                pass
             mechanics.process_environment(self.player, self.engine.pda)
             mechanics.check_anomaly(self.player, self.engine.pda)
-            # moving resets per-location scavenge attempt counters
             self.scavenge_attempts = {}
-            # After moving, show HUD automatically
-            # If this location is a transition, load the target map
             try:
                 if getattr(new_loc, 'transition_to', None):
                     prev = getattr(self.player, 'level_name', None)
                     self.load_map(new_loc.transition_to, came_from=prev)
-            except Exception as e:
-                print(f"DEBUG ERROR: [move-load-transition] {e}")
+            except Exception:
+                pass
             self.display_hud()
             return True
         else:
@@ -226,39 +185,31 @@ class Game:
             return False
 
     def display_hud(self):
-        # Divider
         print('-' * 40)
         loc = self.player.location
-        print(f"DEBUG: Engine has {len(self.engine.npcs)} NPCs total")
         print(f"{Fore.CYAN}{loc.name}{Style.RESET_ALL}: {loc.description}")
-        # Vitals: HP, Rads, Ammo (sum of weapon ammo)
         ammo = 0
         for it in self.player.inventory.items:
             try:
                 if isinstance(it, items_module.Weapon):
                     ammo += getattr(it, 'ammo_count', 0)
-            except Exception as e:
-                print(f"DEBUG ERROR: [display-hud-ammo] {e}")
-        print(f"Vitals: HP: {self.player.health} | RADS: {self.player.rads:.1f} | AMMO: {ammo} | RU: {self.player.money}")
-        # Presence: list NPCs in same location
-        present = [n for n in self.engine.npcs if n.location and n.location.name == loc.name]
-        if present:
+            except Exception:
+                pass
+        print(f"HP: {self.player.health} | Rads: {self.player.rads:.1f} | Ammo: {ammo} | RU: {self.player.money}")
+        npcs_here = get_npcs_at_location(self.engine, loc)
+        if npcs_here:
             out = []
-            for n in present:
-                hp_label = f" (HP: {getattr(n,'health',0)})"
-                loot_count = len(getattr(n, 'inventory').items) if getattr(n, 'inventory', None) else 0
-                loot_label = f" (Loot: {loot_count} items)" if loot_count > 0 else ""
-                role = getattr(n, 'role', None)
-                squad = ' (Squad)' if getattr(n, 'squad_id', None) else ''
+            for n in npcs_here:
                 faction = getattr(n, 'faction', 'unknown')
-                tag = f" [{faction}]" if faction else f" [{role}]"
-                # include role in parentheses when present and different from faction
+                role = getattr(n, 'role', None)
+                hp = getattr(n, 'health', '?')
+                tag = f"[{faction}]"
                 if role and role.upper() != faction.upper():
-                    tag = f" [{faction} ({role})]"
-                out.append(f"{n.name}{tag}{squad}" + hp_label + loot_label)
-            print('Presence: ' + ', '.join(out))
+                    tag = f"[{faction}/{role}]"
+                out.append(f"{n.name} {tag} HP:{hp}")
+            print('Here: ' + ', '.join(out))
         else:
-            print('Presence: None')
+            print('Here: -')
 
     def tick(self) -> None:
         """Advance the engine and persist any new PDA lines to the session log."""
@@ -452,42 +403,29 @@ class Game:
 
         item = loc.scavenge()
         if item:
-            # success -> reset pity and give item
             self.player.scavenge_luck = 0.10
             added = self.player.inventory.add(item)
             if added:
-                print(Fore.GREEN + f'You found: {item.name}')
+                print(Fore.GREEN + f'Found: {item.name}')
             else:
-                print(Fore.YELLOW + f'You found {item.name} but cannot carry it (too heavy)')
+                print(Fore.YELLOW + f'Found {item.name} but cannot carry')
         else:
-            # failure -> increase pity (scavenge_luck)
             self.player.scavenge_luck = min(0.5, self.player.scavenge_luck + 0.05)
             if random.random() < self.player.scavenge_luck:
                 cons = items_module.Artifact(artifact_value=50)
                 added = self.player.inventory.add(cons)
                 if added:
-                    print(Fore.GREEN + f'You found: {cons.name} (pity)')
+                    print(Fore.GREEN + f'Found: {cons.name}')
                     self.player.scavenge_luck = 0.10
                 else:
-                    print(Fore.YELLOW + f'You found {cons.name} but cannot carry it (too heavy)')
+                    print(Fore.YELLOW + f'Found {cons.name} but cannot carry')
             else:
-                print('You search but find nothing.')
+                print('Nothing found.')
 
-        # Advance the world after scavenge action (always)
         try:
             self.engine.tick(self.player)
-        except Exception as e:
-            print(f"DEBUG ERROR: [scavenge-engine-tick] {e}")
-            try:
-                self.tick()
-            except Exception as e2:
-                print(f"DEBUG ERROR: [scavenge-fallback-tick] {e2}")
-
-        try:
-            print(f"DEBUG: Turn {getattr(self.engine, 'turn', 'unknown')} complete. Pop: {len(getattr(self.engine, 'npcs', []))}")
-        except Exception as e:
-            print(f"DEBUG ERROR: [scavenge-debug-print] {e}")
-
+        except Exception:
+            pass
         mechanics.process_environment(self.player, self.engine.pda)
         mechanics.check_anomaly(self.player, self.engine.pda)
 
@@ -664,25 +602,16 @@ class Game:
             lvl = getattr(self.player, 'level_name', None)
         except Exception:
             lvl = None
-        feed = getattr(self.engine.pda, 'feed', []) or []
-        if not feed:
+        # Render structured PDA entries via the feed renderer
+        level_tag = getattr(self.player, 'level_name', None)
+        try:
+            rendered = self.engine.pda.render(level_tag, lines)
+        except Exception:
+            rendered = []
+        if not rendered:
             print('PDA: Static noise... No local signals detected.')
             return
-        level_tag = f"[{lvl.upper()}]" if lvl else None
-        filtered = []
-        for e in feed:
-            try:
-                if e.startswith('[PDA]') or e.startswith('[GLOBAL]'):
-                    filtered.append(e)
-                    continue
-                if level_tag and e.startswith(level_tag):
-                    filtered.append(e)
-            except Exception:
-                continue
-        if not filtered:
-            print('PDA: Static noise... No local signals detected.')
-            return
-        for l in filtered[-lines:]:
+        for l in rendered:
             try:
                 if 'ANOMALY:' in l:
                     print(Fore.CYAN + l)
@@ -727,19 +656,11 @@ class Game:
 
         # Fire: consume one ammo and deal fixed damage
         makarov.ammo_count -= 1
-        damage = 35
+        damage = config.COMBAT_CONFIG['player_base_damage']
         target.health -= damage
         print(Fore.RED + f'You fire at {target.name} for {damage} damage (hp={target.health})')
-        try:
-            player_label = getattr(self.player, 'display_name', getattr(self.player, 'name', 'Player'))
-        except Exception as e:
-            print(f"DEBUG ERROR: [fire-player-label] {e}")
-            player_label = 'Player'
-        try:
-            target_label = getattr(target, 'display_name', getattr(target, 'name', target))
-        except Exception as e:
-            print(f"DEBUG ERROR: [fire-target-label] {e}")
-            target_label = getattr(target, 'name', str(target))
+        player_label = getattr(self.player, 'display_name', getattr(self.player, 'name', 'Player'))
+        target_label = getattr(target, 'display_name', getattr(target, 'name', target))
         self.engine.pda.log(f'{player_label} fires at {target_label} for {damage} dmg (hp={target.health})')
 
         # Faction shift: if you fire on a Loner, make Loners hostile to Player
@@ -751,10 +672,19 @@ class Game:
             except Exception as e:
                 print(f"DEBUG ERROR: [mark-loner-hostile] {e}")
 
-        # If you fire on Military, mark you as having attacked military (affects military AI)
+        # If you fire on Military, mark you as having attacked that faction (affects military AI)
         if getattr(target, 'faction', None) == 'Military':
             try:
-                self.player.has_attacked_military = True
+                attacked = getattr(self.player, 'has_attacked', None)
+                if attacked is None:
+                    # initialize for backward compatibility
+                    setattr(self.player, 'has_attacked', set())
+                    attacked = self.player.has_attacked
+                try:
+                    attacked.add('Military')
+                except Exception:
+                    # fallback: set attribute directly
+                    self.player.has_attacked = set(['Military'])
             except Exception as e:
                 print(f"DEBUG ERROR: [fire-mark-attacked-military] {e}")
 

@@ -9,7 +9,7 @@ import uuid
 if TYPE_CHECKING:
     from items import Item
 import items as items_module
-from config import FACTION_HOSTILE, FACTION_TERRITORY, MAP_QUOTAS, MAP_REGISTRY, PDA_MAX_HISTORY
+from config import RELATION_MATRIX, FACTION_TERRITORY, MAP_QUOTAS, MAP_REGISTRY, PDA_MAX_HISTORY
 from config import REINFORCEMENT_DELAY_RANGE
 
 # Guarded logger import: prefer tools.tz_logging, fallback to minimal logger
@@ -18,28 +18,32 @@ try:
 except Exception:
     class _FallbackLog:
         @staticmethod
+        def debug(msg, *args, **kwargs):
+            pass
+        
+        @staticmethod
+        def info(msg):
+            print(f"[INFO] {msg}")
+        
+        @staticmethod
+        def warning(msg):
+            print(f"[WARN] {msg}")
+        
+        @staticmethod
+        def error(msg):
+            print(f"[ERROR] {msg}")
+        
+        @staticmethod
         def log_exception(msg, e=None):
             try:
                 import traceback
+                if e:
+                    print(f"[EXCEPTION] {msg}: {e}")
+                else:
+                    print(f"[EXCEPTION] {msg}")
                 traceback.print_exc()
             except Exception:
-                try:
-                    print('LOG ERROR:', msg, getattr(e, '__repr__', lambda: e)())
-                except Exception:
-                    print('LOG ERROR:', msg)
-
-        @staticmethod
-        def debug(msg, *args, **kwargs):
-            """Fallback debug method that silently discards messages.
-            
-            Accepts *args and **kwargs for API compatibility with standard
-            Python logging (e.g., log.debug("msg: %s", value)).
-            """
-            pass
-
-        @staticmethod
-        def info(msg):
-            print(msg)
+                print(f"[EXCEPTION] {msg}")
 
     log = _FallbackLog()
 
@@ -48,28 +52,62 @@ class GlobalPDAFeed:
     """Simple global log for AI actions and events."""
 
     def __init__(self) -> None:
-        self.feed: List[str] = []
+        # Store structured entries (dicts) to avoid raw-string noise
+        self.feed: List[dict] = []
         self.max_entries: int = PDA_MAX_HISTORY  # centralized PDA history limit
         # ensure turn is always present so log() can rely on it
         self._turn = 0
 
     def log(self, message: str, level_name: str = None) -> None:
-        # Normalize message to include a level tag when missing.
+        # Accept either a dict/object or a raw string; always store a dict
         try:
-            if not isinstance(message, str):
-                message = str(message)
-            if not message.startswith('['):
-                if level_name:
-                    message = f"[{level_name.upper()}] {message}"
-                else:
-                    message = f"[PDA] {message}"
+            if isinstance(message, dict):
+                obj = dict(message)
+            else:
+                # wrap raw strings into a message object
+                text = str(message)
+                # if caller provided an explicit level_name, use it; otherwise default to PDA
+                lvl = level_name or 'PDA'
+                obj = {'event': 'message', 'text': text, 'level': lvl}
+            obj['turn'] = getattr(self, '_turn', None)
         except Exception:
-            pass
-        entry = f"{message} T{self._turn}" if hasattr(self, "_turn") else message
-        self.feed.append(entry)
-        # Trim to the most recent entries to preserve memory and ensure buffer >=15
+            # fallback simple wrapper
+            obj = {'event': 'message', 'text': str(message), 'level': level_name or 'PDA', 'turn': getattr(self, '_turn', None)}
+        self.feed.append(obj)
+        # Trim to the most recent entries to preserve memory
         if len(self.feed) > self.max_entries:
             self.feed = self.feed[-self.max_entries:]
+
+    def render(self, level_name: str = None, lines: int = None) -> List[str]:
+        """Render stored PDA objects to human-readable strings.
+
+        If `level_name` is provided, prefer entries tagged for that level.
+        """
+        out = []
+        tag = f"[{level_name.upper()}]" if level_name else None
+        for obj in list(self.feed if self.feed else []):
+            try:
+                if isinstance(obj, dict):
+                    lvl = obj.get('level')
+                    txt = obj.get('text') or ''
+                    # if level filtering requested, skip non-matching entries
+                    if tag and (not lvl or f"[{lvl.upper()}]" != tag) and tag not in (txt or ''):
+                        continue
+                    t = obj.get('turn')
+                    if t is not None:
+                        out.append(f"{txt} T{t}")
+                    else:
+                        out.append(str(txt))
+                else:
+                    out.append(str(obj))
+            except Exception:
+                try:
+                    out.append(str(obj))
+                except Exception:
+                    continue
+        if lines is not None:
+            return out[-int(lines):]
+        return out
 
     def set_turn(self, t: int) -> None:
         self._turn = t
@@ -103,6 +141,8 @@ class EntityManager:
 
         Names are generated with `generate_stalker_name()`.
         """
+        if not self.zone_map:
+            return
         loc = self.zone_map.get_location(location_name)
         if not loc:
             raise KeyError(f"Location '{location_name}' not found")
@@ -301,61 +341,44 @@ class SimulationEngine:
         return (None, False)
 
     def handle_death(self, npc) -> None:
-        """Canonical NPC death handling: log, create corpse on the canonical ZoneMap Location, and remove from engine."""
         try:
-            # Resolve actual location object via zone_map to avoid instance mismatch
             loc_name = getattr(npc.location, 'name', None) if getattr(npc, 'location', None) else str(getattr(npc, 'location', ''))
             actual_loc = None
             try:
                 if loc_name:
                     actual_loc = self.zone_map.get_location(loc_name)
-            except Exception as e:
-                print(f"DEBUG ERROR: [resolve-actual-loc] {e}")
+            except Exception:
                 actual_loc = None
 
             if actual_loc:
                 try:
                     from entities import Corpse
-                    # Copy the inventory items so corpse preserves gear independent of the NPC
                     corpse_items = list(npc.inventory.items) if getattr(npc, 'inventory', None) else []
-                    # Always ensure a small pile of bullets so corpses are not completely empty
                     try:
                         corpse_items.append(items_module.Bullet(random.randint(5, 15)))
-                    except Exception as e:
-                        print(f"DEBUG ERROR: [corpse-bullet-add] {e}")
+                    except Exception:
+                        pass
                     new_corpse = Corpse(npc.name, corpse_items)
                     actual_loc.corpses.append(new_corpse)
-                    try:
-                        self.pda.log(self._prefixed(f"DEBUG: Dropped corpse {npc.display_name} at {actual_loc.name}. Total corpses there: {len(actual_loc.corpses)}", npc))
-                    except Exception as e:
-                        print(f"DEBUG ERROR: [pda-log-corpse] {e}")
-                except Exception as e:
-                    print(f"DEBUG ERROR: [handle-death-inner] {e}")
-            else:
-                try:
-                    self.pda.log(self._prefixed(f"{npc.display_name} has died (location unknown).", npc))
-                except Exception as e:
-                    print(f"DEBUG ERROR: [pda-log-death-unknown] {e}")
+                except Exception:
+                    pass
 
-            # Remove from active simulation
             try:
                 if npc in self.npcs:
                     self.npcs.remove(npc)
-            except Exception as e:
-                print(f"DEBUG ERROR: [remove-npc-from-engine] {e}")
-            # Schedule reinforcements when Military are killed (delayed spawn)
+            except Exception:
+                pass
             try:
                 if getattr(npc, 'faction', None) == 'Military':
                     import random as _rnd
                     delay = int(_rnd.randint(*REINFORCEMENT_DELAY_RANGE))
-                    # spawn 1-2 reinforcements at the death location after `delay` turns
                     loc_name = getattr(npc, 'location', None) and getattr(npc.location, 'name', None)
                     if loc_name and self.entity_manager:
                         self.schedule_reinforcement('Military', loc_name, _rnd.randint(1, 2), delay)
             except Exception:
                 pass
-        except Exception as e:
-            print(f"DEBUG ERROR: [handle_death] {e}")
+        except Exception:
+            pass
 
     def attempt_retreat(self, victim) -> None:
         """Try to move `victim` to a neighboring node immediately (break-contact)."""
@@ -458,20 +481,12 @@ class SimulationEngine:
                 except Exception as e:
                     print(f"DEBUG ERROR: [decide_action] {e}")
 
-                # --- PHYSICAL & PDA VISIBILITY FIX ---
-                # If the NPC's location changed during decide_action, keep room lists accurate and log
                 try:
                     if npc.location != old_loc:
                         if hasattr(old_loc, 'npcs') and npc in old_loc.npcs:
                             old_loc.npcs.remove(npc)
                         if hasattr(npc.location, 'npcs') and npc not in npc.location.npcs:
                             npc.location.npcs.append(npc)
-                        level_tag = getattr(npc, 'level_name', 'CORDON').upper()
-                        try:
-                            self.pda.log(f"[{level_tag}] {npc.name} moved from {old_loc.name} to {npc.location.name}")
-                        except Exception as e:
-                            print(f"DEBUG ERROR: [pda-log-move] {e}")
-                        # If this NPC arrived at the live player's location, lock its state
                         try:
                             player = getattr(self, 'player', None)
                             if player and getattr(player, 'location', None) is npc.location and getattr(player, 'level_name', None) == getattr(npc, 'level_name', None):
@@ -481,14 +496,13 @@ class SimulationEngine:
                                     npc.state = 'IDLE'
                         except Exception:
                             pass
-                except Exception as e:
-                    print(f"DEBUG ERROR: [post-move-fix] {e}")
+                except Exception:
+                    pass
             except Exception as e:
                 print(f"DEBUG ERROR: [phase-B-loop] {e}")
 
         # PHASE C: Conflict / Player Priority - detect encounters and mark targets
         try:
-            # build location -> npcs mapping
             loc_map = {}
             for n in list(self.npcs):
                 try:
@@ -498,84 +512,72 @@ class SimulationEngine:
                     if not loc_name:
                         continue
                     loc_map.setdefault(loc_name, []).append(n)
-                except Exception as e:
-                    print(f"DEBUG ERROR: [loc-map-build] {e}")
+                except Exception:
+                    pass
 
             player = getattr(self, 'player', None)
             for loc_name, npcs_here in loc_map.items():
-                # NPC-vs-NPC: detect hostility and set pending targets
                 if len(npcs_here) > 1:
                     for a in npcs_here:
                         for b in npcs_here:
                             if a is b:
                                 continue
                             try:
-                                if getattr(b, 'faction', None) in FACTION_HOSTILE.get(getattr(a, 'faction', None), []):
+                                rel = RELATION_MATRIX.get(getattr(a, 'faction', None), {}).get(getattr(b, 'faction', None), 0)
+                                if rel == -1 and random.random() < 0.3:
                                     a.pending_target = b
-                                    try:
-                                        self.pda.log(self._prefixed(f"Skirmish: {a.name} eyes {b.name} at {loc_name}", a))
-                                    except Exception as e:
-                                        print(f"DEBUG ERROR: [pda-log-skirmish] {e}")
-                            except Exception as e:
-                                print(f"DEBUG ERROR: [npc-hostility-detect] {e}")
+                            except Exception:
+                                pass
 
-                # NPC-vs-Player: if player present, mark NPCs hostile and ensure player's display priority
                 try:
                     if player and getattr(player, 'location', None) and getattr(player.location, 'name', None) == loc_name:
                         for a in npcs_here:
                             try:
-                                # Ensure the NPC and player are on the same level (case-insensitive)
                                 p_level = str(getattr(player, 'level_name', '') or '').lower()
                                 a_level = str(getattr(a, 'level_name', '') or '').lower()
                                 if p_level != a_level:
                                     continue
-                                # Determine whether this NPC actually considers the player hostile
                                 try:
                                     player_faction = getattr(player, 'faction', None)
                                     attacker_faction = getattr(a, 'faction', None)
-                                    hostile_list = FACTION_HOSTILE.get(attacker_faction, [])
-                                    is_hostile = player_faction in hostile_list
+                                    rel = RELATION_MATRIX.get(attacker_faction, {}).get(player_faction, 0)
+                                    is_hostile = (rel == -1)
                                     a.is_hostile_to_player = bool(is_hostile)
                                     if is_hostile:
+                                        a.pending_target = getattr(self, 'player', None)
                                         try:
-                                            a.pending_target = getattr(self, 'player', None)
-                                            log.debug("pending_target assigned: %s -> Player at %s", a.name, loc_name)
-                                        except Exception as e:
-                                            log.log_exception("failed to assign pending_target", e)
-                                        self.pda.log(self._prefixed(f"Encounter: {a.name} spotted the Player at {loc_name}", a))
+                                            zone_for_a = MAP_REGISTRY.get((getattr(a, 'level_name', '') or '').lower(), self.zone_map)
+                                            a.move(zone_for_a, engine=self)
+                                        except Exception:
+                                            pass
                                     else:
-                                        # NPC saw player but does not consider them an enemy.
-                                        self.pda.log(self._prefixed(f"Encounter: {a.name} spotted Player (not hostile) at {loc_name}", a))
-                                except Exception as e:
-                                    log.log_exception("player-encounter-hostility-check", e)
-                            except Exception as e:
-                                print(f"DEBUG ERROR: [player-encounter] {e}")
-                except Exception as e:
-                    print(f"DEBUG ERROR: [player-encounter-outer] {e}")
-                # Additional rule: entering a Military-owned restricted node
-                # should alert Military forces on the same level and make them
-                # hostile to the player unless the player is Military.
+                                        try:
+                                            zone_for_a = MAP_REGISTRY.get((getattr(a, 'level_name', '') or '').lower(), self.zone_map)
+                                            a.move(zone_for_a, engine=self)
+                                        except Exception:
+                                            pass
+                                except Exception:
+                                    pass
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
                 try:
                     if player and getattr(player, 'location', None):
                         loc_owner = getattr(player.location, 'owner', None)
                         is_restricted = bool(getattr(player.location, 'is_restricted', False))
                         player_fac = getattr(player, 'faction', None)
-                        if loc_owner == 'Military' and is_restricted and player_fac != 'Military':
-                            # mark relevant Military NPCs hostile (same level)
+                        if loc_owner and is_restricted and player_fac and str(player_fac).lower() != str(loc_owner).lower():
                             for npc in list(self.npcs):
                                 try:
-                                    if getattr(npc, 'faction', None) == 'Military' and (getattr(npc, 'level_name', None) or '').lower() == (getattr(player, 'level_name', '') or '').lower():
+                                    if getattr(npc, 'faction', None) and str(getattr(npc, 'faction', '')).lower() == str(loc_owner).lower():
                                         npc.is_hostile_to_player = True
-                                        try:
-                                            self.pda.log(self._prefixed(f"Alert: {npc.name} detects an intruder at {player.location.name}", npc))
-                                        except Exception:
-                                            pass
                                 except Exception:
                                     continue
-                except Exception as e:
-                    print(f"DEBUG ERROR: [military-restricted-aggro] {e}")
-        except Exception as e:
-            print(f"DEBUG ERROR: [phase-C] {e}")
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
         # PHASE C.5: Simple combat resolution for NPC-vs-NPC and NPC-vs-player
         try:
@@ -596,22 +598,24 @@ class SimulationEngine:
                     if attacker.location.name != target.location.name:
                         continue
                     # Prevent friendly-fire: ensure attacker considers this target hostile
-                    try:
-                        attacker_faction = getattr(attacker, 'faction', None)
-                        target_faction = getattr(target, 'faction', None)
-                        hostile_to_target = False
-                        # If target is the canonical player, use the explicit hostility flag or faction mapping
-                        player = getattr(self, 'player', None)
-                        if target is player:
-                            hostile_to_target = bool(getattr(attacker, 'is_hostile_to_player', False) or (getattr(player, 'faction', None) in FACTION_HOSTILE.get(attacker_faction, [])))
-                        else:
-                            hostile_to_target = target_faction in FACTION_HOSTILE.get(attacker_faction, [])
-                        if not hostile_to_target:
-                            log.debug("Skipping attack: %s would attack non-hostile %s at %s", getattr(attacker, 'name', '<unk>'), getattr(target, 'name', '<unk>'), getattr(attacker.location, 'name', '<nowhere>'))
-                            attacker.pending_target = None
-                            continue
-                    except Exception:
-                        pass
+                        try:
+                            attacker_faction = getattr(attacker, 'faction', None)
+                            target_faction = getattr(target, 'faction', None)
+                            hostile_to_target = False
+                            # If target is the canonical player, use the explicit hostility flag or relation matrix
+                            player = getattr(self, 'player', None)
+                            if target is player:
+                                rel = RELATION_MATRIX.get(attacker_faction, {}).get(getattr(player, 'faction', None), 0)
+                                hostile_to_target = bool(getattr(attacker, 'is_hostile_to_player', False) or rel == -1)
+                            else:
+                                rel = RELATION_MATRIX.get(attacker_faction, {}).get(target_faction, 0)
+                                hostile_to_target = (rel == -1)
+                            if not hostile_to_target:
+                                log.debug("Skipping attack: %s would attack non-hostile %s at %s", getattr(attacker, 'name', '<unk>'), getattr(target, 'name', '<unk>'), getattr(attacker.location, 'name', '<nowhere>'))
+                                attacker.pending_target = None
+                                continue
+                        except Exception:
+                            pass
                     # Determine weapon/damage
                     dmg = None
                     used_weapon = None
@@ -648,34 +652,24 @@ class SimulationEngine:
                                         break
                     except Exception:
                         pass
-                    # Apply damage
                     try:
                         target.health -= int(dmg)
-                        # PDA-visible message
-                        self.pda.log(self._prefixed(f"{attacker.name} fires at {target.name} for {int(dmg)} dmg (hp={getattr(target, 'health', 'unknown')})", attacker))
-                        # Engine debug log for auditing combat resolution
-                        log.debug("combat: %s -> %s dmg=%s hp_after=%s loc=%s", attacker.name, target.name, int(dmg), getattr(target, 'health', 'unknown'), getattr(attacker.location, 'name', None))
-                    except Exception as e:
-                        print(f"DEBUG ERROR: [combat-apply-damage] {e}")
-                    # check death
-                    try:
+                        player = getattr(self, 'player', None)
+                        if target is player or attacker is player:
+                            self.pda.log(self._prefixed(f"{attacker.name} fires at {target.name} for {int(dmg)} dmg", attacker))
                         if getattr(target, 'health', 1) <= 0:
-                            try:
-                                self.handle_death(target)
-                            except Exception as e:
-                                print(f"DEBUG ERROR: [combat-handle-death] {e}")
+                            self.handle_death(target)
                             attacker.pending_target = None
-                            # attackers may gain kill credit
                             try:
                                 attacker.kills = getattr(attacker, 'kills', 0) + 1
                             except Exception:
                                 pass
                     except Exception:
                         pass
-                except Exception as e:
-                    print(f"DEBUG ERROR: [combat-loop-attacker] {e}")
-        except Exception as e:
-            print(f"DEBUG ERROR: [phase-C-combat] {e}")
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
         # PHASE D: World State maintenance - cleanup and population adjustments
         try:
@@ -688,6 +682,76 @@ class SimulationEngine:
                     self.pop_manager.maintain_population()
                 except Exception as e:
                     print(f"DEBUG ERROR: [maintain_population] {e}")
+                # A-Life migration: if specific maps declare spawn_weights and a
+                # location is overpopulated with mutant factions, move excess
+                # mutants to neighboring nodes to avoid stagnation.
+                try:
+                    for mk, zone in MAP_REGISTRY.items():
+                        try:
+                            spawn_weights = getattr(zone, 'spawn_weights', None)
+                            if not spawn_weights:
+                                continue
+                            # For each location, check mutant counts
+                            for loc_name, loc in zone.locations.items():
+                                try:
+                                    # count mutants by faction listed in spawn_weights
+                                    mutant_npcs = [n for n in list(self.npcs) if getattr(n, 'location', None) and getattr(n.location, 'name', None) == loc_name and getattr(n, 'faction', None) in spawn_weights.keys()]
+                                    if not mutant_npcs:
+                                        continue
+                                    for fac, weight in spawn_weights.items():
+                                        fac_members = [n for n in mutant_npcs if getattr(n, 'faction', None) == fac]
+                                        # capacity heuristic: scale weight to a small per-node capacity
+                                        cap = max(1, int(round(5 * float(weight))))
+                                        if len(fac_members) > cap:
+                                            excess = len(fac_members) - cap
+                                            moved = 0
+                                            # resolve neighbors robustly
+                                            neighs = []
+                                            try:
+                                                raw = getattr(loc, 'neighbors', {})
+                                            except Exception:
+                                                raw = {}
+                                            if isinstance(raw, dict):
+                                                for k, v in raw.items():
+                                                    if isinstance(v, str):
+                                                        r = zone.get_location(v)
+                                                        if r:
+                                                            neighs.append(r)
+                                                    else:
+                                                        neighs.append(v)
+                                            else:
+                                                try:
+                                                    for v in loc.get_neighbors():
+                                                        if isinstance(v, str):
+                                                            r = zone.get_location(v)
+                                                            if r:
+                                                                neighs.append(r)
+                                                        else:
+                                                            neighs.append(v)
+                                                except Exception:
+                                                    neighs = []
+                                            if not neighs:
+                                                continue
+                                            for victim in fac_members[:excess]:
+                                                try:
+                                                    dest = random.choice(neighs)
+                                                    victim.location = dest
+                                                    moved += 1
+                                                    try:
+                                                        self.pda.log(self._prefixed(f"Migration: {victim.name} moved from {loc_name} to {getattr(dest,'name',None)} due to overpopulation", victim))
+                                                    except Exception:
+                                                        pass
+                                                except Exception:
+                                                    continue
+                                            if moved:
+                                                # small break: continue to next location
+                                                continue
+                                except Exception:
+                                    continue
+                        except Exception:
+                            continue
+                except Exception:
+                    pass
         except Exception as e:
             print(f"DEBUG ERROR: [phase-D] {e}")
 
@@ -755,15 +819,6 @@ class SimulationEngine:
         except Exception:
             pass
 
-    # Final console debug moved to main UI to avoid duplicate prints
-
-    def save_state(self, filepath: str) -> None:
-        # Persistence API removed: use an explicit plugin if you need snapshots.
-        raise NotImplementedError('Persistence disabled; implement as a plugin')
-
-    def load_state(self, filepath: str, zone_map: ZoneMap = None) -> None:
-        # Persistence API removed: use an explicit plugin if you need snapshots.
-        raise NotImplementedError('Persistence disabled; implement as a plugin')
     def process_squads(self) -> None:
         """Form temporary squads of IDLE STALKERS of the same faction at a node.
 

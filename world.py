@@ -177,7 +177,7 @@ class ZoneMap:
         Nodes with `transition_to` are highlighted with a cyan [BORDER EXIT] tag.
         Hostile tags: Bandit-owned nodes show [Hostile]. Military-owned nodes
         show [Hostile] only if the player object indicates they've provoked
-        military (via `has_attacked_military`) or player is not Military and
+        military (via player.has_attacked membership) or player is not Military and
         the node owner is Military and provoked flag set.
         """
         try:
@@ -241,7 +241,8 @@ class ZoneMap:
                                     hostile = Fore.RED + ' [Hostile]' + Style.RESET_ALL
                                 else:
                                     if owner == 'Military' and player_obj is not None:
-                                        if bool(getattr(player_obj, 'has_attacked_military', False)) and player_fac != 'Military':
+                                        attacked = getattr(player_obj, 'has_attacked', set())
+                                        if 'Military' in attacked and player_fac != 'Military':
                                             hostile = Fore.RED + ' [Hostile]' + Style.RESET_ALL
                             except Exception as e:
                                 print(f"DEBUG ERROR: [hostility-check] {e}")
@@ -277,6 +278,53 @@ def register_map(zone_map: ZoneMap) -> None:
     try:
         from config import MAP_REGISTRY
         if zone_map and getattr(zone_map, 'name', None):
+            # Validate graph connectivity: ensure neighbor links are bi-directional.
+            try:
+                for name, loc in list(zone_map.locations.items()):
+                    try:
+                        neighs = getattr(loc, 'neighbors', {}) or {}
+                        # neighs may be dict of name->Location or name->str
+                        if isinstance(neighs, dict):
+                            for nname, val in list(neighs.items()):
+                                # ensure the neighbor exists in the map
+                                if nname not in zone_map.locations:
+                                    # attempt to resolve if val is a Location with a name
+                                    try:
+                                        if hasattr(val, 'name') and getattr(val, 'name', None) in zone_map.locations:
+                                            nname = getattr(val, 'name')
+                                        else:
+                                            continue
+                                    except Exception:
+                                        continue
+                                other = zone_map.locations.get(nname)
+                                if other is None:
+                                    continue
+                                # if reverse link missing, add it
+                                try:
+                                    if name not in getattr(other, 'neighbors', {}):
+                                        other.neighbors[name] = loc
+                                except Exception:
+                                    try:
+                                        other.neighbors = getattr(other, 'neighbors', {})
+                                        other.neighbors[name] = loc
+                                    except Exception:
+                                        pass
+                        else:
+                            # defensive: use get_neighbors and ensure reverse exists
+                            try:
+                                for v in loc.get_neighbors():
+                                    nname = getattr(v, 'name', None) if not isinstance(v, str) else v
+                                    if not nname or nname not in zone_map.locations:
+                                        continue
+                                    other = zone_map.locations.get(nname)
+                                    if other and name not in getattr(other, 'neighbors', {}):
+                                        other.neighbors[name] = loc
+                            except Exception:
+                                pass
+                    except Exception:
+                        continue
+            except Exception:
+                pass
             MAP_REGISTRY[getattr(zone_map, 'name').lower()] = zone_map
     except Exception as e:
         print(f"DEBUG ERROR: [register_map] {e}")
