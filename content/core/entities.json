@@ -1,0 +1,292 @@
+{
+  "name_generators": {
+    "stalker": {
+      "format": "{first} '{nick}'",
+      "parts": {
+        "first": ["Ivan", "Boris", "Dmitri", "Sergei", "Mikhail", "Alexei", "Viktor", "Yuri", "Nikolai", "Kirill", "Pavel", "Grisha"],
+        "nick":  ["Fox", "Shade", "Hawk", "Wolf", "Rook", "Patch", "Sable", "Cricket", "Ash", "Nail"]
+      }
+    },
+    "beast": {
+      "format": "{adjective} {noun}",
+      "parts": {
+        "adjective": ["Scarred", "Rabid", "Gaunt", "Blighted", "Sallow"],
+        "noun": ["Stray", "Runt", "Hunter", "Alpha"]
+      }
+    }
+  },
+
+  "roles": {
+    "stalker": {
+      "mobile": true,
+      "loots_corpses": true,
+      "avoid_hostile_owned_nodes": true,
+      "avoid_hostile_crowd_size": 2,
+      "tether": {"max_distance": 2, "return_chance_at_edge": 0.4},
+      "survival": {
+        "retreat_below_health": 30,
+        "retreat_ticks": 3,
+        "seek_shelter_below_health": 50,
+        "seek_shelter_above_rads": 2.0,
+        "seek_shelter_chance": 0.9,
+        "use_healing_below_health": 70,
+        "use_rad_cure_above_rads": 2.0
+      },
+      "trade": {"offload_above_weight_ratio": 0.5, "offload_above_value": 120, "target_tags": ["market"], "sells_at_market": true, "restock_ammo": true},
+      "migration": {"chance": 0.015, "min_health": 60},
+      "squad": {"chance": 0.35, "max_size": 4},
+      "goals": {
+        "scavenge": {"commit_ticks": 5, "target_tags": ["hotspot", "anomalous"], "allow_current_node": true},
+        "wander": {"commit_ticks": 0},
+        "idle": {"commit_ticks": 0}
+      },
+      "weights": {
+        "default":    {"scavenge": 0.50, "idle": 0.20, "wander": 0.30},
+        "in_shelter": {"scavenge": 0.60, "idle": 0.20, "wander": 0.20},
+        "at_home":    {"scavenge": 0.40, "idle": 0.30, "wander": 0.30}
+      }
+    },
+
+    "guard": {
+      "mobile": true,
+      "avoid_hostile_owned_nodes": true,
+      "avoid_hostile_crowd_size": 3,
+      "tether": {"max_distance": 0, "return_chance_at_edge": 1.0, "strict": true},
+      "survival": {
+        "retreat_below_health": 20,
+        "retreat_ticks": 2,
+        "seek_shelter_below_health": 25,
+        "seek_shelter_above_rads": 3.0,
+        "seek_shelter_chance": 0.6,
+        "use_healing_below_health": 60,
+        "use_rad_cure_above_rads": 3.0
+      },
+      "goals": {
+        "idle": {"commit_ticks": 0},
+        "wander": {"commit_ticks": 0}
+      },
+      "weights": {
+        "default": {"idle": 0.10, "wander": 0.90},
+        "at_home": {"idle": 0.90, "wander": 0.10}
+      }
+    },
+
+    "patrol": {
+      "mobile": true,
+      "loots_corpses": true,
+      "avoid_hostile_owned_nodes": false,
+      "avoid_hostile_crowd_size": 4,
+      "tether": {"max_distance": 4, "return_chance_at_edge": 0.2},
+      "patrol": {"target_tags": ["gateway", "crossroads"], "max_stops": 4},
+      "migration": {"chance": 0.008, "min_health": 70},
+      "squad": {"chance": 0.45, "max_size": 3},
+      "survival": {
+        "retreat_below_health": 25,
+        "retreat_ticks": 3,
+        "seek_shelter_below_health": 35,
+        "seek_shelter_above_rads": 2.5,
+        "seek_shelter_chance": 0.7,
+        "use_healing_below_health": 65,
+        "use_rad_cure_above_rads": 2.5
+      },
+      "goals": {
+        "patrol": {"commit_ticks": 0},
+        "idle": {"commit_ticks": 0}
+      },
+      "weights": {
+        "default": {"patrol": 0.85, "idle": 0.15}
+      }
+    },
+
+    "trader": {
+      "mobile": false,
+      "stationary": true,
+      "survival": {"use_healing_below_health": 50},
+      "goals": {"idle": {"commit_ticks": 0}},
+      "weights": {"default": {"idle": 1.0}}
+    },
+
+    "beast": {
+      "mobile": true,
+      "hostile_to_player_on_sight": true,
+      "avoid_hostile_owned_nodes": false,
+      "avoid_hostile_crowd_size": 0,
+      "can_trade": false,
+      "can_use_items": false,
+      "tether": {"max_distance": 3, "return_chance_at_edge": 0.3},
+      "survival": {
+        "retreat_below_health": 15,
+        "retreat_ticks": 2,
+        "seek_shelter_below_health": 0,
+        "seek_shelter_above_rads": 99.0,
+        "seek_shelter_chance": 0.0
+      },
+      "goals": {
+        "hunt": {"commit_ticks": 4, "target_tags": ["mutant_den", "hotspot"]},
+        "wander": {"commit_ticks": 0},
+        "idle": {"commit_ticks": 0}
+      },
+      "weights": {
+        "default": {"hunt": 0.45, "wander": 0.40, "idle": 0.15},
+        "at_home": {"hunt": 0.30, "wander": 0.35, "idle": 0.35}
+      }
+    }
+  },
+
+  "templates": [
+    {
+      "id": "sidorovich",
+      "name": "Sidorovich",
+      "faction": "trader",
+      "role": "trader",
+      "unique": true,
+      "health": 120,
+      "dialogue": "trader_generic",
+      "loadout": [{"item": "sawn_off"}, {"item": "bullets", "count": 24}],
+      "trade": {
+        "stock": ["medkit", "vodka", "bread", "makarov", {"item": "bullets", "count": 40}],
+        "purse": 900,
+        "restock_turns": 40,
+        "max_stock": 12
+      }
+    },
+    {
+      "id": "flea_market_trader",
+      "name": "Barkeep",
+      "faction": "trader",
+      "role": "trader",
+      "unique": true,
+      "health": 120,
+      "dialogue": "trader_generic",
+      "loadout": [{"item": "sawn_off"}, {"item": "bullets", "count": 24}],
+      "trade": {
+        "stock": ["vodka", "medkit", "leather_jacket", {"item": "bullets", "count": 30}],
+        "purse": 700,
+        "restock_turns": 50,
+        "max_stock": 10
+      }
+    },
+    {
+      "id": "loner_stalker",
+      "name_generator": "stalker",
+      "faction": "loner",
+      "role": "stalker",
+      "health": 100,
+      "dialogue": "loner_stalker_talk",
+      "loadout": [
+        {"item": "makarov"},
+        {"item": "bullets", "count": 16},
+        {"item": "medkit", "chance": 0.4},
+        {"item": "vodka", "chance": 0.4}
+      ]
+    },
+    {
+      "id": "loner_guard",
+      "name_generator": "stalker",
+      "display_type": "camp guard",
+      "faction": "loner",
+      "role": "guard",
+      "health": 110,
+      "dialogue": "loner_stalker_talk",
+      "loadout": [
+        {"item": "sawn_off"},
+        {"item": "bullets", "count": 20},
+        {"item": "leather_jacket", "chance": 0.5},
+        {"item": "medkit", "chance": 0.5}
+      ]
+    },
+    {
+      "id": "bandit_raider",
+      "name_generator": "stalker",
+      "faction": "bandit",
+      "role": "stalker",
+      "health": 90,
+      "dialogue": "bandit_shakedown",
+      "loadout": [
+        {"item": "sawn_off", "chance": 0.4},
+        {"item": "makarov", "chance": 0.6},
+        {"item": "bullets", "count": 12},
+        {"item": "vodka", "chance": 0.5}
+      ]
+    },
+    {
+      "id": "military_soldier",
+      "name_generator": "stalker",
+      "display_type": "patrol",
+      "faction": "military",
+      "role": "patrol",
+      "health": 110,
+      "dialogue": "military_checkpoint",
+      "loadout": [
+        {"item": "ak74"},
+        {"item": "rifle_rounds", "count": 30},
+        {"item": "gasmask", "chance": 0.5},
+        {"item": "medkit", "chance": 0.5}
+      ]
+    },
+    {
+      "id": "military_guard",
+      "name_generator": "stalker",
+      "display_type": "sentry",
+      "faction": "military",
+      "role": "guard",
+      "health": 110,
+      "dialogue": "military_checkpoint",
+      "loadout": [
+        {"item": "ak74"},
+        {"item": "rifle_rounds", "count": 30},
+        {"item": "medkit", "chance": 0.5}
+      ]
+    },
+    {
+      "id": "blind_dog",
+      "name_generator": "beast",
+      "display_type": "Blind Dog",
+      "faction": "mutant",
+      "role": "beast",
+      "health": 50,
+      "natural_weapon": {"damage": 8},
+      "dialogue": "beast_growl"
+    },
+    {
+      "id": "pseudodog",
+      "name_generator": "beast",
+      "display_type": "Pseudodog",
+      "faction": "mutant",
+      "role": "beast",
+      "health": 80,
+      "natural_weapon": {"damage": 12},
+      "dialogue": "beast_growl"
+    },
+    {
+      "id": "bloodsucker",
+      "name_generator": "beast",
+      "display_type": "Bloodsucker",
+      "faction": "mutant",
+      "role": "beast",
+      "health": 120,
+      "natural_weapon": {"damage": 25},
+      "dialogue": "beast_hiss"
+    },
+    {
+      "id": "flesh",
+      "name_generator": "beast",
+      "display_type": "Flesh",
+      "faction": "mutant",
+      "role": "beast",
+      "health": 40,
+      "natural_weapon": {"damage": 8},
+      "dialogue": "beast_hiss"
+    },
+    {
+      "id": "boar",
+      "name_generator": "beast",
+      "display_type": "Boar",
+      "faction": "mutant",
+      "role": "beast",
+      "health": 80,
+      "natural_weapon": {"damage": 20},
+      "dialogue": "beast_growl"
+    }
+  ]
+}

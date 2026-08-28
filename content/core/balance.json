@@ -1,0 +1,73 @@
+{
+  "world": {
+    "max_global_npcs": 60,
+    "resource_regen_chance": 0.05,
+    "resource_regen_cap": 3,
+    "default_loot_table": "scavenge_common",
+    "corpse_decay_turns": 40,
+    "player_scavenge_attempts_per_visit": 3,
+    "player_scavenge_pity_step": 0.05,
+    "player_scavenge_pity_cap": 0.5
+  },
+
+  "survival": {
+    "max_health": 100,
+    "rad_damage_per_point": 1.0,
+    "rad_sickness_threshold": 10.0,
+    "rad_sickness_damage": 2,
+    "rad_decay_per_turn": 0.05,
+    "shelter_blocks_radiation": true,
+    "anomaly_damage": [6, 18],
+    "anomaly_avoid_chance": 0.5,
+    "bolt_reveals_anomaly": true
+  },
+
+  "combat": {
+    "unarmed_damage": 2,
+    "hit_variance": 0.25,
+    "engage_chance": 0.35,
+    "break_contact_below_health": 30,
+    "break_contact_chance": 0.5,
+    "aggro_spreads_to_faction_at_node": true,
+    "corpse_bonus_table": "corpse_bonus",
+    "reinforcement": {
+      "enabled": true,
+      "on_death_of_factions": ["military"],
+      "delay_turns": [3, 6],
+      "count": [1, 2]
+    }
+  },
+
+  "economy": {
+    "buy_multiplier": 1.2,
+    "sell_multiplier": 0.6,
+    "currency_name": "RU"
+  },
+
+  "population": {
+    "enabled": true,
+    "check_every_turns": 1,
+    "max_spawns_per_check": 2,
+    "despawn_over_quota": true,
+    "migrant_tolerance": 2
+  },
+
+  "pda": {
+    "max_history": 200,
+    "default_lines": 15,
+    "log_npc_movement": false,
+    "log_npc_combat": true,
+    "log_spawns": false
+  },
+
+  "ui": {
+    "map_radius": 2,
+    "colors": {
+      "neutral": "white",
+      "hostile": "red",
+      "friendly": "green",
+      "warning": "yellow",
+      "info": "cyan"
+    }
+  }
+}

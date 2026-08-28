@@ -1,0 +1,32 @@
+{
+  "id": "core",
+  "name": "Terminal Zone - Core Content",
+  "version": "1.0.0",
+  "engine_api": 1,
+  "description": "The stock Zone. Copy this folder, edit the JSON, point the engine at it.",
+
+  "files": {
+    "balance":  ["balance.json"],
+    "factions": ["factions.json"],
+    "items":    ["items.json"],
+    "loot":     ["loot.json"],
+    "entities": ["entities.json"],
+    "dialogue": ["dialogue.json"],
+    "maps":     ["maps/*.json"]
+  },
+
+  "start": {
+    "name": "You",
+    "faction": "loner",
+    "map": "cordon",
+    "location": "rookie_village",
+    "health": 100,
+    "money": 100,
+    "carry_capacity": 30.0,
+    "loadout": [
+      {"item": "makarov"},
+      {"item": "gasmask"},
+      {"item": "bullets", "count": 24}
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "templates": [
+    {
+      "id": "duty_trooper",
+      "name_generator": "stalker",
+      "faction": "duty",
+      "role": "patrol",
+      "health": 120,
+      "dialogue": "military_checkpoint",
+      "loadout": [
+        {"item": "ak74"},
+        {"item": "rifle_rounds", "count": 30},
+        {"item": "leather_jacket"},
+        {"item": "medkit", "chance": 0.6}
+      ]
+    },
+    {
+      "id": "freedom_fighter",
+      "name_generator": "stalker",
+      "faction": "freedom",
+      "role": "stalker",
+      "health": 100,
+      "dialogue": "loner_stalker_talk",
+      "loadout": [
+        {"item": "ak74", "chance": 0.5},
+        {"item": "sawn_off", "chance": 0.5},
+        {"item": "rifle_rounds", "count": 20},
+        {"item": "bullets", "count": 12},
+        {"item": "vodka", "chance": 0.6}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+{
+  "faction_defaults": {
+    "loner": "loner_stalker_talk",
+    "trader": "trader_generic",
+    "military": "military_checkpoint",
+    "bandit": "bandit_shakedown",
+    "mutant": "beast_growl",
+    "duty": "duty_talk",
+    "freedom": "freedom_talk"
+  },
+
+  "rumors": {
+    "death": [
+      "They found {name} at {place}. What was left of him.",
+      "{name} bought it out at {place}. Nobody's collected the tags.",
+      "You knew {name}? Don't go looking. {place} kept him.",
+      "Word is {name} stopped a bullet at {place}.",
+      "{place} took {name} last week. Zone doesn't give receipts."
+    ],
+    "beast_kill": [
+      "Somebody put down a {kind} out at {place}. Where there's one there's four.",
+      "A {kind} died at {place}. Didn't die alone, I'd guess.",
+      "They're finding {kind} carcasses around {place}. Something's stirring them up.",
+      "{place} had a {kind} problem. Has a corpse problem now."
+    ],
+    "firefight": [
+      "There was shooting over at {place}. Heavy, then nothing.",
+      "Heard automatic fire from {place} direction. Didn't go and look.",
+      "{place} was loud a while back. It's quiet now, which is worse.",
+      "Somebody had a war at {place}. Wasn't me."
+    ],
+    "crowd": [
+      "{faction} are thick at {place} right now - {count} of them at least. Go around.",
+      "Don't walk into {place}. {faction} have it, and they're not renting rooms.",
+      "{count} {faction} sitting at {place}. That's not a patrol, that's a wall.",
+      "{place} belongs to {faction} today. Tomorrow, who knows."
+    ],
+    "radiation": [
+      "{place} is hot. Detector won't shut up in there.",
+      "Stay out of {place} unless you like your bones glowing.",
+      "{place}? Take vodka. Take a lot of vodka.",
+      "The dust at {place} is the kind that stays in you."
+    ],
+    "anomaly": [
+      "{place} is full of the bad air. Throw bolts, walk slow.",
+      "Watch your step around {place}. Ground bites there.",
+      "Man went into {place} without bolts. Man is still in {place}.",
+      "{place} shimmers wrong. You'll see it if you're lucky."
+    ],
+    "rich": [
+      "Nobody's picked over {place} yet. Get there before the rest do.",
+      "{place} is untouched. That won't last the week.",
+      "There's still something worth taking at {place}.",
+      "If you're short on supplies, try {place}. It's been quiet."
+    ],
+    "stripped": [
+      "Don't bother with {place}. Stripped to the concrete.",
+      "{place} is picked clean. I checked twice.",
+      "Nothing left at {place} but rust."
+    ],
+    "border": [
+      "{place} is the way to {map}. Costs you, one way or another.",
+      "You want {map}? Through {place}. Bring money or bring nerve.",
+      "Road north runs through {place}. I wouldn't, but you look stupid enough."
+    ],
+    "trader": [
+      "{name} is still dealing at {place}. Fair, for a thief.",
+      "If you've got something to sell, {name} sits at {place}.",
+      "{name} at {place} was buying last I looked."
+    ],
+    "broke": [
+      "{name} at {place} is cleaned out. Somebody sold him half the Zone.",
+      "Don't bother hauling to {name}. His purse is empty.",
+      "{place} trader has no money left. Come back after a convoy."
+    ],
+    "quiet": [
+      "Nothing. And that bothers me more than gunfire.",
+      "Quiet week. Zone's holding its breath.",
+      "I've got nothing for you. Ask someone who leaves the fire.",
+      "No news. Count that as good news and move on."
+    ]
+  },
+
+  "dialogues": {
+    "loner_stalker_talk": {
+      "lines": [
+        "Ah, a stalker. Sit down, don't sit down, I don't care.",
+        "You're new. I can tell. Everyone's new until they're dead.",
+        "Get in, get paid, get out. That's the whole job.",
+        "You hear that? Dogs. It's always dogs.",
+        "Cold night. Good night. Nothing hunts well in the cold.",
+        "Don't stand in the open like that. Habit like that kills you."
+      ],
+      "options": [
+        {
+          "text": "Heard anything?",
+          "action": "rumor",
+          "repeatable": true
+        },
+        {
+          "text": "Any advice?",
+          "action": "say",
+          "repeatable": true,
+          "lines": [
+            "Bolts. Always bolts. A handful of bolts is worth a rifle out there.",
+            "Don't loot a body until you know what killed it.",
+            "If your detector starts singing, you're already too late. Walk back the way you came.",
+            "Trust the ones who share their vodka. Watch the ones who don't drink.",
+            "Never sleep somewhere you can't see the door.",
+            "The Zone gives, and then it takes it back with interest.",
+            "Weight kills more stalkers than mutants. Drop what you don't need."
+          ]
+        },
+        {"text": "Good hunting", "action": "end"}
+      ]
+    },
+
+    "trader_generic": {
+      "lines": [
+        "I'm buying, I'm selling... what have you got?",
+        "Ah. A stalker with something to sell. Sit.",
+        "Money first, questions later. That's how we stay friends.",
+        "You bring me artifacts, I bring you a long life. Simple.",
+        "No credit. Not for you, not for anyone."
+      ],
+      "options": [
+        {"text": "Show me what you've got", "action": "trade"},
+        {
+          "text": "What's the word?",
+          "action": "rumor",
+          "repeatable": true
+        },
+        {"text": "Nothing. Walk away", "action": "end"}
+      ]
+    },
+
+    "military_checkpoint": {
+      "lines": [
+        "Clearance required. Move along or pay up.",
+        "This sector is closed. You've got one chance to turn around.",
+        "Papers. No papers? Then we do this the other way.",
+        "You're not supposed to be here, and I'm not supposed to care."
+      ],
+      "options": [
+        {
+          "text": "Pay {amount} RU",
+          "action": "pay",
+          "amount": 100,
+          "success_line": "Fine. Keep moving, and don't stop.",
+          "fail_line": "Empty pockets. Then get out of my sight.",
+          "on_success": {"pacify": true, "grant_passage": true}
+        },
+        {
+          "text": "What's going on out there?",
+          "action": "rumor",
+          "repeatable": true
+        },
+        {"text": "Draw on him", "action": "attack"},
+        {"text": "Back off", "action": "end"}
+      ]
+    },
+
+    "bandit_shakedown": {
+      "lines": [
+        "Well, look at this one. Hand over the cash, boar.",
+        "Wrong road, stalker. Toll's due.",
+        "Nice gear. Be a shame if it changed hands.",
+        "You lost? Because this is where lost people pay."
+      ],
+      "options": [
+        {
+          "text": "Pay {amount} RU",
+          "action": "pay",
+          "amount": 50,
+          "success_line": "Heh. Get lost before I change my mind.",
+          "fail_line": "Nothing on you? Then you're no use to me.",
+          "on_success": {"pacify": true}
+        },
+        {"text": "Open fire", "action": "attack"},
+        {"text": "Back away slowly", "action": "end"}
+      ]
+    },
+
+    "duty_talk": {
+      "lines": [
+        "State your business. Quickly.",
+        "Another freelancer. The Zone must be cleansed, not looted.",
+        "We hold this ground so people like you can be careless somewhere else."
+      ],
+      "options": [
+        {"text": "What's the situation?", "action": "rumor", "repeatable": true},
+        {
+          "text": "Why do you fight Freedom?",
+          "action": "say",
+          "repeatable": true,
+          "lines": [
+            "Because they'd open the gates and let this place walk south. Ask them yourself, if you like anarchists.",
+            "They call it freedom. I call it letting a fire spread because you like the colour."
+          ]
+        },
+        {"text": "Understood", "action": "end"}
+      ]
+    },
+
+    "freedom_talk": {
+      "lines": [
+        "Hey! Another free man. Or a tourist. We'll see.",
+        "Zone belongs to everyone. Tell that to the ones in helmets.",
+        "Drink? No? Suit yourself."
+      ],
+      "options": [
+        {"text": "Heard anything?", "action": "rumor", "repeatable": true},
+        {
+          "text": "Why fight Duty?",
+          "action": "say",
+          "repeatable": true,
+          "lines": [
+            "Because they want to wall off the only honest place left on earth.",
+            "They think they're saving the world. They're just building a fence and shooting whoever leans on it."
+          ]
+        },
+        {"text": "Keep well", "action": "end"}
+      ]
+    },
+
+    "beast_growl": {
+      "non_verbal": true,
+      "lines": [
+        "*a low growl builds in its throat*",
+        "*it circles, watching you, unhurried*",
+        "*it has not decided about you yet*",
+        "*whimper - then teeth*"
+      ],
+      "options": []
+    },
+
+    "beast_hiss": {
+      "non_verbal": true,
+      "lines": [
+        "*the air distorts, and something hisses*",
+        "*silence, and the smell of blood*",
+        "*you see nothing. Something sees you.*"
+      ],
+      "options": []
+    }
+  }
+}

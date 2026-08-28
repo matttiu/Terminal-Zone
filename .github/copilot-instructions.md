@@ -1,16 +1,47 @@
-# Project: TERMINAL ZONE (STALKER Sim)
+# Project: TERMINAL ZONE
 
-## The Vision
-A hardcore, system-driven text survival game. The world must feel "alive" through A-Life simulation. 
+## The vision
+A hardcore, system-driven text survival game. The world must feel alive through
+A-Life simulation — and it must be a **modular engine**, so anyone can drop in
+their own JSON content pack and play a different Zone without writing Python.
 
-## Core Rules for the AI Agent:
-1. **Systemic over Scripted:** Never hardcode encounters. Instead, build systems (e.g., "If NPC and Player are in the same node, trigger combat logic").
-2. **Grit & Misery:** Survival mechanics must be punishing. Weight matters, radiation kills slowly, and anomalies are lethal.
-3. **A-Life Simulation:** Every turn/tick, all entities in the world must update their state and location, not just the player.
-4. **Technical Style:** Python 3.x, Object-Oriented, Modular (separate logic into files). Use `colorama` for terminal vibes.
+## The rule that outranks the others
+**No hardcoding.** Nothing under `engine/` may name a faction, location, item,
+NPC or balance number belonging to the game world. Those live in `content/`.
 
-## Project Structure:
-- `main.py`: The central game loop.
-- `world.py`: Map nodes and environment logic (Anomalies, Radiation).
-- `entities.py`: Classes for Player, NPCs, and Mutants.
-- `systems.py`: Combat, Inventory, and Survival math.
+If you are about to write `if faction == "Bandit"`, `"Rookie Village"`, or a
+bare threshold like `health < 30`, stop. The right move is:
+- a new field on a content schema (`engine/model/*.py`), and
+- a mechanism in the engine that reads it.
+
+The test: could someone ship a completely different setting — different
+factions, maps, items, dialogue — by editing only JSON? If not, the change is
+in the wrong layer.
+
+## Where things go
+- `engine/content/` — loading, validating and merging content packs
+- `engine/model/` — content parsed into typed objects (items, factions, roles,
+  maps, dialogue, balance)
+- `engine/sim/` — actors, AI, combat, environment, population, the tick
+- `engine/ui/` — rendering, conversations, commands, the REPL
+- `content/<pack>/` — the actual game world
+
+## Working rules
+1. **Systemic over scripted.** Build the rule, not the encounter. AI behaviour
+   is a `Role` in `entities.json`; it has no thresholds of its own in Python.
+2. **Targeting is by tag, never by name.** A role seeks nodes tagged `hotspot`;
+   the map decides which those are.
+3. **Fail loudly.** Content errors raise `ContentError` naming the file and
+   field. Never `except: pass` — a swallowed exception is a bug you will pay for
+   later at ten times the price.
+4. **The turn contract.** A tick is atomic: environment, decisions, engagement,
+   combat, upkeep. The UI reads world state only after a tick completes.
+5. **Seeded randomness.** Draw from `engine.rng.Rng`, never the global `random`,
+   so `--seed` reproduces a run exactly.
+
+## Verifying a change
+```
+python main.py --validate                  content still resolves
+python main.py --simulate 500 --seed 1     A-Life is stable over time
+python main.py --content content/dark_valley --validate   layering still works
+```

@@ -1,0 +1,104 @@
+{
+  "id": "garbage",
+  "name": "Garbage",
+  "description": "A landfill the size of a town. Everything the Zone ate, spat back out.",
+
+  "population": {
+    "quotas": {
+      "loner_stalker": 4,
+      "bandit_raider": 8,
+      "military_guard": 1
+    },
+    "spawn_tags": ["gateway", "home"]
+  },
+
+  "ambient_spawns": [
+    {
+      "tags": ["mutant_den"],
+      "templates": [
+        {"template": "blind_dog", "weight": 0.4},
+        {"template": "boar", "weight": 0.4},
+        {"template": "bloodsucker", "weight": 0.2}
+      ],
+      "chance": 0.25,
+      "count": [1, 2],
+      "max_per_node": 4
+    }
+  ],
+
+  "locations": [
+    {
+      "id": "south_checkpoint",
+      "name": "South Checkpoint",
+      "description": "The way back to the Cordon. A bored soldier waves you through, eventually.",
+      "owner": "military",
+      "restricted": true,
+      "tags": ["gateway", "home"],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "transition": {"map": "cordon", "entry": "checkpoint"},
+      "links": ["flea_market"]
+    },
+    {
+      "id": "flea_market",
+      "name": "Flea Market",
+      "description": "Tarps, crates, and a man who will buy literally anything.",
+      "owner": "loner",
+      "shelter": true,
+      "tags": ["market", "home", "safe"],
+      "resources": 2,
+      "links": ["depot", "vehicle_graveyard", "scrap_shack"],
+      "entities": [
+        {"template": "flea_market_trader", "respawn_turns": 60},
+        {"template": "loner_guard", "count": 2, "respawn_turns": 25}
+      ]
+    },
+    {
+      "id": "scrap_shack",
+      "name": "Scrap Shack",
+      "description": "Corrugated iron and a working stove. Good enough.",
+      "owner": "loner",
+      "shelter": true,
+      "tags": ["safe"],
+      "resources": 2,
+      "links": []
+    },
+    {
+      "id": "depot",
+      "name": "Depot",
+      "description": "Bandits run this yard. They run it badly, but they run it.",
+      "owner": "bandit",
+      "tags": ["home", "hotspot"],
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "links": ["northern_checkpoint"]
+    },
+    {
+      "id": "northern_checkpoint",
+      "name": "Northern Checkpoint",
+      "description": "An abandoned transit point. Nobody claims it, everybody passes through.",
+      "tags": ["crossroads"],
+      "resources": 1,
+      "links": []
+    },
+    {
+      "id": "vehicle_graveyard",
+      "name": "Vehicle Graveyard",
+      "description": "Stacked hulks of trucks and APCs. Your detector will not stop clicking.",
+      "radiation": 0.6,
+      "anomaly_risk": 0.4,
+      "tags": ["hotspot", "mutant_den", "anomalous"],
+      "resources": 4,
+      "loot_table": "scavenge_anomalous",
+      "links": ["observation_post"]
+    },
+    {
+      "id": "observation_post",
+      "name": "Observation Post",
+      "description": "A concrete tooth on a rise. You can see the whole dump from here.",
+      "tags": ["crossroads"],
+      "resources": 1,
+      "links": []
+    }
+  ]
+}

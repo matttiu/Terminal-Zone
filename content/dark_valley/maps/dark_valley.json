@@ -1,0 +1,73 @@
+{
+  "id": "dark_valley",
+  "name": "Dark Valley",
+  "description": "A cut in the hills where two ideologies shoot at each other over a farmhouse.",
+
+  "population": {
+    "quotas": {
+      "duty_trooper": 5,
+      "freedom_fighter": 5,
+      "bandit_raider": 3
+    },
+    "spawn_tags": ["gateway", "home"]
+  },
+
+  "ambient_spawns": [
+    {
+      "tags": ["mutant_den"],
+      "templates": [
+        {"template": "bloodsucker", "weight": 0.4},
+        {"template": "pseudodog", "weight": 0.6}
+      ],
+      "chance": 0.2,
+      "count": [1, 2],
+      "max_per_node": 3
+    }
+  ],
+
+  "locations": [
+    {
+      "id": "valley_gate",
+      "name": "Valley Gate",
+      "description": "A gap in the wire where the road drops out of the landfill.",
+      "tags": ["gateway", "crossroads"],
+      "resources": 1,
+      "transition": {"map": "garbage", "entry": "northern_checkpoint"},
+      "links": ["farmstead", "quarry"]
+    },
+    {
+      "id": "farmstead",
+      "name": "Farmstead",
+      "description": "Duty took the farmhouse and never gave it back.",
+      "owner": "duty",
+      "shelter": true,
+      "restricted": true,
+      "tags": ["home", "safe"],
+      "resources": 2,
+      "loot_table": "scavenge_military",
+      "links": ["radio_mast"]
+    },
+    {
+      "id": "quarry",
+      "name": "Flooded Quarry",
+      "description": "Green water, dead machinery, and a hum you can feel in your teeth.",
+      "radiation": 0.5,
+      "anomaly_risk": 0.35,
+      "tags": ["hotspot", "anomalous", "mutant_den"],
+      "resources": 4,
+      "loot_table": "scavenge_anomalous",
+      "links": ["radio_mast"]
+    },
+    {
+      "id": "radio_mast",
+      "name": "Radio Mast",
+      "description": "Freedom broadcasts from up here. Nobody is sure to whom.",
+      "owner": "freedom",
+      "shelter": true,
+      "tags": ["home", "hotspot"],
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "links": []
+    }
+  ]
+}

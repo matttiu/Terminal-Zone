@@ -1,0 +1,45 @@
+{
+  "tables": {
+    "scavenge_common": {
+      "nothing_weight": 55,
+      "entries": [
+        {"item": "medkit", "weight": 12},
+        {"item": "vodka",  "weight": 14},
+        {"item": "bread",  "weight": 10},
+        {"item": "bullets", "weight": 8, "count": [4, 12]}
+      ]
+    },
+    "scavenge_industrial": {
+      "nothing_weight": 45,
+      "entries": [
+        {"item": "bullets", "weight": 20, "count": [6, 18]},
+        {"item": "medkit", "weight": 10},
+        {"item": "makarov", "weight": 3},
+        {"item": "leather_jacket", "weight": 2}
+      ]
+    },
+    "scavenge_anomalous": {
+      "nothing_weight": 60,
+      "entries": [
+        {"item": "artifact_stone_flower", "weight": 12},
+        {"item": "artifact_jellyfish", "weight": 10},
+        {"item": "vodka", "weight": 18}
+      ]
+    },
+    "scavenge_military": {
+      "nothing_weight": 50,
+      "entries": [
+        {"item": "rifle_rounds", "weight": 20, "count": [8, 20]},
+        {"item": "medkit", "weight": 12},
+        {"item": "gasmask", "weight": 6},
+        {"item": "ak74", "weight": 2}
+      ]
+    },
+    "corpse_bonus": {
+      "nothing_weight": 0,
+      "entries": [
+        {"item": "bullets", "weight": 1, "count": [3, 10]}
+      ]
+    }
+  }
+}

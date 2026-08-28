@@ -1,0 +1,85 @@
+{
+  "items": [
+    {
+      "id": "medkit", "name": "Medkit", "category": "consumable",
+      "weight": 1.5, "value": 10,
+      "description": "Army-issue field kit. Smells of iodine.",
+      "consume_on_use": true,
+      "effects": [{"op": "heal", "amount": 25}]
+    },
+    {
+      "id": "vodka", "name": "Vodka", "category": "consumable",
+      "weight": 0.7, "value": 5,
+      "description": "Cheap, warm, and the only rad cure most stalkers can afford.",
+      "consume_on_use": true,
+      "effects": [{"op": "reduce_rads", "amount": 5.0}]
+    },
+    {
+      "id": "bread", "name": "Loaf of Bread", "category": "consumable",
+      "weight": 0.4, "value": 3,
+      "description": "Stale, but it keeps you upright.",
+      "consume_on_use": true,
+      "effects": [{"op": "heal", "amount": 5}]
+    },
+    {
+      "id": "artifact_stone_flower", "name": "Stone Flower", "category": "artifact",
+      "weight": 2.0, "value": 100,
+      "description": "A crystalline bloom that hums when you hold it. It is also cooking you.",
+      "consume_on_use": false,
+      "effects": [{"op": "add_rads", "amount": 2.0}]
+    },
+    {
+      "id": "artifact_jellyfish", "name": "Jellyfish", "category": "artifact",
+      "weight": 1.0, "value": 140,
+      "description": "Translucent, cold to the touch. Bleeds off radiation.",
+      "consume_on_use": false,
+      "effects": [{"op": "reduce_rads", "amount": 1.0}]
+    },
+    {
+      "id": "bullets", "name": "Pistol Rounds", "category": "ammo",
+      "weight": 0.01, "value": 1, "stackable": true,
+      "description": "9x18mm. The Zone's real currency."
+    },
+    {
+      "id": "rifle_rounds", "name": "Rifle Rounds", "category": "ammo",
+      "weight": 0.02, "value": 2, "stackable": true,
+      "description": "5.45x39mm."
+    },
+    {
+      "id": "makarov", "name": "Makarov", "category": "weapon",
+      "weight": 1.5, "value": 120,
+      "description": "Worn pistol. Better than fists, barely.",
+      "weapon": {"damage": 12, "ammo": "bullets", "magazine": 8, "loaded": 8}
+    },
+    {
+      "id": "ak74", "name": "AK-74", "category": "weapon",
+      "weight": 4.5, "value": 400,
+      "description": "Standard issue. Loud, reliable, heavy.",
+      "weapon": {"damage": 45, "ammo": "rifle_rounds", "magazine": 30, "loaded": 30}
+    },
+    {
+      "id": "sawn_off", "name": "Sawn-off Shotgun", "category": "weapon",
+      "weight": 3.0, "value": 180,
+      "description": "Bandit favourite. Devastating up close.",
+      "weapon": {"damage": 30, "ammo": "bullets", "magazine": 2, "loaded": 2}
+    },
+    {
+      "id": "gasmask", "name": "Gasmask", "category": "armor",
+      "weight": 1.2, "value": 200,
+      "description": "Cracked lens, working filter.",
+      "armor": {"rad_protection": 0.5, "damage_reduction": 0.0}
+    },
+    {
+      "id": "leather_jacket", "name": "Leather Jacket", "category": "armor",
+      "weight": 3.0, "value": 250,
+      "description": "Stops a knife. Optimistic about bullets.",
+      "armor": {"rad_protection": 0.1, "damage_reduction": 0.15}
+    },
+    {
+      "id": "hazmat_suit", "name": "Hazmat Suit", "category": "armor",
+      "weight": 8.0, "value": 900,
+      "description": "Sealed scientific suit. Heavy as sin.",
+      "armor": {"rad_protection": 0.95, "damage_reduction": 0.1}
+    }
+  ]
+}

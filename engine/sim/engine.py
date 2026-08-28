@@ -1,0 +1,411 @@
+"""The simulation engine: one tick, in a fixed order, every time.
+
+The old engine let the UI and the world interleave, which is how NPCs ended up
+appearing in two places at once. Here a tick is atomic — environment, decisions,
+engagement, combat, deaths, upkeep — and the UI only ever reads the world once
+the tick has finished.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from ..content.registry import Content
+from ..log import get as get_log
+from ..model.items import Item
+from ..model.world import Location, ZoneMap
+from ..rng import Rng
+from . import environment, pda
+from .actors import Actor, Corpse, Npc, Player
+from .ai import Brain, WorldView
+from .combat import AttackResult, resolve_attack, should_break_contact
+from .population import Population
+from .spawner import Spawner
+
+
+@dataclass
+class TickReport:
+    """Everything that happened in one tick that the player might care about."""
+
+    turn: int
+    player_environment: environment.EnvironmentReport | None = None
+    attacks_on_player: list[AttackResult] = field(default_factory=list)
+    deaths: list[str] = field(default_factory=list)
+    arrivals: list[str] = field(default_factory=list)
+    player_died: bool = False
+
+
+class SimulationEngine:
+    """Owns the world state and advances it."""
+
+    def __init__(self, content: Content, seed: int | None = None) -> None:
+        self.content = content
+        self.rng = Rng(seed)
+        self.balance = content.balance
+        self.log = get_log()
+
+        self.turn = 0
+        self.npcs: list[Npc] = []
+        self.player: Player | None = None
+
+        self.pda = pda.PdaFeed(self.balance.pda.max_history)
+        muted = []
+        if not self.balance.pda.log_npc_movement:
+            muted.append(pda.MOVEMENT)
+        if not self.balance.pda.log_npc_combat:
+            muted.append(pda.COMBAT)
+        if not self.balance.pda.log_spawns:
+            muted.append(pda.SPAWN)
+        self.pda.mute(muted)
+
+        self.spawner = Spawner(content, self.rng)
+        self.population = Population(content, self.rng, self.spawner, self.balance)
+        self.brain = Brain(content, self.rng)
+
+    # --- setup ---
+    def start(self) -> Player:
+        """Create the player from the manifest and populate every map."""
+        start = self.content.start
+        zone = self.content.zone(start.map_id)
+        location = zone.require(start.location_id, "manifest.json.start")
+
+        self.player = Player(
+            name=start.name,
+            faction=start.faction,
+            location=location,
+            health=start.health,
+            money=start.money,
+            carry_capacity=start.carry_capacity,
+        )
+        self.player.max_health = self.balance.survival.max_health
+        for item in self.content.roll_loadout(start.loadout, self.rng):
+            self.player.inventory.add(item)
+        self.player.equip_best_weapon()
+
+        for map_zone in self.content.maps.values():
+            self.npcs.extend(self.population.seed(map_zone))
+        self.pda.set_turn(1)
+
+        self.log.info(
+            "world seeded: %d npcs across %d maps", len(self.npcs), len(self.content.maps)
+        )
+        return self.player
+
+    # --- queries ---
+    @property
+    def zone(self) -> ZoneMap:
+        """The map the player is standing in."""
+        return self.content.zone(self.player.map_id)
+
+    def npcs_at(self, location: Location | None) -> list[Npc]:
+        """Living NPCs on exactly this node, ordered as they were spawned."""
+        if location is None:
+            return []
+        return [
+            npc for npc in self.npcs
+            if npc.alive and npc.location is not None and npc.location is location
+        ]
+
+    def occupancy(self, map_id: str) -> dict[str, list[Npc]]:
+        table: dict[str, list[Npc]] = {}
+        for npc in self.npcs:
+            if npc.alive and npc.map_id == map_id and npc.location_id:
+                table.setdefault(npc.location_id, []).append(npc)
+        return table
+
+    def traders_at(self, location: Location | None) -> list[Npc]:
+        return [npc for npc in self.npcs_at(location) if npc.is_trader]
+
+    def is_hostile_to_player(self, npc: Npc) -> bool:
+        """Whether this NPC would shoot the player right now."""
+        if npc.pacified or not npc.alive:
+            return False
+        if npc.role.hostile_to_player_on_sight:
+            return True
+        return self.content.factions.is_hostile_to_player(npc.faction, self.player.faction)
+
+    # --- shared world actions ---
+    def scavenge_node(self, actor: Actor, location: Location) -> Item | None:
+        """Search a node, consuming one of its finite resources on a find.
+
+        Used by both the player command and NPC scavenging so the Zone is
+        depleted by everyone equally. A node's pool counts *finds*, not
+        attempts, so fruitless searching does not strip it bare.
+        """
+        if not location.has_resources:
+            return None
+        item = self.content.roll_loot(location.loot_table, self.rng)
+        if item is None:
+            return None
+        location.take_resource()
+        if not actor.inventory.add(item):
+            location.ground_items.append(item)
+            return None
+        return item
+
+    def kill(self, victim: Actor, killer: Actor | None = None) -> None:
+        """Turn an actor into a corpse and settle the consequences."""
+        location = victim.location
+        extra: list[Item] = []
+        bonus = self.content.roll_loot(self.balance.combat.corpse_bonus_table, self.rng)
+        if bonus is not None:
+            extra.append(bonus)
+
+        corpse = victim.make_corpse(self.turn, extra)
+        if location is not None:
+            location.corpses.append(corpse)
+
+        if isinstance(victim, Npc):
+            if victim in self.npcs:
+                self.npcs.remove(victim)
+            order = self.population.request_reinforcement(victim, self.turn)
+            if order is not None:
+                self.pda.log(
+                    pda.WORLD,
+                    f"{self.content.factions.name_of(victim.faction)} are moving people "
+                    f"toward {location.name if location else 'the area'}.",
+                    location.map_id if location else None,
+                )
+
+        for npc in self.npcs:
+            if npc.target is victim:
+                npc.target = None
+
+        place = location.name if location else "parts unknown"
+        self.pda.log(
+            pda.DEATH,
+            f"{victim.display_name} ({self.content.factions.name_of(victim.faction)}) "
+            f"was killed at {place}.",
+            location.map_id if location else None,
+            {
+                "name": victim.display_name,
+                "faction": victim.faction or "",
+                "place": place,
+                "kind": getattr(victim, "type_name", ""),
+            },
+        )
+        if isinstance(killer, Player):
+            killer.kills += 1
+
+    def player_attacks(self, target: Npc) -> AttackResult:
+        """Resolve a shot fired by the player, including the reputation fallout."""
+        result = resolve_attack(self.player, target, self.balance.combat, self.rng)
+        turned = self.content.factions.record_player_attack(target.faction, self.player.faction)
+        target.pacified = False
+        target.target = self.player
+
+        if self.balance.combat.aggro_spreads_to_faction_at_node:
+            for witness in self.npcs_at(self.player.location):
+                if witness is not target and witness.faction == target.faction:
+                    witness.pacified = False
+                    witness.target = self.player
+
+        for faction_id in turned:
+            self.pda.log(
+                pda.WORLD,
+                f"{self.content.factions.name_of(faction_id)} have marked you hostile.",
+                self.player.map_id,
+            )
+        if result.killed:
+            self.kill(target, self.player)
+        return result
+
+    # --- the tick ---
+    def tick(self) -> TickReport:
+        """Advance the whole world by one turn."""
+        self.turn += 1
+        self.pda.set_turn(self.turn)
+        report = TickReport(turn=self.turn)
+        rules = self.balance
+
+        if self.player is not None:
+            self.player.turns_survived += 1
+            report.player_environment = environment.step_environment(
+                self.player, rules.survival, self.rng
+            )
+
+        self._phase_environment()
+        self._phase_decisions()
+        self._phase_engagement()
+        report.attacks_on_player = self._phase_combat(report)
+        self._phase_upkeep(report)
+
+        if self.player is not None and not self.player.alive:
+            report.player_died = True
+
+        # Anything the player does before the next tick belongs to that turn,
+        # not this one, so their own actions read correctly in the log.
+        self.pda.set_turn(self.turn + 1)
+        return report
+
+    def _phase_environment(self) -> None:
+        for npc in list(self.npcs):
+            if not npc.alive:
+                continue
+            environment.step_environment(npc, self.balance.survival, self.rng)
+            if not npc.alive:
+                self.kill(npc)
+
+    def _phase_decisions(self) -> None:
+        """Let every NPC act, one map at a time so each sees a coherent world."""
+        by_map: dict[str, list[Npc]] = {}
+        for npc in self.npcs:
+            if npc.alive and npc.map_id:
+                by_map.setdefault(npc.map_id, []).append(npc)
+
+        for map_id, residents in by_map.items():
+            zone = self.content.maps.get(map_id)
+            if zone is None:
+                continue
+            view = WorldView(
+                zone=zone,
+                content=self.content,
+                rng=self.rng,
+                occupancy=self.occupancy(map_id),
+                scavenge=self.scavenge_node,
+                report=lambda category, text, npc: self.pda.log(category, text, npc.map_id),
+            )
+            for npc in residents:
+                if not npc.alive:
+                    continue
+                previous = npc.location
+                action = self.brain.decide(npc, view)
+                if npc.location is not previous and previous is not None:
+                    self.pda.log(
+                        pda.MOVEMENT,
+                        f"{npc.display_name} moved from {previous.name} to {npc.location.name}.",
+                        map_id,
+                    )
+                    if npc in view.occupancy.get(previous.id, []):
+                        view.occupancy[previous.id].remove(npc)
+                    # A migrant that stepped across a border is no longer part of
+                    # this map's picture; do not put them back into it.
+                    if npc.map_id == map_id:
+                        view.occupancy.setdefault(npc.location_id, []).append(npc)
+                elif action.startswith("found "):
+                    self.pda.log(pda.WORLD, f"{npc.display_name} {action} at {npc.location.name}.", map_id)
+
+    def _phase_engagement(self) -> None:
+        """Decide who is shooting at whom, node by node."""
+        factions = self.content.factions
+        by_node: dict[tuple[str, str], list[Npc]] = {}
+        for npc in self.npcs:
+            if npc.alive and npc.map_id and npc.location_id:
+                by_node.setdefault((npc.map_id, npc.location_id), []).append(npc)
+
+        engage_chance = self.balance.combat.engage_chance
+        for (map_id, location_id), present in by_node.items():
+            for npc in present:
+                if npc.target is not None and npc.target.alive and npc.target.location is npc.location:
+                    continue
+                npc.target = None
+                enemies = [
+                    other for other in present
+                    if other is not npc and factions.is_hostile(npc.faction, other.faction)
+                ]
+                if enemies and self.rng.chance(engage_chance):
+                    npc.target = self.rng.choice(enemies)
+
+            if (
+                self.player is not None
+                and self.player.alive
+                and self.player.location_id == location_id
+                and self.player.map_id == map_id
+            ):
+                for npc in present:
+                    if npc.target is None and self.is_hostile_to_player(npc):
+                        npc.target = self.player
+
+    def _phase_combat(self, report: TickReport) -> list[AttackResult]:
+        """Everyone with a target takes one shot."""
+        on_player: list[AttackResult] = []
+        for npc in list(self.npcs):
+            target = npc.target
+            if not npc.alive or target is None:
+                continue
+            if not target.alive or target.location is not npc.location:
+                npc.target = None
+                continue
+
+            if should_break_contact(npc, self.balance.combat, self.rng):
+                retreat = self.rng.choice(npc.location.neighbor_list())
+                if retreat is not None:
+                    self.pda.log(
+                        pda.COMBAT,
+                        f"{npc.display_name} breaks contact and falls back to {retreat.name}.",
+                        npc.map_id,
+                    )
+                    npc.location = retreat
+                    npc.target = None
+                    continue
+
+            result = resolve_attack(npc, target, self.balance.combat, self.rng)
+            if target is self.player:
+                on_player.append(result)
+            else:
+                self.pda.log(
+                    pda.COMBAT,
+                    result.describe(npc.display_name, target.display_name)
+                    + f" ({npc.location.name})",
+                    npc.map_id,
+                    {"place": npc.location.name, "faction": npc.faction or ""},
+                )
+            if result.killed:
+                if target is self.player:
+                    report.player_died = True
+                else:
+                    self.kill(target, npc)
+                    npc.target = None
+        return on_player
+
+    def _phase_upkeep(self, report: TickReport) -> None:
+        """Regenerate resources, restock traders, and top the population back up."""
+        world = self.balance.world
+        decay_after = world.corpse_decay_turns
+        for zone in self.content.maps.values():
+            for location in zone:
+                if world.resource_regen_chance > 0 and location.resources < world.resource_regen_cap:
+                    if self.rng.chance(world.resource_regen_chance):
+                        location.replenish(1, world.resource_regen_cap)
+                if decay_after > 0 and location.corpses:
+                    # Bodies rot, and whatever was on them goes with the crows.
+                    # Without this the Zone silently accumulates a loot pile at
+                    # every contested node.
+                    location.corpses = [
+                        corpse for corpse in location.corpses
+                        if not corpse.is_empty and self.turn - corpse.turn < decay_after
+                    ]
+
+        for npc in self.npcs:
+            if npc.is_trader and self.spawner.restock(npc, self.turn):
+                self.pda.log(
+                    pda.TRADE,
+                    f"{npc.display_name} has fresh stock at "
+                    f"{npc.location.name if npc.location else 'their post'}.",
+                    npc.map_id,
+                )
+
+        if self.turn % self.balance.population.check_every_turns == 0:
+            protect = self.player.location if self.player else None
+            for zone in self.content.maps.values():
+                change = self.population.maintain(zone, self.npcs, self.turn, protect)
+                for npc in change.spawned:
+                    self.npcs.append(npc)
+                    self.pda.log(
+                        pda.SPAWN,
+                        f"{npc.display_name} ({self.content.factions.name_of(npc.faction)}) "
+                        f"arrived at {npc.location.name}.",
+                        zone.id,
+                    )
+                    if self.player and npc.location is self.player.location:
+                        report.arrivals.append(npc.display_name)
+                for npc in change.despawned:
+                    if npc in self.npcs:
+                        self.npcs.remove(npc)
+
+        for npc in self.population.due_reinforcements(self.turn, dict(self.content.maps), self.npcs):
+            self.npcs.append(npc)
+            self.pda.log(
+                pda.SPAWN,
+                f"Reinforcement: {npc.display_name} arrived at {npc.location.name}.",
+                npc.map_id,
+            )

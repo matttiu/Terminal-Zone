@@ -1,0 +1,17 @@
+{
+  "items": [
+    {
+      "id": "rusty_key", "name": "Rusty Key", "category": "misc",
+      "weight": 0.1, "value": 5,
+      "description": "Fits a lock somebody welded shut years ago.",
+      "consume_on_use": false
+    },
+    {
+      "id": "artifact_moonlight", "name": "Moonlight", "category": "artifact",
+      "weight": 1.5, "value": 320,
+      "description": "It glows faintly, and the glow follows you when you close your eyes.",
+      "consume_on_use": false,
+      "effects": [{"op": "heal", "amount": 10}, {"op": "add_rads", "amount": 4.0}]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "dark_valley",
+  "name": "Dark Valley (example mod)",
+  "version": "1.0.0",
+  "engine_api": 1,
+  "description": "An example mod. It adds one map, two items and two templates on top of core, and edits nothing that core ships.",
+
+  "requires": ["core"],
+
+  "files": {
+    "items": ["items.json"],
+    "entities": ["entities.json"],
+    "maps": ["maps/dark_valley.json"]
+  }
+}

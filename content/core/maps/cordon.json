@@ -1,0 +1,125 @@
+{
+  "id": "cordon",
+  "name": "Cordon",
+  "description": "The southern edge of the Zone. Rookies, rust, and the army watching the fence.",
+
+  "population": {
+    "quotas": {
+      "loner_stalker": 8,
+      "bandit_raider": 4,
+      "military_soldier": 3,
+      "military_guard": 2
+    },
+    "spawn_tags": ["gateway", "home"]
+  },
+
+  "ambient_spawns": [
+    {
+      "tags": ["mutant_den"],
+      "templates": [
+        {"template": "blind_dog", "weight": 0.6},
+        {"template": "flesh", "weight": 0.3},
+        {"template": "pseudodog", "weight": 0.1}
+      ],
+      "chance": 0.15,
+      "count": [1, 2],
+      "max_per_node": 3
+    }
+  ],
+
+  "locations": [
+    {
+      "id": "rookie_village",
+      "name": "Rookie Village",
+      "description": "A ring of shacks around a fire barrel. Somebody is always playing guitar badly.",
+      "owner": "loner",
+      "shelter": true,
+      "tags": ["market", "home", "safe"],
+      "resources": 2,
+      "loot_table": "scavenge_common",
+      "links": ["mill", "riverside"],
+      "entities": [
+        {"template": "sidorovich", "respawn_turns": 60},
+        {"template": "loner_guard", "count": 2, "respawn_turns": 25}
+      ]
+    },
+    {
+      "id": "mill",
+      "name": "Mill",
+      "description": "An old water mill. Neutral ground, by unspoken agreement.",
+      "resources": 2,
+      "tags": ["crossroads"],
+      "links": ["bridge", "watchtower"]
+    },
+    {
+      "id": "watchtower",
+      "name": "Watchtower",
+      "description": "A rusted observation post. Good sightlines, bad ladder.",
+      "owner": "military",
+      "tags": ["home"],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "links": []
+    },
+    {
+      "id": "riverside",
+      "name": "Riverside",
+      "description": "Shoreline littered with half-sunk wrecks and fishing line.",
+      "resources": 3,
+      "tags": ["hotspot"],
+      "loot_table": "scavenge_common",
+      "links": []
+    },
+    {
+      "id": "bridge",
+      "name": "Bridge",
+      "description": "The army holds the crossing. A machine gun nest watches the road.",
+      "owner": "military",
+      "restricted": true,
+      "tags": ["crossroads", "home"],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "links": ["farm"]
+    },
+    {
+      "id": "farm",
+      "name": "Farm",
+      "description": "Collapsed barns and a field gone to seed.",
+      "resources": 2,
+      "tags": ["crossroads"],
+      "links": ["factory", "atp"]
+    },
+    {
+      "id": "atp",
+      "name": "ATP",
+      "description": "A bandit camp built into a wrecked train depot.",
+      "owner": "bandit",
+      "tags": ["home"],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "links": ["factory"]
+    },
+    {
+      "id": "factory",
+      "name": "Factory",
+      "description": "A derelict works. The air shimmers wrong between the presses.",
+      "anomaly_risk": 0.18,
+      "resources": 3,
+      "tags": ["hotspot", "mutant_den", "anomalous"],
+      "loot_table": "scavenge_industrial",
+      "links": ["checkpoint"]
+    },
+    {
+      "id": "checkpoint",
+      "name": "Checkpoint",
+      "description": "Concrete blocks and razor wire. The road north starts here.",
+      "owner": "military",
+      "restricted": true,
+      "tags": ["gateway", "crossroads"],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "transition": {"map": "garbage", "entry": "south_checkpoint"},
+      "links": []
+    }
+  ]
+}

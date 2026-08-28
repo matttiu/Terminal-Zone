@@ -1,0 +1,29 @@
+{
+  "symmetric_relations": true,
+  "default_relation": 0,
+
+  "factions": [
+    {"id": "loner",    "name": "Loner",    "color": "green",  "territory_label": "STALKER CAMP",      "playable": true},
+    {"id": "bandit",   "name": "Bandit",   "color": "red",    "territory_label": "BANDIT CONTROLLED"},
+    {"id": "military", "name": "Military", "color": "yellow", "territory_label": "MILITARY ZONE"},
+    {"id": "trader",   "name": "Trader",   "color": "cyan",   "territory_label": "TRADE POST"},
+    {"id": "duty",     "name": "Duty",     "color": "red",    "territory_label": "DUTY OUTPOST"},
+    {"id": "freedom",  "name": "Freedom",  "color": "green",  "territory_label": "FREEDOM CAMP"},
+    {"id": "mutant",   "name": "Mutant",   "color": "magenta","territory_label": "INFESTED"}
+  ],
+
+  "relations": {
+    "loner":    {"bandit": -1, "mutant": -1, "military": 0, "trader": 0},
+    "bandit":   {"military": -1, "trader": -1, "mutant": -1},
+    "military": {"mutant": -1, "trader": 0},
+    "trader":   {"mutant": -1},
+    "duty":     {"freedom": -1, "bandit": -1, "mutant": -1},
+    "freedom":  {"bandit": -1, "mutant": -1}
+  },
+
+  "reputation": {
+    "attack_penalty": -1,
+    "hostile_threshold": -1,
+    "spreads_to_allies": true
+  }
+}
