@@ -352,7 +352,7 @@ each tick, so a player action logs against the turn it will resolve in.
 
 ```bash
 pip install -e ".[dev]"                                    # pytest
-python -m pytest                                           # the test suite (about 160 tests, ~1 minute)
+python -m pytest                                           # the test suite (126 tests, under a minute)
 python -m tools.monkey --games 40 --steps 500              # random-input crash hunt
 python -m tools.survivor --games 20 --turns 1500           # careful-player balance bot
 python -m tools.screenshot --size 100x30 "go 1" "map"      # see the screen as text
