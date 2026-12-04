@@ -26,6 +26,7 @@ VERBS = [
     "look", "map", "scavenge", "status", "inv", "use", "equip", "reload", "talk",
     "fire", "loot", "trade", "buy", "sell", "leave", "pda", "bolt", "wait", "help",
     "move", "wear", "go", "x", "", "0", "1", "2", "3", "9", "drop", "rest", "aim",
+    "examine", "g", "f", "quit", "wait 5", "sell", "buy", "talk",
 ]
 
 
@@ -47,6 +48,23 @@ def _arguments(game) -> list[str]:
     return options
 
 
+def command_count_guard(game) -> bool:
+    """Sanity checks between commands: state the UI relies on must hold."""
+    player = game.player
+    assert player.location is not None
+    assert player.location.id in game.content.maps[player.map_id].locations
+    assert all(item in player.inventory.items for item in player.worn_items())
+    # Every screen must actually render, not merely build.
+    from rich.console import Console
+
+    scratch = Console(file=io.StringIO(), width=100, color_system=None)
+    scratch.print(game.current_view()[0](96, 24))
+    scratch.print(game.render.header(player, game.engine, game.title))
+    scratch.print(game.render.status_bar(player, game.engine))
+    scratch.print(game.render.minimap(game.engine.zone, player, game.engine, 40, 14))
+    return False
+
+
 def play(pack: str, seed: int, steps: int, quiet: bool = True) -> list[str] | None:
     """Play one game. Returns the failing command history, or None on success."""
     from engine.ui.game import Game
@@ -61,9 +79,14 @@ def play(pack: str, seed: int, steps: int, quiet: bool = True) -> list[str] | No
             for _ in range(steps):
                 if not game.running:
                     break
-                verb = rng.choice(VERBS)
-                argument = rng.choice(_arguments(game))
-                command = f"{verb} {argument}".strip()
+                if command_count_guard(game):
+                    break
+                if history and rng.random() < 0.25:
+                    command = history[-1]  # Repeating is how confirmations happen.
+                else:
+                    verb = rng.choice(VERBS)
+                    argument = rng.choice(_arguments(game))
+                    command = f"{verb} {argument}".strip()
                 history.append(command)
                 game.execute(command)
     except Exception:  # noqa: BLE001 - reporting every crash is the point

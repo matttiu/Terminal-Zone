@@ -248,11 +248,22 @@ class Population:
         """
         template = self.content.template(template_id)
         factions = self.content.factions
+        welcome = [loc for loc in zone if self._welcome(loc, template.faction)]
         tolerable = [
             location for location in zone
             if not location.owner or not factions.is_hostile(location.owner, template.faction)
         ]
-        return self.rng.choice(tolerable or list(zone))
+        return self.rng.choice(welcome or tolerable or list(zone))
+
+    def _welcome(self, location: Location, faction: str) -> bool:
+        """Unclaimed ground, or ground held by this faction or its allies.
+
+        Merely not-hostile is not enough: a neutral army patrol has no business
+        appearing in the middle of somebody else's camp.
+        """
+        if not location.owner or location.owner == faction:
+            return True
+        return self.content.factions.is_allied(location.owner, faction)
 
     def _spawn_point(
         self,
@@ -269,8 +280,12 @@ class Population:
         """
         template = self.content.template(template_id)
         owned = zone.owned_by(template.faction)
-        tagged = zone.with_any_tag(zone.spawn_tags)
-        for pool in (owned, tagged, list(zone)):
+        tagged = [
+            loc for loc in zone.with_any_tag(zone.spawn_tags)
+            if self._welcome(loc, template.faction)
+        ]
+        welcome = [loc for loc in zone if self._welcome(loc, template.faction)]
+        for pool in (owned, tagged, welcome, list(zone)):
             candidates = [
                 loc for loc in pool
                 if protect is None or loc.id != protect.id

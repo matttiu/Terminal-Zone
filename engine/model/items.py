@@ -33,6 +33,15 @@ class WeaponSpec:
 class ArmorSpec:
     rad_protection: float
     damage_reduction: float
+    # Which body slot the piece occupies. Only one item per slot is worn, so a
+    # gasmask and a jacket stack but two jackets do not. Packs that predate
+    # slots get "body" for everything, which matches the old best-of behaviour.
+    slot: str = "body"
+
+    @property
+    def rating(self) -> float:
+        """A rough single number for picking the better of two pieces."""
+        return self.damage_reduction + self.rad_protection
 
 
 @dataclass(frozen=True)
@@ -212,6 +221,7 @@ def parse_item(raw: Mapping, path: str) -> ItemDef:
         armor = ArmorSpec(
             rad_protection=s.get_number(block, "rad_protection", armor_path, 0.0),
             damage_reduction=s.get_number(block, "damage_reduction", armor_path, 0.0),
+            slot=s.get_id(block, "slot", armor_path, "body"),
         )
 
     return ItemDef(

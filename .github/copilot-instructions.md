@@ -23,7 +23,8 @@ in the wrong layer.
 - `engine/model/` — content parsed into typed objects (items, factions, roles,
   maps, dialogue, balance)
 - `engine/sim/` — actors, AI, combat, environment, population, the tick
-- `engine/ui/` — rendering, conversations, commands, the REPL
+- `engine/ui/` — rendering, the map, front ends, conversations, commands.
+  The game never prints: commands call `game.say()` and `game.show()`.
 - `content/<pack>/` — the actual game world
 
 ## Working rules
@@ -41,6 +42,7 @@ in the wrong layer.
 
 ## Verifying a change
 ```
+python -m pytest                           the suite, including the crash bot
 python main.py --validate                  content still resolves
 python main.py --simulate 500 --seed 1     A-Life is stable over time
 python main.py --content content/dark_valley --validate   layering still works

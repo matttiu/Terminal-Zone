@@ -54,6 +54,15 @@ class CombatRules:
     break_contact_chance: float = 0.0
     aggro_spreads_to_faction_at_node: bool = True
     corpse_bonus_table: str | None = None
+    # Hostiles that only just noticed the player hold fire for that tick, so
+    # walking into a room is never a free hit for whoever is standing in it.
+    first_contact_grace: bool = True
+    # Whether equipping, reloading and wearing gear are free while hostiles are
+    # present. False makes them cost a turn, and blocks trading entirely.
+    free_actions_in_combat: bool = False
+    # Chance each hostile on the node gets a shot at the player's back as they
+    # leave. Without it, walking away from any fight was free.
+    parting_shot_chance: float = 0.5
     reinforcement: ReinforcementRules = field(default_factory=ReinforcementRules)
 
 
@@ -88,12 +97,19 @@ class PdaRules:
     log_npc_movement: bool = False
     log_npc_combat: bool = True
     log_spawns: bool = False
+    # How many moves away the player can hear a firefight. Deaths and world news
+    # reach the PDA map-wide; gunfire does not. -1 hears the whole map.
+    hearing_radius: int = 2
 
 
 @dataclass(frozen=True)
 class UiRules:
     map_radius: int = 2
     colors: Mapping[str, str] = field(default_factory=dict)
+    # Hide nodes the player has not been next to yet on the drawn map.
+    fog_of_war: bool = True
+    # Title shown on the banner and header; defaults to the engine's name.
+    title: str = "Terminal Zone"
 
     def color(self, role: str, fallback: str = "white") -> str:
         return self.colors.get(role, fallback)
@@ -157,6 +173,9 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
             combat_block, "aggro_spreads_to_faction_at_node", combat_path, True
         ),
         corpse_bonus_table=s.get_id(combat_block, "corpse_bonus_table", combat_path, None),
+        first_contact_grace=s.get_bool(combat_block, "first_contact_grace", combat_path, True),
+        free_actions_in_combat=s.get_bool(combat_block, "free_actions_in_combat", combat_path, False),
+        parting_shot_chance=s.get_number(combat_block, "parting_shot_chance", combat_path, 0.5),
         reinforcement=ReinforcementRules(
             enabled=s.get_bool(reinforcement_block, "enabled", reinforcement_path, False),
             on_death_of_factions=tuple(
@@ -193,6 +212,7 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         log_npc_movement=s.get_bool(pda_block, "log_npc_movement", pda_path, False),
         log_npc_combat=s.get_bool(pda_block, "log_npc_combat", pda_path, True),
         log_spawns=s.get_bool(pda_block, "log_spawns", pda_path, False),
+        hearing_radius=s.get_int(pda_block, "hearing_radius", pda_path, 2),
     )
 
     ui_block = s.get_dict(raw, "ui", path)
@@ -201,6 +221,8 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
     ui = UiRules(
         map_radius=s.get_int(ui_block, "map_radius", ui_path, 2),
         colors={str(key): str(value) for key, value in colors_block.items()},
+        fog_of_war=s.get_bool(ui_block, "fog_of_war", ui_path, True),
+        title=s.get_str(ui_block, "title", ui_path, "Terminal Zone"),
     )
 
     return Balance(

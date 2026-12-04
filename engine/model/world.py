@@ -18,7 +18,7 @@ from ..errors import ContentError
 LOCATION_KEYS = (
     "id", "name", "description", "owner", "shelter", "restricted",
     "radiation", "anomaly_risk", "resources", "loot_table", "tags",
-    "links", "transition", "entities",
+    "links", "transition", "entities", "pos", "map_label", "art",
 )
 MAP_KEYS = ("id", "name", "description", "population", "ambient_spawns", "locations")
 
@@ -67,7 +67,7 @@ class Location:
         "id", "name", "description", "map_id", "owner", "shelter", "restricted",
         "radiation", "anomaly_risk", "loot_table", "tags", "transition",
         "spawns", "neighbors", "max_resources", "resources", "corpses",
-        "ground_items",
+        "ground_items", "pos", "map_label", "art",
     )
 
     def __init__(
@@ -86,6 +86,9 @@ class Location:
         tags: Iterable[str] = (),
         transition: Transition | None = None,
         spawns: Iterable[SpawnDirective] = (),
+        pos: tuple[float, float] | None = None,
+        map_label: str | None = None,
+        art: Iterable[str] = (),
     ) -> None:
         self.id = location_id
         self.name = name
@@ -100,6 +103,11 @@ class Location:
         self.tags = frozenset(tags)
         self.transition = transition
         self.spawns = tuple(spawns)
+        # Presentation only: where the node sits on the drawn map, the shorter
+        # name to print there, and optional ASCII art for the location panel.
+        self.pos = pos
+        self.map_label = map_label or name
+        self.art = tuple(art)
 
         self.neighbors: dict[str, "Location"] = {}
         self.max_resources = max(0, int(resources))
@@ -283,6 +291,32 @@ class AmbientSpawn:
     max_per_node: int
 
 
+def _parse_pos(entry: Mapping, where: str) -> tuple[float, float] | None:
+    """An optional ``[x, y]`` grid position for the drawn map."""
+    if "pos" not in entry:
+        return None
+    value = s.array(entry["pos"], s.sub(where, "pos"))
+    if len(value) != 2 or not all(
+        isinstance(v, (int, float)) and not isinstance(v, bool) for v in value
+    ):
+        raise ContentError("expected [x, y] with two numbers", s.sub(where, "pos"))
+    return float(value[0]), float(value[1])
+
+
+def _parse_art(entry: Mapping, where: str) -> tuple[str, ...]:
+    """ASCII art as an array of lines, or one string with newlines."""
+    value = entry.get("art")
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        return tuple(value.splitlines())
+    lines = s.array(value, s.sub(where, "art"))
+    for index, line in enumerate(lines):
+        if not isinstance(line, str):
+            raise ContentError("expected a string", s.sub(s.sub(where, "art"), index))
+    return tuple(lines)
+
+
 def parse_map(raw: Mapping, path: str) -> ZoneMap:
     """Build a :class:`ZoneMap` from one map JSON file.
 
@@ -345,6 +379,9 @@ def parse_map(raw: Mapping, path: str) -> ZoneMap:
             tags=s.get_id_list(entry, "tags", where),
             transition=transition,
             spawns=spawns,
+            pos=_parse_pos(entry, where),
+            map_label=s.get_str(entry, "map_label", where, None),
+            art=_parse_art(entry, where),
         )
         zone.add(location)
 

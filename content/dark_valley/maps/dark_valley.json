@@ -28,6 +28,7 @@
   "locations": [
     {
       "id": "valley_gate",
+      "pos": [1, 2],
       "name": "Valley Gate",
       "description": "A gap in the wire where the road drops out of the landfill.",
       "tags": ["gateway", "crossroads"],
@@ -37,6 +38,7 @@
     },
     {
       "id": "farmstead",
+      "pos": [0, 1],
       "name": "Farmstead",
       "description": "Duty took the farmhouse and never gave it back.",
       "owner": "duty",
@@ -49,6 +51,7 @@
     },
     {
       "id": "quarry",
+      "pos": [2, 1],
       "name": "Flooded Quarry",
       "description": "Green water, dead machinery, and a hum you can feel in your teeth.",
       "radiation": 0.5,
@@ -60,6 +63,7 @@
     },
     {
       "id": "radio_mast",
+      "pos": [1, 0],
       "name": "Radio Mast",
       "description": "Freedom broadcasts from up here. Nobody is sure to whom.",
       "owner": "freedom",

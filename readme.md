@@ -54,13 +54,18 @@ required.
 
 ## 1. Install and run
 
-**Requirements:** Python 3.10 or newer. `colorama` is optional — you get colour
-with it, and the game runs fine without it.
+**Requirements:** Python 3.10 or newer, plus `rich` (drawing) and
+`prompt_toolkit` (tab completion and history).
 
 ```bash
-pip install colorama
+pip install -r requirements.txt
 python main.py
 ```
+
+The game runs full-screen when the terminal is at least 80×22, and falls back
+to scrolling text when it is smaller, when output is piped, or with `--plain`.
+Windows Terminal, iTerm2 and any modern Linux terminal all work; on an old
+console that mangles box-drawing characters, add `--ascii`.
 
 ### Command line
 
@@ -70,6 +75,8 @@ python main.py --content content/dark_valley    # play with the example mod
 python main.py --seed 42                        # reproducible run
 python main.py --validate                       # check content, don't play
 python main.py --simulate 500 --seed 1          # run A-Life headless, print a report
+python main.py --plain                          # scrolling text, no full-screen layout
+python main.py --ascii                          # plain ASCII characters only
 python main.py --version
 ```
 
@@ -79,6 +86,8 @@ python main.py --version
 | `--seed <int>` | Seed the RNG. Same seed + same input = same run, exactly. |
 | `--validate` | Load and cross-check the pack, print a summary, exit. |
 | `--simulate <turns>` | Run the world with no player and report on it. |
+| `--plain` | Scrolling output instead of the full-screen layout. |
+| `--ascii` | Draw everything with plain ASCII. |
 
 `--validate` is the one you will use constantly while editing JSON. Get in the
 habit of running it after every change.
@@ -97,39 +106,62 @@ habit of running it after every change.
 
 You start in Rookie Village with a Makarov, a gasmask, 24 rounds and 100 RU.
 
+The screen has five parts: a header (where you are, the turn, an **IN COMBAT**
+flag), the **map** on the left, the **main panel** on the right (the place you
+are standing, or whatever screen you asked for), the **log** of what just
+happened, and your **status bar** at the bottom.
+
+**Everything is numbered.** Exits, people, bodies, inventory and trade goods
+all carry a number, and every command accepts it: `go 2`, `fire 1`, `loot 3`,
+`buy 2 20`, `use 4`. Names still work and are matched loosely (`go flea
+market`, `fire pavel`). **Tab** completes commands and the names around you;
+up-arrow recalls earlier commands.
+
 | Command | Aliases | What it does |
 | --- | --- | --- |
-| `look` | `l` | Describe where you are: exits, who's here, corpses, dropped gear |
-| `move <place>` | `go`, `m` | Walk to a connected location, or across a border |
-| `map` | | Nearby locations, who holds them, which are hostile |
-| `scavenge` | `search` | Search this node — its resources are finite |
-| `status` | `st` | Health, rads, carried weight, faction standing |
-| `inventory` | `inv`, `i` | What you are carrying |
-| `use <item>` | | Use a carried item |
-| `equip [item]` | `wield` | Ready a weapon; with no argument, the best one |
-| `reload` | | Reload from carried ammunition |
-| `talk <person>` | `t` | Speak to somebody here |
-| `fire <target>` | `shoot`, `f` | Shoot somebody here |
-| `loot [who]` | | Take from corpses; name or number one, or take all |
-| `trade` | | See what a trader here offers |
-| `buy <item> [n]` | | Buy from a trader here |
-| `sell <item> [n]` | | Sell to a trader here |
-| `leave` | | Stop trading |
-| `pda [n]` | `log` | Recent signals from this area |
-| `bolt` | | Throw a bolt to test for anomalies before stepping in |
-| `wait` | `z` | Let a turn pass |
-| `help` | `?` | Show the list |
-| `quit` | `exit`, `q` | Leave |
-
-Names are matched loosely: `move fleamarket`, `move flea market` and
-`move flea_market` all work, as does `fire pavel` for `Pavel 'Cricket'`.
+| `look [thing]` | `l` | Show where you are, or examine something |
+| `map` | `m` | The map of this area, with fog of war and a legend |
+| `examine <thing>` | `x` | A person here (condition, weapon, armour, attitude) or an item you carry |
+| `pda [n]` | `log` | Signals your PDA has picked up |
+| `status` | `st` | Health, protection, money, standing with every faction |
+| `bolt` | `b` | Throw a bolt to test the ground for anomalies |
+| `go <exit>` | `move`, `g` | Walk to a connected place, or across a border |
+| `wait [turns]` | `z` | Let time pass; a long wait stops if trouble arrives |
+| `scavenge` | `search`, `s` | Search this place; its resources are finite |
+| `loot [# or all]` | | Strip bodies and pick up what is on the ground |
+| `fire [target]` | `shoot`, `f` | Shoot somebody; with one hostile present, no target needed |
+| `reload` | `r` | Reload from carried ammunition |
+| `inventory` | `inv`, `i` | What you carry, what is in your hand and what you wear |
+| `use <item>` | `u` | Use a consumable |
+| `equip [item]` | `wield` | Hold a weapon, or the best one |
+| `wear [item]` | | Put on armour, or the best you have for each slot |
+| `drop <item> [n]` | | Leave something on the ground |
+| `talk [person]` | `t` | Speak to somebody here |
+| `trade` | | Deal with a trader here |
+| `buy <item> [n]` / `sell <item> [n]` | | Buy and sell; numbers refer to the trade screen |
+| `leave` | `0` while trading | Stop trading |
+| `help` | `?`, `h` | The command list |
+| `quit` | `exit`, `q` | Leave (asks you to confirm) |
 
 ### Free actions vs. turns
 
 Anything that changes the world costs a turn, and **the world moves during it**.
-`look`, `map`, `status`, `inv`, `equip`, `reload`, `trade`, `buy`, `sell` and
-`bolt` are free. `move`, `scavenge`, `use`, `fire`, `loot`, `wait` and finishing
-a conversation all advance the clock.
+Looking, the map, status, inventory, examining and throwing a bolt are always
+free. Equipping, reloading and putting on armour are free *unless hostiles are
+present*, when they cost a turn; trading is refused during a fight. Moving,
+scavenging, looting, using items, shooting, waiting and finishing a
+conversation always advance the clock.
+
+### Combat in brief
+
+- **First contact.** Hostiles who have only just noticed you spend that turn
+  taking aim, so walking into a room is never a free hit for whoever is in it.
+  You always get one action.
+- **Running costs.** Leaving a node with hostiles in it asks for confirmation,
+  and each of them may get a parting shot at your back.
+- **Shooting a non-hostile asks first.** Repeat the command to do it anyway.
+- **Exits warn you.** An exit marked `!2 hostile` has two people on it who
+  would shoot you.
 
 ### Things that will kill you
 
@@ -139,6 +171,8 @@ a conversation all advance the clock.
   dangerous, for free. Use it.
 - **Shooting someone** makes their whole faction — and their allies —
   permanently hostile. Including your own faction, if you shoot your own people.
+- **Armour goes in slots.** One piece per slot (`head`, `body`, …) is worn, and
+  layers combine: a 50% gasmask over a 10% jacket stops 55% of the radiation.
 - **Weight**. Carry capacity is 30 kg. Looted rifles are heavy.
 - **Restricted nodes** are held by their owner faction. Their guards will stop
   you and want a bribe. Paying grants passage through that node permanently;
@@ -227,9 +261,20 @@ engine/                     THE RULES — knows how, never what
     engine.py               the tick
 
   ui/                       presentation only
-    render.py               every screen
+    game.py                 player session, lookups, the turn contract
+    commands.py             every player verb, and the command table
+    render.py               every screen, as rich renderables
+    mapview.py              the ASCII map: layout, edge routing, fog of war
+    frontend.py             full-screen, plain and headless front ends
+    completion.py           context-aware tab completion
+    style.py                colours and text helpers
+    art.py                  banner font and built-in art
     conversation.py         dialogue sessions
-    game.py                 commands and the REPL
+
+tests/                      pytest suite (python -m pytest)
+tools/
+  monkey.py                 random-input crash hunter (python -m tools.monkey)
+  screenshot.py             render the full-screen layout to text
 ```
 
 About 7,500 lines: ~6,300 Python in `engine/`, ~1,200 JSON in `content/`.
@@ -429,6 +474,9 @@ One file per level, listed under `files.maps`.
 | `links` | `[]` | Neighbouring node ids. Declared once; made bidirectional at load. |
 | `entities` | `[]` | Setpieces placed here at world creation. |
 | `transition` | none | A border crossing to another map. |
+| `pos` | auto | `[x, y]` grid position on the drawn map. Columns and rows are taken in sorted order, so `[0,0]`, `[1,0]`, `[1,1]` is all you need. If any node in a map lacks `pos`, the whole map is laid out automatically. y grows downward. |
+| `map_label` | `name` | A shorter name for the map box, for long names. |
+| `art` | none | ASCII art shown in the location panel: an array of lines, or one string with newlines. |
 
 ### Tags are the mechanism that replaced place names
 
@@ -610,8 +658,11 @@ bandage works without the engine being told it exists.
 | --- | --- |
 | `rad_protection` | `0`–`1` fraction of incoming radiation blocked. |
 | `damage_reduction` | `0`–`1` fraction of incoming damage blocked. Capped at 0.9 by the engine so nobody becomes invulnerable. |
+| `slot` | Body slot, default `body`. Any word works; one piece per slot is worn. |
 
-Only the **best** worn value of each applies; they do not stack.
+Everyone wears the best piece they carry for each slot (players can change it
+with `wear`). Worn pieces in different slots combine multiplicatively, so
+protection approaches but never reaches 100%.
 
 ---
 
@@ -992,6 +1043,9 @@ range and is deliberately independent of it.
 | `break_contact_chance` | 0.5 | Chance it does. Stationary roles never flee. |
 | `aggro_spreads_to_faction_at_node` | true | Shooting one angers his mates present. |
 | `corpse_bonus_table` | `corpse_bonus` | Extra loot added to every corpse. |
+| `first_contact_grace` | true | Hostiles who only just noticed the player hold fire that turn. |
+| `free_actions_in_combat` | false | Whether equipping, reloading and wearing stay free with hostiles present. |
+| `parting_shot_chance` | 0.5 | Chance each hostile fires as the player leaves their node. |
 | `reinforcement.enabled` | true | Whether deaths summon backup. |
 | `reinforcement.on_death_of_factions` | `["military"]` | Which factions reinforce. |
 | `reinforcement.delay_turns` | `[3, 6]` | Arrival delay. |
@@ -1024,6 +1078,7 @@ range and is deliberately independent of it.
 | `log_npc_movement` | false | Very noisy. |
 | `log_npc_combat` | true | |
 | `log_spawns` | false | |
+| `hearing_radius` | 2 | How many moves away the player hears gunfire (and other local news). Deaths and world news reach the PDA map-wide. `-1` hears everything. |
 
 Muted categories are dropped at write time, so they are invisible to rumours too.
 
@@ -1032,7 +1087,9 @@ Muted categories are dropped at write time, so they are invisible to rumours too
 | Field | Stock | Meaning |
 | --- | --- | --- |
 | `map_radius` | 2 | How many hops `map` shows. |
-| `colors` | | Semantic roles → colour names: `neutral`, `hostile`, `friendly`, `warning`, `info`. |
+| `colors` | | Semantic roles → colour names: `neutral`, `hostile`, `friendly`, `warning`, `info`. Any colour rich understands works (`bright_cyan`, `#d4a017`). |
+| `fog_of_war` | true | Hide map nodes the player has not been next to yet. |
+| `title` | `Terminal Zone` | The banner and header title. |
 
 ---
 
@@ -1176,7 +1233,7 @@ methods.
 | `SimulationEngine` | `sim/engine.py` | World state and the tick. |
 | `Npc` / `Player` | `sim/actors.py` | Actors. NPCs hold goal state; the AI decides. |
 | `Brain` / `WorldView` | `sim/ai.py` | Decisions, and the slice of world they can see. |
-| `Game` | `ui/game.py` | The REPL and command table. |
+| `Game` | `ui/game.py` | The player session and the turn contract. |
 
 ---
 
@@ -1305,8 +1362,10 @@ Worked example — *"NPCs should sometimes drop something when they flee"*:
 3. **Content.** Set `"drop_chance": 0.2` on the roles that should do it.
 4. **Verify.** `--validate`, then `--simulate 400` across a few seeds.
 
-Adding a **command**: write `command_x(game, argument)` in `ui/game.py` and add
-one row to `_build_commands()`. Help is generated from the table.
+Adding a **command**: write `command_x(game, argument)` in `ui/commands.py` and
+add one row to `build_commands()`. Help and tab completion come from the table.
+Commands never print: use `game.say(...)` for log lines and `game.show(view)` to
+put a screen in the main panel.
 
 Adding an **item effect**: add a function to `EFFECT_OPS` in `model/items.py`.
 It becomes available to content immediately, and validation will start accepting
@@ -1355,10 +1414,10 @@ each tick, so a player action logs against the turn it will resolve in.
 
 ## 22. Testing and verification
 
-There is no unit-test suite. The verification tools are the two CLI modes, and
-they are genuinely load-bearing — use them.
-
 ```bash
+python -m pytest                                           # the test suite
+python -m tools.monkey --games 40 --steps 500              # random-input crash hunt
+python -m tools.screenshot --size 100x30 "go 1" "map"      # see the screen as text
 python main.py --validate                                  # content resolves
 python main.py --content content/dark_valley --validate    # layering works
 python main.py --simulate 500 --seed 1                     # A-Life is stable
@@ -1390,8 +1449,12 @@ Simulated 500 turns (seed 1).
 current content holds population 37–47 and 10–14 of 16 nodes occupied across
 eight seeds at 500 turns.
 
-Before committing an engine change: validate both packs, simulate several seeds,
-then actually play a few turns — some bugs only appear in the UI layer.
+Before committing an engine change: run the tests and the monkey, validate both
+packs, simulate several seeds, then actually play a few turns.
+
+The test suite includes a check that every shipped pack still loads; a mod
+written against an older version should keep working, because every new
+content field is optional.
 
 ---
 
@@ -1423,8 +1486,13 @@ Something must point at it. Give one of its nodes a `transition` to an existing
 node; two-way linking supplies the return trip. Verify with `--validate` — the
 gateway count per map is printed.
 
-**No colour in the terminal.**
-`pip install colorama`. Without it everything still works, just monochrome.
+**Boxes and lines show up as garbage.**
+Your terminal is not using UTF-8. Use Windows Terminal (or set your terminal to
+UTF-8), or run with `--ascii`.
+
+**The game scrolls instead of filling the screen.**
+The terminal is smaller than 80×22, or output is not a terminal. Enlarge the
+window; `--plain` is the deliberate way to get scrolling mode.
 
 **NPCs stand still / do nothing.**
 Check the role: `mobile: false`, `stationary: true`, a `tether.max_distance` of 0

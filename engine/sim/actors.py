@@ -176,6 +176,8 @@ class Actor:
         self.money = money
         self.inventory = Inventory(carry_capacity)
         self.equipped_weapon: Item | None = None
+        # Armour actually being worn, one piece per slot.
+        self.worn: dict[str, Item] = {}
 
     # --- position ---
     @property
@@ -216,23 +218,52 @@ class Actor:
             return self.equip_best_weapon()
         return weapon
 
+    # --- armour ---
+    def worn_items(self) -> list[Item]:
+        """Worn pieces still in the bag; selling or dropping one takes it off."""
+        for slot, item in list(self.worn.items()):
+            if item not in self.inventory.items:
+                del self.worn[slot]
+        return list(self.worn.values())
+
+    def wear(self, item: Item) -> Item | None:
+        """Put on a piece of armour, returning whatever it replaced."""
+        spec = item.definition.armor
+        if spec is None:
+            return None
+        previous = self.worn.get(spec.slot)
+        self.worn[spec.slot] = item
+        return previous if previous is not item else None
+
+    def wear_best_armor(self) -> list[Item]:
+        """Wear the best piece carried for every slot."""
+        best: dict[str, Item] = {}
+        for item in self.inventory.armor():
+            spec = item.definition.armor
+            current = best.get(spec.slot)
+            if current is None or spec.rating > current.definition.armor.rating:
+                best[spec.slot] = item
+        self.worn = best
+        return list(best.values())
+
     @property
     def rad_protection(self) -> float:
-        """Best single rad protection worn, as a 0..1 fraction."""
-        return max(
-            (item.definition.armor.rad_protection for item in self.inventory.armor()),
-            default=0.0,
-        )
+        """Combined protection of everything worn, as a 0..1 fraction.
+
+        Layers multiply rather than add: a 50% mask over a 10% jacket lets
+        45% of the dose through, never a negative amount.
+        """
+        through = 1.0
+        for item in self.worn_items():
+            through *= 1.0 - max(0.0, min(1.0, item.definition.armor.rad_protection))
+        return 1.0 - through
 
     @property
     def damage_reduction(self) -> float:
-        return min(
-            MAX_DAMAGE_REDUCTION,
-            max(
-                (item.definition.armor.damage_reduction for item in self.inventory.armor()),
-                default=0.0,
-            ),
-        )
+        through = 1.0
+        for item in self.worn_items():
+            through *= 1.0 - max(0.0, min(1.0, item.definition.armor.damage_reduction))
+        return min(MAX_DAMAGE_REDUCTION, 1.0 - through)
 
     # --- state ---
     def take_damage(self, amount: int) -> int:
@@ -245,6 +276,8 @@ class Actor:
         self.health = self.max_health
 
     def make_corpse(self, turn: int, extra: Iterable[Item] = ()) -> Corpse:
+        self.worn = {}
+        self.equipped_weapon = None
         return Corpse(self.name, self.faction, self.inventory.take_all() + list(extra), turn)
 
     @property
@@ -294,6 +327,8 @@ class Npc(Actor):
         self.retreat_ticks = 0
         self.hostile_to_player = role.hostile_to_player_on_sight
         self.pacified = False
+        # The tick on which this NPC first noticed the player; see first contact.
+        self.spotted_turn = -1
 
         # Trader state; only meaningful when the template defines a trade profile.
         self.stock: list[Item] = []
@@ -362,6 +397,24 @@ class Player(Actor):
         self.passage: set[tuple[str, str]] = set()
         self.kills = 0
         self.turns_survived = 0
+        # Nodes stood on, as (map_id, location_id); drives the map's fog of war.
+        self.visited: set[tuple[str, str]] = set()
+        # Nodes whose anomalies a thrown bolt has revealed.
+        self.probed: set[tuple[str, str]] = set()
+        self.visit(location)
+
+    def visit(self, location: Location | None) -> None:
+        if location is not None:
+            self.visited.add((location.map_id, location.id))
+
+    def has_visited(self, location: Location) -> bool:
+        return (location.map_id, location.id) in self.visited
+
+    def visited_in(self, map_id: str) -> set[str]:
+        return {node for zone, node in self.visited if zone == map_id}
+
+    def has_probed(self, location: Location) -> bool:
+        return (location.map_id, location.id) in self.probed
 
     def has_passage(self, location: Location) -> bool:
         return (location.map_id, location.id) in self.passage

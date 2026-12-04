@@ -44,6 +44,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--simulate", type=int, metavar="TURNS", default=0,
         help="run the world headless for TURNS turns and print a report",
     )
+    parser.add_argument(
+        "--plain", action="store_true",
+        help="scrolling text instead of the full-screen layout",
+    )
+    parser.add_argument(
+        "--ascii", action="store_true",
+        help="draw with plain ASCII characters only (for limited terminals)",
+    )
     parser.add_argument("--version", action="version", version=f"Terminal Zone {__version__}")
     return parser.parse_args(argv)
 
@@ -114,10 +122,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.simulate:
         return simulate(content, args.simulate, args.seed)
 
+    from engine.ui.frontend import choose_frontend
     from engine.ui.game import Game
 
+    frontend = choose_frontend(plain=args.plain, ascii_only=args.ascii)
     try:
-        Game(content, seed=args.seed).repl()
+        frontend.run(Game(content, seed=args.seed, frontend=frontend))
     except ZoneError as error:
         print(f"Engine error: {error}", file=sys.stderr)
         return 1

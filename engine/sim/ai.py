@@ -205,8 +205,9 @@ class Brain:
             return None
 
         npc.equip_best_weapon()
+        npc.wear_best_armor()
         view.note(
-            "world",
+            "scavenge",
             f"{npc.display_name} strips {corpse.name} at {location.name}.",
             npc,
         )
@@ -277,7 +278,7 @@ class Brain:
             weapon = npc.equipped_weapon
             return weapon is None or weapon.definition.weapon.ammo == definition.id
         if definition.is_armor:
-            return True
+            return item in npc.worn_items()
         return definition.consume_on_use and any(
             effect.op in ("heal", "reduce_rads") for effect in definition.effects
         )

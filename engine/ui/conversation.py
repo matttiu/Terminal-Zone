@@ -33,6 +33,8 @@ class Conversation:
         self.engine = engine
         self.player = player
         self.opening = dialogue.opening(rng)
+        # What the NPC said most recently; the conversation panel shows it.
+        self.last_line = self.opening
         # Rumours already passed on, so asking twice does not repeat the answer.
         self._told: set[str] = set()
 
@@ -58,6 +60,15 @@ class Conversation:
 
     def choose(self, raw: str, player: Player, economy) -> Outcome | None:
         """Resolve a numbered answer. Returns None when the input is not a choice."""
+        outcome = self._choose(raw, player, economy)
+        if outcome is not None:
+            for line in outcome.lines:
+                prefix = f"{self.npc.display_name}: \""
+                if line.startswith(prefix) and line.endswith('"'):
+                    self.last_line = line[len(prefix):-1]
+        return outcome
+
+    def _choose(self, raw: str, player: Player, economy) -> Outcome | None:
         raw = raw.strip()
         if raw in ("0", "exit", "leave", "back"):
             return Outcome(lines=["You break off the conversation."])

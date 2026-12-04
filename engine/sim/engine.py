@@ -31,6 +31,7 @@ class TickReport:
     attacks_on_player: list[AttackResult] = field(default_factory=list)
     deaths: list[str] = field(default_factory=list)
     arrivals: list[str] = field(default_factory=list)
+    spotted: list[Npc] = field(default_factory=list)
     player_died: bool = False
 
 
@@ -58,6 +59,7 @@ class SimulationEngine:
         self.pda.mute(muted)
 
         self.spawner = Spawner(content, self.rng)
+        self.spawner.name_taken = lambda name: any(npc.name == name for npc in self.npcs)
         self.population = Population(content, self.rng, self.spawner, self.balance)
         self.brain = Brain(content, self.rng)
 
@@ -80,6 +82,7 @@ class SimulationEngine:
         for item in self.content.roll_loadout(start.loadout, self.rng):
             self.player.inventory.add(item)
         self.player.equip_best_weapon()
+        self.player.wear_best_armor()
 
         for map_zone in self.content.maps.values():
             self.npcs.extend(self.population.seed(map_zone))
@@ -114,6 +117,38 @@ class SimulationEngine:
 
     def traders_at(self, location: Location | None) -> list[Npc]:
         return [npc for npc in self.npcs_at(location) if npc.is_trader]
+
+    def threats(self) -> list[Npc]:
+        """Living NPCs on the player's node who would shoot them right now."""
+        if self.player is None:
+            return []
+        return [npc for npc in self.npcs_at(self.player.location) if self.is_hostile_to_player(npc)]
+
+    @property
+    def player_in_combat(self) -> bool:
+        return bool(self.threats())
+
+    def hostiles_near(self, location: Location) -> int:
+        """How many player-hostile NPCs stand on a node, for scouting exits."""
+        return sum(1 for npc in self.npcs_at(location) if self.is_hostile_to_player(npc))
+
+    def player_feed(self, lines: int) -> list[pda.Event]:
+        """What the player's PDA has picked up: broadcasts, plus what was in earshot."""
+        player = self.player
+        radius = self.balance.pda.hearing_radius
+        zone = self.zone
+        near = None if radius < 0 else set(zone.distances_from(player.location_id, radius))
+        heard = [
+            event for event in self.pda.all()
+            if (event.map_id is None or event.map_id == player.map_id)
+            and (
+                event.category not in pda.LOCAL
+                or near is None
+                or event.location_id is None
+                or event.location_id in near
+            )
+        ]
+        return heard[-lines:] if lines > 0 else heard
 
     def is_hostile_to_player(self, npc: Npc) -> bool:
         """Whether this NPC would shoot the player right now."""
@@ -182,9 +217,25 @@ class SimulationEngine:
                 "place": place,
                 "kind": getattr(victim, "type_name", ""),
             },
+            location.id if location else None,
         )
         if isinstance(killer, Player):
             killer.kills += 1
+
+    def parting_shots(self) -> list[AttackResult]:
+        """Hostiles on the player's node fire as the player breaks away."""
+        results: list[AttackResult] = []
+        chance = self.balance.combat.parting_shot_chance
+        for npc in self.threats():
+            if npc.spotted_turn == self.turn:
+                continue
+            if not self.rng.chance(chance):
+                continue
+            result = resolve_attack(npc, self.player, self.balance.combat, self.rng)
+            results.append(result)
+            if not self.player.alive:
+                break
+        return results
 
     def player_attacks(self, target: Npc) -> AttackResult:
         """Resolve a shot fired by the player, including the reputation fallout."""
@@ -225,7 +276,7 @@ class SimulationEngine:
 
         self._phase_environment()
         self._phase_decisions()
-        self._phase_engagement()
+        self._phase_engagement(report)
         report.attacks_on_player = self._phase_combat(report)
         self._phase_upkeep(report)
 
@@ -262,7 +313,9 @@ class SimulationEngine:
                 rng=self.rng,
                 occupancy=self.occupancy(map_id),
                 scavenge=self.scavenge_node,
-                report=lambda category, text, npc: self.pda.log(category, text, npc.map_id),
+                report=lambda category, text, npc: self.pda.log(
+                    category, text, npc.map_id, location_id=npc.location_id
+                ),
             )
             for npc in residents:
                 if not npc.alive:
@@ -274,6 +327,7 @@ class SimulationEngine:
                         pda.MOVEMENT,
                         f"{npc.display_name} moved from {previous.name} to {npc.location.name}.",
                         map_id,
+                        location_id=npc.location_id,
                     )
                     if npc in view.occupancy.get(previous.id, []):
                         view.occupancy[previous.id].remove(npc)
@@ -282,9 +336,12 @@ class SimulationEngine:
                     if npc.map_id == map_id:
                         view.occupancy.setdefault(npc.location_id, []).append(npc)
                 elif action.startswith("found "):
-                    self.pda.log(pda.WORLD, f"{npc.display_name} {action} at {npc.location.name}.", map_id)
+                    self.pda.log(
+                        pda.SCAVENGE, f"{npc.display_name} {action} at {npc.location.name}.",
+                        map_id, location_id=npc.location_id,
+                    )
 
-    def _phase_engagement(self) -> None:
+    def _phase_engagement(self, report: TickReport) -> None:
         """Decide who is shooting at whom, node by node."""
         factions = self.content.factions
         by_node: dict[tuple[str, str], list[Npc]] = {}
@@ -314,6 +371,9 @@ class SimulationEngine:
                 for npc in present:
                     if npc.target is None and self.is_hostile_to_player(npc):
                         npc.target = self.player
+                        if self.balance.combat.first_contact_grace:
+                            npc.spotted_turn = self.turn
+                            report.spotted.append(npc)
 
     def _phase_combat(self, report: TickReport) -> list[AttackResult]:
         """Everyone with a target takes one shot."""
@@ -326,6 +386,9 @@ class SimulationEngine:
                 npc.target = None
                 continue
 
+            if target is self.player and npc.spotted_turn == self.turn:
+                continue  # Just noticed you: this tick they raise the weapon.
+
             if should_break_contact(npc, self.balance.combat, self.rng):
                 retreat = self.rng.choice(npc.location.neighbor_list())
                 if retreat is not None:
@@ -333,6 +396,7 @@ class SimulationEngine:
                         pda.COMBAT,
                         f"{npc.display_name} breaks contact and falls back to {retreat.name}.",
                         npc.map_id,
+                        location_id=npc.location_id,
                     )
                     npc.location = retreat
                     npc.target = None
@@ -348,6 +412,7 @@ class SimulationEngine:
                     + f" ({npc.location.name})",
                     npc.map_id,
                     {"place": npc.location.name, "faction": npc.faction or ""},
+                    npc.location_id,
                 )
             if result.killed:
                 if target is self.player:
