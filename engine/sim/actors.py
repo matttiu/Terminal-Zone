@@ -178,6 +178,15 @@ class Actor:
         self.equipped_weapon: Item | None = None
         # Armour actually being worn, one piece per slot.
         self.worn: dict[str, Item] = {}
+        # Needs climb toward 100; bleeding is HP lost per turn until it clots.
+        self.hunger = 0.0
+        self.fatigue = 0.0
+        self.bleeding = 0
+        # Artifacts on the belt (players only, in practice).
+        self.belt: list[Item] = []
+        # Combat stances that last until the actor moves or fires.
+        self.in_cover = False
+        self.aiming = False
 
     # --- position ---
     @property
@@ -246,24 +255,40 @@ class Actor:
         self.worn = best
         return list(best.values())
 
+    def belt_items(self) -> list[Item]:
+        """Belted artifacts still carried."""
+        self.belt = [item for item in self.belt if item in self.inventory.items]
+        return list(self.belt)
+
+    def _layers(self, attribute: str) -> list[float]:
+        values = [getattr(item.definition.armor, attribute) for item in self.worn_items()]
+        values += [getattr(item.definition.passive, attribute) for item in self.belt_items()]
+        return values
+
     @property
     def rad_protection(self) -> float:
         """Combined protection of everything worn, as a 0..1 fraction.
 
         Layers multiply rather than add: a 50% mask over a 10% jacket lets
-        45% of the dose through, never a negative amount.
+        45% of the dose through, never a negative amount. An artifact with a
+        negative value makes things worse, but never below zero protection.
         """
         through = 1.0
-        for item in self.worn_items():
-            through *= 1.0 - max(0.0, min(1.0, item.definition.armor.rad_protection))
-        return 1.0 - through
+        for value in self._layers("rad_protection"):
+            through *= 1.0 - max(-1.0, min(1.0, value))
+        return max(0.0, 1.0 - through)
 
     @property
     def damage_reduction(self) -> float:
         through = 1.0
-        for item in self.worn_items():
-            through *= 1.0 - max(0.0, min(1.0, item.definition.armor.damage_reduction))
-        return min(MAX_DAMAGE_REDUCTION, 1.0 - through)
+        for value in self._layers("damage_reduction"):
+            through *= 1.0 - max(-1.0, min(1.0, value))
+        return max(0.0, min(MAX_DAMAGE_REDUCTION, 1.0 - through))
+
+    def refresh_capacity(self, base: float) -> None:
+        """Recompute carry capacity from the base plus belted artifacts."""
+        bonus = sum(item.definition.passive.carry for item in self.belt_items())
+        self.inventory.capacity = max(1.0, base + bonus)
 
     # --- state ---
     def take_damage(self, amount: int) -> int:
@@ -401,6 +426,9 @@ class Player(Actor):
         self.visited: set[tuple[str, str]] = set()
         # Nodes whose anomalies a thrown bolt has revealed.
         self.probed: set[tuple[str, str]] = set()
+        self.base_capacity = float(carry_capacity)
+        # Standing earned by deeds; ranks are thresholds of it.
+        self.renown = 0
         self.visit(location)
 
     def visit(self, location: Location | None) -> None:

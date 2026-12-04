@@ -47,6 +47,8 @@ class FactionRegistry:
         hostile_threshold: int = HOSTILE,
         attack_penalty: int = -1,
         spreads_to_allies: bool = True,
+        points_per_step: int = 100,
+        max_standing: int = 2,
     ) -> None:
         self._factions = dict(factions)
         self._relations = {a: dict(row) for a, row in relations.items()}
@@ -56,6 +58,11 @@ class FactionRegistry:
         self.spreads_to_allies = spreads_to_allies
         # Runtime reputation deltas keyed by (observer_faction, subject_faction).
         self._reputation: dict[tuple[str, str], int] = {}
+        # Goodwill the player has banked with each faction toward the next step
+        # of standing. Favours are small; a standing step is a big deal.
+        self.points_per_step = max(1, points_per_step)
+        self.max_standing = max_standing
+        self._goodwill: dict[str, int] = {}
 
     # --- lookup ---
     def __contains__(self, faction_id: object) -> bool:
@@ -148,6 +155,27 @@ class FactionRegistry:
     def is_hostile_to_player(self, faction_id: str | None, player_faction: str | None) -> bool:
         return self.stance_toward_player(faction_id, player_faction) <= self.hostile_threshold
 
+    def goodwill(self, faction_id: str) -> int:
+        return self._goodwill.get(faction_id.lower(), 0)
+
+    def record_player_favor(self, faction_id: str | None, points: int, player_faction: str | None) -> bool:
+        """Bank goodwill with a faction; True when it raised the player's standing."""
+        if not faction_id or points <= 0:
+            return False
+        faction_id = faction_id.lower()
+        key = (faction_id, PLAYER_SUBJECT)
+        banked = self._goodwill.get(faction_id, 0) + points
+        raised = False
+        while banked >= self.points_per_step:
+            if self.stance_toward_player(faction_id, player_faction) >= self.max_standing:
+                banked = min(banked, self.points_per_step - 1)
+                break
+            banked -= self.points_per_step
+            self._reputation[key] = self._reputation.get(key, 0) + 1
+            raised = True
+        self._goodwill[faction_id] = banked
+        return raised
+
     def record_player_attack(
         self, victim_faction: str | None, player_faction: str | None
     ) -> list[str]:
@@ -232,4 +260,6 @@ def parse_factions(raw: Mapping, path: str) -> FactionRegistry:
         hostile_threshold=s.get_int(reputation, "hostile_threshold", reputation_path, HOSTILE),
         attack_penalty=s.get_int(reputation, "attack_penalty", reputation_path, -1),
         spreads_to_allies=s.get_bool(reputation, "spreads_to_allies", reputation_path, True),
+        points_per_step=s.get_int(reputation, "points_per_step", reputation_path, 100),
+        max_standing=s.get_int(reputation, "max_standing", reputation_path, 2),
     )

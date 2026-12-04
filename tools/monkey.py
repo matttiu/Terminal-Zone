@@ -11,10 +11,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import os
 import random
 import sys
+import tempfile
 import traceback
 from pathlib import Path
+
+# The bot rests and autosaves; keep that away from the player's real saves.
+os.environ.setdefault("TZ_HOME", tempfile.mkdtemp(prefix="tz-monkey-"))
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -27,6 +32,8 @@ VERBS = [
     "fire", "loot", "trade", "buy", "sell", "leave", "pda", "bolt", "wait", "help",
     "move", "wear", "go", "x", "", "0", "1", "2", "3", "9", "drop", "rest", "aim",
     "examine", "g", "f", "quit", "wait 5", "sell", "buy", "talk",
+    "aim", "cover", "throw", "scan", "sleep", "remove", "jobs", "accept", "journal",
+    "abandon", "save", "wear", "j",
 ]
 
 
@@ -45,6 +52,8 @@ def _arguments(game) -> list[str]:
     trader = game.engine.traders_at(location)
     if trader:
         options += [item.name for item in trader[0].stock]
+    if rng_extra := getattr(game, "_monkey_items", None):
+        options += rng_extra
     return options
 
 
@@ -70,12 +79,19 @@ def play(pack: str, seed: int, steps: int, quiet: bool = True) -> list[str] | No
     from engine.ui.game import Game
 
     rng = random.Random(seed)
-    content = loader.load(ROOT / "content" / pack)
+    candidate = Path(pack)
+    if candidate.is_dir():
+        content = loader.load(candidate, root=ROOT / "content")
+    else:
+        content = loader.load(ROOT / "content" / pack)
     sink = io.StringIO()
     history: list[str] = []
     try:
         with contextlib.redirect_stdout(sink):
-            game = Game.headless(content, seed=seed) if hasattr(Game, "headless") else Game(content, seed=seed)
+            game = Game.headless(content, seed=seed)
+            # Hand the bot some of everything so it exercises every item path.
+            for item_id in rng.sample(sorted(content.items), min(8, len(content.items))):
+                game.player.inventory.add(content.make_item(item_id, 3))
             for _ in range(steps):
                 if not game.running:
                     break

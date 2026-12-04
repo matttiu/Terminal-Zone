@@ -123,11 +123,11 @@ def main(argv: list[str] | None = None) -> int:
         return simulate(content, args.simulate, args.seed)
 
     from engine.ui.frontend import choose_frontend
-    from engine.ui.game import Game
+    from engine.ui.session import Session
 
     frontend = choose_frontend(plain=args.plain, ascii_only=args.ascii)
     try:
-        frontend.run(Game(content, seed=args.seed, frontend=frontend))
+        frontend.run(Session(content, args.seed, frontend))
     except ZoneError as error:
         print(f"Engine error: {error}", file=sys.stderr)
         return 1

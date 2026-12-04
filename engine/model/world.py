@@ -19,6 +19,7 @@ LOCATION_KEYS = (
     "id", "name", "description", "owner", "shelter", "restricted",
     "radiation", "anomaly_risk", "resources", "loot_table", "tags",
     "links", "transition", "entities", "pos", "map_label", "art",
+    "cover", "artifact_table", "artifact_cap",
 )
 MAP_KEYS = ("id", "name", "description", "population", "ambient_spawns", "locations")
 
@@ -68,6 +69,7 @@ class Location:
         "radiation", "anomaly_risk", "loot_table", "tags", "transition",
         "spawns", "neighbors", "max_resources", "resources", "corpses",
         "ground_items", "pos", "map_label", "art",
+        "cover", "artifact_table", "artifact_cap", "artifacts",
     )
 
     def __init__(
@@ -89,6 +91,9 @@ class Location:
         pos: tuple[float, float] | None = None,
         map_label: str | None = None,
         art: Iterable[str] = (),
+        cover: float = 0.0,
+        artifact_table: str | None = None,
+        artifact_cap: int = 0,
     ) -> None:
         self.id = location_id
         self.name = name
@@ -108,6 +113,12 @@ class Location:
         self.pos = pos
         self.map_label = map_label or name
         self.art = tuple(art)
+        # How much a defender who takes cover here is protected (0 = use the
+        # balance default). Artifacts grow hidden in the node, up to the cap.
+        self.cover = cover
+        self.artifact_table = artifact_table
+        self.artifact_cap = artifact_cap
+        self.artifacts: list = []
 
         self.neighbors: dict[str, "Location"] = {}
         self.max_resources = max(0, int(resources))
@@ -382,6 +393,9 @@ def parse_map(raw: Mapping, path: str) -> ZoneMap:
             pos=_parse_pos(entry, where),
             map_label=s.get_str(entry, "map_label", where, None),
             art=_parse_art(entry, where),
+            cover=s.get_number(entry, "cover", where, 0.0),
+            artifact_table=s.get_id(entry, "artifact_table", where, None),
+            artifact_cap=s.get_int(entry, "artifact_cap", where, 0),
         )
         zone.add(location)
 

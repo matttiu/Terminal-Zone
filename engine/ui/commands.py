@@ -86,6 +86,8 @@ def command_bolt(game: "Game", argument: str) -> None:
 
 def enter_location(game: "Game", destination: Location, crossing: bool, announce: bool = True) -> None:
     """Put the player on a node without ticking; the caller settles the turn."""
+    game.player.in_cover = False
+    game.player.aiming = False
     game.player.location = destination
     game.player.visit(destination)
     game.player.scavenge_attempts.clear()
@@ -110,6 +112,8 @@ def perform_move(game: "Game", destination: Location, crossing: bool) -> None:
     game.advance()
     if game.running:
         game.show(game.location_view, "here")
+        if crossing:
+            game.autosave(f"entered {game.content.zone(destination.map_id).name}")
 
 
 def command_move(game: "Game", argument: str) -> None:
@@ -169,7 +173,11 @@ def command_scavenge(game: "Game", argument: str) -> None:
         raise CommandError("You have been over this ground already. Move on.")
     game.player.scavenge_attempts[location.id] = attempts + 1
 
-    if not location.has_resources:
+    stash = game.engine.jobs.search_stash(game.engine)
+    if stash is not None:
+        names = ", ".join(item.label() for item in stash) or "nothing - somebody beat you to it"
+        game.say(game.palette.friendly(f"You find the stash: {names}."))
+    elif not location.has_resources:
         game.say(game.palette.faint("Picked clean. Nothing left worth carrying."))
     else:
         found = game.engine.scavenge_node(game.player, location)
@@ -299,10 +307,22 @@ def command_wear(game: "Game", argument: str) -> None:
         game.say("You wear: " + ", ".join(item.name for item in worn) + ".")
     else:
         item = game.item_carried(argument)
-        if not item.definition.is_armor:
+        if item.definition.passive is not None:
+            slots = game.content.balance.survival.belt_slots
+            if slots <= 0:
+                raise CommandError("You have no way to carry an artifact on your belt.")
+            if item in player.belt_items():
+                raise CommandError(f"The {item.name} is already on your belt.")
+            if len(player.belt_items()) >= slots:
+                raise CommandError(f"Your belt is full ({slots}). 'remove' one first.")
+            player.belt.append(item)
+            player.refresh_capacity(player.base_capacity)
+            game.say(f"You clip the {item.name} to your belt.")
+        elif not item.definition.is_armor:
             raise CommandError(f"{item.name} is not something you can wear.")
-        replaced = player.wear(item)
-        game.say(f"You put on the {item.name}." + (f" ({replaced.name} comes off.)" if replaced else ""))
+        else:
+            replaced = player.wear(item)
+            game.say(f"You put on the {item.name}." + (f" ({replaced.name} comes off.)" if replaced else ""))
     game.say(game.palette.faint(
         f"Protection now: armor {player.damage_reduction:.0%}, radiation {player.rad_protection:.0%}."
     ))
@@ -517,6 +537,206 @@ def command_leave(game: "Game", argument: str) -> None:
     game.trading_with = None
 
 
+# --- combat stances and tools ----------------------------------------------
+
+def command_aim(game: "Game", argument: str) -> None:
+    if game.player.ensure_weapon() is None:
+        raise CommandError("Aim what? You have no weapon.")
+    game.player.aiming = True
+    game.say("You steady your aim. Your next shot is more likely to land.")
+    game.advance()
+
+
+def command_cover(game: "Game", argument: str) -> None:
+    if game.player.in_cover:
+        raise CommandError("You are already in cover.")
+    game.player.in_cover = True
+    location = game.player.location
+    amount = location.cover if location.cover > 0 else game.content.balance.combat.cover_bonus
+    game.say(f"You get behind something solid. Incoming fire is {amount:.0%} less likely to hit until you move.")
+    game.advance()
+
+
+def command_throw(game: "Game", argument: str) -> None:
+    if not argument:
+        throwables = [item for item in game.player.inventory if item.definition.throwable]
+        if not throwables:
+            raise CommandError("You have nothing to throw.")
+        item = throwables[0]
+    else:
+        item = game.item_carried(argument)
+    if item.definition.throwable is None:
+        raise CommandError(f"Throwing the {item.name} would not achieve much.")
+    if not game.present():
+        raise CommandError("There is nobody here to throw it at.")
+    spec = item.definition.throwable
+    if spec.indiscriminate:
+        bystanders = [n for n in game.present() if not game.engine.is_hostile_to_player(n)]
+        if bystanders and not game.confirm(
+            f"The blast will not spare the {len(bystanders)} non-hostile people here. Repeat to throw anyway."
+        ):
+            return
+    if item.definition.stackable and item.count > 1:
+        item.count -= 1
+    else:
+        game.player.inventory.remove(item)
+    game.say(game.palette.warning(f"You throw the {item.name}."))
+    results = game.engine.player_throws(item)
+    if not results:
+        game.say(game.palette.faint("It goes off in an empty corner."))
+    for npc, dealt, killed in results:
+        line = f"The blast catches {npc.display_name} for {dealt}."
+        game.say(game.palette.hostile(line + (" They go down." if killed else "")))
+    game.advance()
+
+
+def command_scan(game: "Game", argument: str) -> None:
+    detectors = [item for item in game.player.inventory if item.definition.detector]
+    if not detectors:
+        raise CommandError("You need a detector to find artifacts.")
+    detector = max(detectors, key=lambda item: item.definition.detector.chance)
+    location = game.player.location
+    engine = game.engine
+    if location.artifacts and engine.rng.chance(detector.definition.detector.chance):
+        artifact = location.artifacts.pop(0)
+        game.say(game.palette.info(f"The {detector.name} shrieks. You pull a {artifact.name} out of the field."))
+        if not game.player.inventory.add(artifact):
+            location.ground_items.append(artifact)
+            game.warn("Too heavy to carry - it's on the ground.")
+        if location.anomaly_risk > 0:
+            from ..sim.environment import check_anomaly
+
+            hit = check_anomaly(game.player, game.content.balance.survival, engine.rng)
+            if hit.anomaly_damage:
+                game.say(game.palette.hostile(f"The field snaps at you as you reach in. {hit.anomaly_damage} damage."))
+                game.death_cause = f"Reached into an anomaly at {location.name} once too often."
+    elif location.artifacts:
+        game.say(f"The {detector.name} ticks faster, then loses it. Something is here.")
+    else:
+        game.say(game.palette.faint(f"The {detector.name} stays quiet."))
+    game.advance()
+
+
+def command_sleep(game: "Game", argument: str) -> None:
+    rules = game.content.balance.survival
+    location = game.player.location
+    if rules.sleep_requires_shelter and not location.shelter:
+        raise CommandError("You will not sleep out here. Find a shelter.")
+    if game.in_combat():
+        raise CommandError("Not with hostiles in the room.")
+    minutes = game.content.balance.world.minutes_per_turn
+    hours = int(argument) if argument.isdigit() else 6
+    hours = max(1, min(hours, 12))
+    turns = max(1, hours * 60 // minutes) if minutes > 0 else hours
+    game.say(f"You bed down for {hours} hour{'s' if hours != 1 else ''}.")
+    slept = 0
+    for _ in range(turns):
+        health = game.player.health
+        game.player.fatigue = max(0.0, game.player.fatigue - rules.sleep_fatigue_recovery)
+        game.player.health = min(game.player.max_health, game.player.health + rules.sleep_heal)
+        game.advance()
+        slept += 1
+        if not game.running:
+            return
+        if game.in_combat() or game.player.health < health or game.engine.storm_phase != "calm":
+            game.warn("You wake with a start.")
+            break
+    game.say(game.palette.friendly(f"You wake {'rested' if slept == turns else 'early'}."))
+    game.autosave("rested")
+
+
+def command_remove(game: "Game", argument: str) -> None:
+    if not argument:
+        raise CommandError("Take off what?")
+    item = game.item_carried(argument)
+    player = game.player
+    if item in player.belt_items():
+        player.belt.remove(item)
+        player.refresh_capacity(player.base_capacity)
+        game.say(f"You take the {item.name} off your belt.")
+    elif item in player.worn_items():
+        del player.worn[item.definition.armor.slot]
+        game.say(f"You take off the {item.name}.")
+    else:
+        raise CommandError(f"You are not wearing the {item.name}.")
+    game.costs_turn_in_combat()
+
+
+# --- jobs ------------------------------------------------------------------
+
+def _giver_here(game: "Game", argument: str):
+    if argument:
+        npc = game.npc_here(argument)
+        if not npc.template.jobs:
+            raise CommandError(f"{npc.name} has no work for you.")
+        return npc
+    givers = [npc for npc in game.present() if npc.template.jobs and not game.engine.is_hostile_to_player(npc)]
+    if not givers:
+        raise CommandError("Nobody here is offering work. 'journal' shows the jobs you have.")
+    return givers[0]
+
+
+def open_jobs(game: "Game", npc) -> None:
+    board = game.engine.jobs
+    for line in board.turn_in(npc, game.engine):
+        game.say(game.palette.friendly(line))
+    if game.engine.ending:
+        game.won = True
+        game.running = False
+        return
+    game.jobs_giver = npc
+    game.show(lambda w, h: game.render.job_board(npc, board.offers(npc, game.engine), board.for_giver(npc), game.engine), "jobs")
+
+
+def command_jobs(game: "Game", argument: str) -> None:
+    open_jobs(game, _giver_here(game, argument))
+
+
+def command_accept(game: "Game", argument: str) -> None:
+    giver = getattr(game, "jobs_giver", None)
+    if giver is None or giver.location is not game.player.location or not giver.alive:
+        giver = _giver_here(game, "")
+    offers = game.engine.jobs.offers(giver, game.engine)
+    if not offers:
+        raise CommandError(f"{giver.name} has nothing on offer.")
+    if not argument.isdigit() or not 1 <= int(argument) <= len(offers):
+        raise CommandError(f"Accept which? 1 to {len(offers)}.")
+    job = offers[int(argument) - 1]
+    for line in game.engine.jobs.accept(job, game.engine):
+        game.say(game.palette.info(line))
+    game.say(game.palette.faint(job.text))
+    open_jobs(game, giver)
+
+
+def command_journal(game: "Game", argument: str) -> None:
+    game.show(lambda w, h: game.render.journal(game.engine), "journal")
+
+
+def command_abandon(game: "Game", argument: str) -> None:
+    active = game.engine.jobs.active()
+    if not argument.isdigit() or not 1 <= int(argument) <= len(active):
+        raise CommandError(f"Abandon which job? 1 to {len(active)}, as listed in 'journal'." if active else "You have no jobs.")
+    job = active[int(argument) - 1]
+    if not game.confirm(f"Abandon '{job.title}'? Repeat to confirm."):
+        return
+    game.engine.jobs.abandon(job)
+    game.say(f"You give up on {job.title}.")
+
+
+def command_save(game: "Game", argument: str) -> None:
+    from .. import save
+
+    if game.hardcore:
+        raise CommandError("Hardcore runs save themselves when you rest or cross a border.")
+    slot = argument.strip() or "quicksave"
+    try:
+        path = save.save_game(game.engine, game.mode, slot)
+    except OSError as error:
+        raise CommandError(f"Could not save: {error}") from error
+    game.say(game.palette.friendly(f"Saved to '{slot}'."))
+    game.log_file.info("saved %s", path)
+
+
 # --- system ----------------------------------------------------------------
 
 def command_help(game: "Game", argument: str) -> None:
@@ -524,7 +744,11 @@ def command_help(game: "Game", argument: str) -> None:
 
 
 def command_quit(game: "Game", argument: str) -> None:
-    if not game.confirm("Leave the Zone? Type 'quit' again to confirm."):
+    if game.hardcore:
+        if not game.confirm("Leave for the main menu? Your run is saved. Type 'quit' again to confirm."):
+            return
+        game.autosave()
+    elif not game.confirm("Leave for the main menu? Anything since your last save is lost. Type 'quit' again."):
         return
     game.running = False
 
@@ -548,6 +772,9 @@ def build_commands() -> list["Command"]:
         C(("loot",), "[# or all]", "Strip bodies and pick up what's on the ground.", command_loot, "moving", "corpse"),
 
         C(("fire", "shoot", "f"), "[target]", "Shoot somebody here.", command_fire, "fighting", "npc"),
+        C(("aim", "a"), "", "Spend a turn aiming; your next shot is likelier to hit.", command_aim, "fighting"),
+        C(("cover", "c"), "", "Take cover; harder to hit until you move.", command_cover, "fighting"),
+        C(("throw",), "[item]", "Throw a grenade into the room.", command_throw, "fighting", "item"),
         C(("reload", "r"), "", "Reload your weapon.", command_reload, "fighting"),
 
         C(("inventory", "inv", "i"), "", "What you are carrying.", command_inventory, "gear"),
@@ -555,13 +782,21 @@ def build_commands() -> list["Command"]:
         C(("equip", "wield"), "[item]", "Hold a weapon, or the best one.", command_equip, "gear", "item"),
         C(("wear",), "[item]", "Put on armour, or the best you have.", command_wear, "gear", "item"),
         C(("drop",), "<item> [n]", "Leave something on the ground.", command_drop, "gear", "item"),
+        C(("remove", "unequip"), "<item>", "Take off armour or a belted artifact.", command_remove, "gear", "item"),
+        C(("scan",), "", "Sweep for artifacts with a detector.", command_scan, "gear"),
+        C(("sleep", "rest"), "[hours]", "Sleep in a shelter to recover.", command_sleep, "moving"),
 
         C(("talk", "t"), "[person]", "Speak to somebody here.", command_talk, "people", "npc"),
         C(("trade",), "", "Deal with a trader here.", command_trade, "people"),
         C(("buy",), "<item> [n]", "Buy from the trader.", command_buy, "people", "stock"),
         C(("sell",), "<item> [n]", "Sell to the trader.", command_sell, "people", "item"),
         C(("leave",), "", "Stop trading.", command_leave, "people"),
+        C(("jobs", "work"), "[person]", "See what work somebody here offers.", command_jobs, "jobs", "npc"),
+        C(("accept",), "<#>", "Take a job from the board.", command_accept, "jobs"),
+        C(("journal", "j"), "", "Your jobs, rank and renown.", command_journal, "jobs"),
+        C(("abandon",), "<#>", "Give up on a job.", command_abandon, "jobs"),
 
         C(("help", "?", "h"), "", "This list.", command_help, "system"),
+        C(("save",), "[slot]", "Save the game (standard mode).", command_save, "system"),
         C(("quit", "exit", "q"), "", "Leave the Zone.", command_quit, "system"),
     ]

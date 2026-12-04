@@ -1,0 +1,81 @@
+"""The session around a game: the title menu, new games, saves, and what
+happens when a run ends.
+
+Front ends ask the session what to offer and hand it the player's choice; the
+session owns the rules (hardcore runs have one save that dies with them,
+standard runs can load whatever they like).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from .. import save
+from ..content.registry import Content
+from .frontend import Frontend
+from .game import Game
+
+STANDARD = "standard"
+HARDCORE = "hardcore"
+
+
+@dataclass(frozen=True)
+class MenuOption:
+    key: str
+    label: str
+    detail: str = ""
+
+
+class Session:
+    def __init__(self, content: Content, seed: int | None, frontend: Frontend) -> None:
+        self.content = content
+        self.seed = seed
+        self.frontend = frontend
+
+    # --- menus ---
+    def saves(self):
+        return save.list_saves(tuple(self.content.packs))
+
+    def main_menu(self) -> list[MenuOption]:
+        options = []
+        saves = self.saves()
+        if saves:
+            latest = saves[0][0]
+            options.append(MenuOption("continue", "Continue", latest.describe()))
+        options.append(MenuOption("new_standard", "New game", "save anywhere, load after death"))
+        options.append(MenuOption("new_hardcore", "New hardcore game", "one life; saves itself when you rest or cross a border"))
+        if len(saves) > 1 or (saves and saves[0][0].slot != "autosave"):
+            options.append(MenuOption("load", "Load a save", f"{len(saves)} on disk"))
+        options.append(MenuOption("quit", "Quit"))
+        return options
+
+    def load_menu(self) -> list[tuple[MenuOption, Path]]:
+        return [(MenuOption("load", header.slot, header.describe()), path) for header, path in self.saves()]
+
+    def after_death(self, game: Game) -> list[MenuOption]:
+        options = []
+        if not game.hardcore and self.saves():
+            options.append(MenuOption("continue", "Load your last save", self.saves()[0][0].describe()))
+        options.append(MenuOption("menu", "Main menu"))
+        options.append(MenuOption("quit", "Quit"))
+        return options
+
+    # --- starting ---
+    def new_game(self, mode: str) -> Game:
+        game = Game(self.content, seed=self.seed, frontend=self.frontend, mode=mode)
+        if mode == HARDCORE:
+            # A new hardcore run replaces any old one; there is only ever one life.
+            save.delete_save("hardcore")
+        game.autosave()
+        return game
+
+    def load(self, path: Path) -> Game:
+        header = save.read_header(path)
+        engine = save.load_game(path)
+        game = Game(engine.content, frontend=self.frontend, engine=engine, mode=header.mode if header else STANDARD)
+        game.say(game.palette.faint(f"Loaded '{header.slot if header else path.stem}'."))
+        return game
+
+    def continue_game(self) -> Game | None:
+        saves = self.saves()
+        return self.load(saves[0][1]) if saves else None

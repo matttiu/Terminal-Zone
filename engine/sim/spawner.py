@@ -27,6 +27,11 @@ class Spawner:
         # Two "Viktor 'Rook'"s on one node made 'fire rook' a coin toss.
         self.name_taken: Callable[[str], bool] | None = None
 
+    def __getstate__(self) -> dict:
+        state = dict(self.__dict__)
+        state["name_taken"] = None  # A closure over the engine; rebuilt on load.
+        return state
+
     def _fresh_name(self, template) -> str:
         name = self.content.generate_name(template, self.rng)
         if template.name or self.name_taken is None:

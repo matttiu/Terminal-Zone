@@ -30,6 +30,8 @@ class WorldView:
     occupancy: Mapping[str, list[Npc]]
     scavenge: Callable[[Npc, Location], Item | None]
     report: Callable[[str, str, Npc], None] | None = None
+    # A storm is coming or here: everyone who can move heads for shelter.
+    storm_alert: bool = False
 
     def occupants(self, location: Location) -> list[Npc]:
         return self.occupancy.get(location.id, [])
@@ -75,6 +77,10 @@ class Brain:
         ):
             npc.retreat_ticks = survival.retreat_ticks
             npc.clear_goal()
+
+        if view.storm_alert and role.can_move and not npc.location.shelter:
+            if self._step_to_shelter(npc, view):
+                return "running from the storm"
 
         if npc.retreat_ticks > 0:
             npc.retreat_ticks -= 1
@@ -122,6 +128,10 @@ class Brain:
         new bandage works without the engine being told about it.
         """
         survival = npc.role.survival
+        if npc.bleeding > 0:
+            item = self._find_by_effect(npc, "stop_bleeding")
+            if item is not None:
+                return f"used {self._consume(npc, item)}"
         if survival.use_healing_below_health > 0 and npc.health < survival.use_healing_below_health:
             item = self._find_by_effect(npc, "heal")
             if item is not None:

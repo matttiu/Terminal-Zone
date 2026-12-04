@@ -20,6 +20,7 @@ from ..model.balance import parse_balance
 from ..model.dialogue import parse_dialogue
 from ..model.factions import parse_factions
 from ..model.items import parse_item
+from ..model.jobs import parse_jobs
 from ..model.loot import parse_loot
 from ..model.roles import parse_roles
 from ..model.templates import LoadoutEntry, parse_name_generators, parse_templates
@@ -28,7 +29,7 @@ from . import schema as s
 from .registry import Content, StartConfig
 
 MANIFEST = "manifest.json"
-SECTIONS = ("balance", "factions", "items", "loot", "entities", "dialogue", "maps")
+SECTIONS = ("balance", "factions", "items", "loot", "entities", "dialogue", "maps", "jobs")
 
 
 def _read_json(path: Path) -> Any:
@@ -80,6 +81,7 @@ class _RawPack:
         self.entities: dict = {}
         self.dialogue: dict = {}
         self.maps: dict[str, tuple[dict, str]] = {}
+        self.jobs: list = []
         self.start: dict = {}
         self.pack_ids: list[str] = []
 
@@ -100,6 +102,10 @@ def _resolve_files(pack_dir: Path, patterns: Iterable[str], section: str) -> lis
             )
         found.extend(matches)
     return found
+
+
+# The packs that ship with the game, searched after the pack's own folder.
+SHIPPED_PACKS = Path(__file__).resolve().parents[2] / "content"
 
 
 def _absorb_pack(pack_dir: Path, raw: _RawPack, seen: set[str], root: Path) -> None:
@@ -129,8 +135,12 @@ def _absorb_pack(pack_dir: Path, raw: _RawPack, seen: set[str], root: Path) -> N
     for dependency in s.get_id_list(manifest, "requires", str(manifest_path)):
         dependency_dir = root / dependency
         if not dependency_dir.is_dir():
+            # A mod kept outside the game folder can still build on the packs
+            # that ship with the game.
+            dependency_dir = SHIPPED_PACKS / dependency
+        if not dependency_dir.is_dir():
             raise ContentError(
-                f"pack requires '{dependency}', which was not found in {root}",
+                f"pack requires '{dependency}', which was not found in {root} or {SHIPPED_PACKS}",
                 str(manifest_path),
             )
         _absorb_pack(dependency_dir, raw, seen, root)
@@ -149,6 +159,9 @@ def _absorb_pack(pack_dir: Path, raw: _RawPack, seen: set[str], root: Path) -> N
             elif section == "items":
                 document = s.obj(document, where)
                 raw.items = _merge_by_id(raw.items, s.get_list(document, "items", where), where)
+            elif section == "jobs":
+                document = s.obj(document, where)
+                raw.jobs = _merge_by_id(raw.jobs, s.get_list(document, "jobs", where), where)
             elif section == "entities":
                 document = s.obj(document, where)
                 templates = _merge_by_id(
@@ -265,6 +278,9 @@ def _cross_validate(content: Content) -> list[str]:
         for entry in template.loadout:
             if entry.item not in content.items:
                 raise ContentError(f"loadout names unknown item '{entry.item}'", where)
+        for job_id in template.jobs:
+            if job_id not in content.jobs:
+                raise ContentError(f"template offers unknown job '{job_id}'", where)
         if template.trade is not None:
             for entry in template.trade.stock:
                 if entry.item not in content.items:
@@ -308,6 +324,8 @@ def _cross_validate(content: Content) -> list[str]:
                 factions.require(location.owner, node_path)
             if location.loot_table:
                 content.loot.require(location.loot_table, node_path)
+            if location.artifact_table:
+                content.loot.require(location.artifact_table, node_path)
             for directive in location.spawns:
                 if directive.template not in content.templates:
                     raise ContentError(
@@ -340,6 +358,30 @@ def _cross_validate(content: Content) -> list[str]:
 
     for faction_id in content.balance.combat.reinforcement.on_death_of_factions:
         factions.require(faction_id, f"{content.source}/balance.json.combat.reinforcement")
+
+    for job in content.jobs.values():
+        where = f"{content.source}/jobs.json.jobs[{job.id}]"
+        for faction_id in job.target_factions:
+            factions.require(faction_id, where)
+        for template_id in job.target_templates:
+            if template_id not in content.templates:
+                raise ContentError(f"job targets unknown template '{template_id}'", where)
+        for item_id in job.items + ((job.item,) if job.item else ()):
+            if item_id not in content.items:
+                raise ContentError(f"job names unknown item '{item_id}'", where)
+        if job.loot_table:
+            content.loot.require(job.loot_table, where)
+        for required in job.requires:
+            if required not in content.jobs:
+                raise ContentError(f"job requires unknown job '{required}'", where)
+        if job.to is not None:
+            target = content.maps.get(job.to[0])
+            if target is None or job.to[1] not in target.locations:
+                raise ContentError(f"job destination {job.to[0]}:{job.to[1]} does not exist", where)
+        if job.to_tags and not any(zone.with_any_tag(job.to_tags) for zone in content.maps.values()):
+            warnings.append(f"job '{job.id}' targets tags {', '.join(job.to_tags)} that no location has")
+        if not any(job.id in t.jobs for t in content.templates.values()):
+            warnings.append(f"job '{job.id}' is not offered by any template")
 
     start = content.start
     start_path = f"{content.source}/manifest.json.start"
@@ -405,6 +447,7 @@ def load(pack_path: str | Path, root: str | Path | None = None) -> Content:
         maps=maps,
         start=_parse_start(raw.start, f"{source}/manifest.json"),
         source=source,
+        jobs=parse_jobs({"jobs": raw.jobs}, f"{source}/jobs.json"),
     )
     content.warnings = tuple(_cross_validate(content))
     return content

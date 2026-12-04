@@ -14,8 +14,14 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class GameCompleter(Completer):
-    def __init__(self, game: "Game") -> None:
-        self.game = game
+    """Completes against whichever game is being played right now."""
+
+    def __init__(self, get_game) -> None:
+        self._get_game = get_game
+
+    @property
+    def game(self) -> "Game":
+        return self._get_game()
 
     def _arguments(self, verb: str) -> Iterable[str]:
         game = self.game
@@ -44,7 +50,7 @@ class GameCompleter(Completer):
 
     def get_completions(self, document, complete_event):
         text = document.text_before_cursor
-        if self.game.conversation is not None:
+        if self.game is None or self.game.conversation is not None:
             return
         if " " not in text:
             for command in self.game.commands:

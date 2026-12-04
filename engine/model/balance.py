@@ -22,6 +22,15 @@ class WorldRules:
     player_scavenge_attempts_per_visit: int = 3
     player_scavenge_pity_step: float = 0.05
     player_scavenge_pity_cap: float = 0.5
+    # The clock. Zero minutes per turn means no clock: the header shows turns.
+    minutes_per_turn: int = 0
+    start_hour: float = 8.0
+    night_start_hour: float = 21.0
+    night_end_hour: float = 5.0
+    # Ambient (wildlife) spawn chance is multiplied by this at night.
+    night_spawn_multiplier: float = 1.0
+    # Chance per turn an artifact regrows in a node below its artifact_cap.
+    artifact_regen_chance: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -35,6 +44,24 @@ class SurvivalRules:
     anomaly_damage: tuple[int, int] = (4, 14)
     anomaly_avoid_chance: float = 0.5
     bolt_reveals_anomaly: bool = True
+    # Hunger and fatigue climb toward 100. Zero per turn switches each off.
+    hunger_per_turn: float = 0.0
+    starving_at: float = 80.0
+    starvation_damage: int = 1
+    fatigue_per_turn: float = 0.0
+    exhausted_at: float = 80.0
+    exhausted_accuracy_penalty: float = 0.15
+    # Sleeping (the 'sleep' command) per turn slept.
+    sleep_fatigue_recovery: float = 10.0
+    sleep_heal: int = 2
+    sleep_requires_shelter: bool = True
+    # Bleeding: chance a landed hit opens a wound, its damage per turn, and the
+    # chance each turn it clots by itself.
+    bleed_chance: float = 0.0
+    bleed_damage: int = 1
+    bleed_clot_chance: float = 0.1
+    # Artifact belt: how many artifacts with passive effects can be worn.
+    belt_slots: int = 0
 
 
 @dataclass(frozen=True)
@@ -63,6 +90,20 @@ class CombatRules:
     # Chance each hostile on the node gets a shot at the player's back as they
     # leave. Without it, walking away from any fight was free.
     parting_shot_chance: float = 0.5
+    # Hit chance = base x weapon accuracy, adjusted below, clamped to [min, max].
+    # The defaults reproduce the old always-hits behaviour.
+    base_hit_chance: float = 1.0
+    min_hit_chance: float = 0.05
+    max_hit_chance: float = 1.0
+    aim_bonus: float = 0.25
+    # Taken cover: incoming hit chance is reduced by the node's 'cover' value,
+    # or by this when the node does not set one.
+    cover_bonus: float = 0.3
+    # At 0 HP accuracy would drop by this fraction; scales linearly with wounds.
+    wounded_accuracy_penalty: float = 0.0
+    night_accuracy_penalty: float = 0.0
+    # Renown the player earns per hostile killed (see progression ranks).
+    renown_per_kill: int = 1
     reinforcement: ReinforcementRules = field(default_factory=ReinforcementRules)
 
 
@@ -116,6 +157,46 @@ class UiRules:
 
 
 @dataclass(frozen=True)
+class StormRules:
+    """A recurring, map-wide hazard that only shelter survives."""
+
+    enabled: bool = False
+    name: str = "Storm"
+    interval: tuple[int, int] = (150, 250)
+    warning_turns: int = 10
+    duration: int = 4
+    damage_per_turn: int = 20
+    refresh_artifacts: bool = True
+    warning_text: str = "{name} incoming. Find shelter."
+    start_text: str = "The {name} hits."
+    end_text: str = "The {name} passes."
+
+
+@dataclass(frozen=True)
+class Rank:
+    name: str
+    renown: int
+
+
+@dataclass(frozen=True)
+class ProgressionRules:
+    ranks: tuple[Rank, ...] = ()
+
+    def rank_for(self, renown: int) -> Rank | None:
+        current = None
+        for rank in self.ranks:
+            if renown >= rank.renown:
+                current = rank
+        return current
+
+    def next_rank(self, renown: int) -> Rank | None:
+        for rank in self.ranks:
+            if rank.renown > renown:
+                return rank
+        return None
+
+
+@dataclass(frozen=True)
 class Balance:
     """The complete rule set, grouped the way ``balance.json`` is."""
 
@@ -126,6 +207,12 @@ class Balance:
     population: PopulationRules = field(default_factory=PopulationRules)
     pda: PdaRules = field(default_factory=PdaRules)
     ui: UiRules = field(default_factory=UiRules)
+    storms: StormRules = field(default_factory=StormRules)
+    progression: ProgressionRules = field(default_factory=ProgressionRules)
+
+    @property
+    def has_clock(self) -> bool:
+        return self.world.minutes_per_turn > 0
 
 
 def parse_balance(raw: Mapping, path: str) -> Balance:
@@ -143,6 +230,12 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         ),
         player_scavenge_pity_step=s.get_number(world_block, "player_scavenge_pity_step", world_path, 0.05),
         player_scavenge_pity_cap=s.get_number(world_block, "player_scavenge_pity_cap", world_path, 0.5),
+        minutes_per_turn=s.get_int(world_block, "minutes_per_turn", world_path, 0),
+        start_hour=s.get_number(world_block, "start_hour", world_path, 8.0),
+        night_start_hour=s.get_number(world_block, "night_start_hour", world_path, 21.0),
+        night_end_hour=s.get_number(world_block, "night_end_hour", world_path, 5.0),
+        night_spawn_multiplier=s.get_number(world_block, "night_spawn_multiplier", world_path, 1.0),
+        artifact_regen_chance=s.get_number(world_block, "artifact_regen_chance", world_path, 0.0),
     )
 
     survival_block = s.get_dict(raw, "survival", path)
@@ -157,6 +250,19 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         anomaly_damage=s.get_range(survival_block, "anomaly_damage", survival_path, (4, 14)),
         anomaly_avoid_chance=s.get_number(survival_block, "anomaly_avoid_chance", survival_path, 0.5),
         bolt_reveals_anomaly=s.get_bool(survival_block, "bolt_reveals_anomaly", survival_path, True),
+        hunger_per_turn=s.get_number(survival_block, "hunger_per_turn", survival_path, 0.0),
+        starving_at=s.get_number(survival_block, "starving_at", survival_path, 80.0),
+        starvation_damage=s.get_int(survival_block, "starvation_damage", survival_path, 1),
+        fatigue_per_turn=s.get_number(survival_block, "fatigue_per_turn", survival_path, 0.0),
+        exhausted_at=s.get_number(survival_block, "exhausted_at", survival_path, 80.0),
+        exhausted_accuracy_penalty=s.get_number(survival_block, "exhausted_accuracy_penalty", survival_path, 0.15),
+        sleep_fatigue_recovery=s.get_number(survival_block, "sleep_fatigue_recovery", survival_path, 10.0),
+        sleep_heal=s.get_int(survival_block, "sleep_heal", survival_path, 2),
+        sleep_requires_shelter=s.get_bool(survival_block, "sleep_requires_shelter", survival_path, True),
+        bleed_chance=s.get_number(survival_block, "bleed_chance", survival_path, 0.0),
+        bleed_damage=s.get_int(survival_block, "bleed_damage", survival_path, 1),
+        bleed_clot_chance=s.get_number(survival_block, "bleed_clot_chance", survival_path, 0.1),
+        belt_slots=s.get_int(survival_block, "belt_slots", survival_path, 0),
     )
 
     combat_block = s.get_dict(raw, "combat", path)
@@ -176,6 +282,14 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         first_contact_grace=s.get_bool(combat_block, "first_contact_grace", combat_path, True),
         free_actions_in_combat=s.get_bool(combat_block, "free_actions_in_combat", combat_path, False),
         parting_shot_chance=s.get_number(combat_block, "parting_shot_chance", combat_path, 0.5),
+        base_hit_chance=s.get_number(combat_block, "base_hit_chance", combat_path, 1.0),
+        min_hit_chance=s.get_number(combat_block, "min_hit_chance", combat_path, 0.05),
+        max_hit_chance=s.get_number(combat_block, "max_hit_chance", combat_path, 1.0),
+        aim_bonus=s.get_number(combat_block, "aim_bonus", combat_path, 0.25),
+        cover_bonus=s.get_number(combat_block, "cover_bonus", combat_path, 0.3),
+        wounded_accuracy_penalty=s.get_number(combat_block, "wounded_accuracy_penalty", combat_path, 0.0),
+        night_accuracy_penalty=s.get_number(combat_block, "night_accuracy_penalty", combat_path, 0.0),
+        renown_per_kill=s.get_int(combat_block, "renown_per_kill", combat_path, 1),
         reinforcement=ReinforcementRules(
             enabled=s.get_bool(reinforcement_block, "enabled", reinforcement_path, False),
             on_death_of_factions=tuple(
@@ -225,7 +339,36 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         title=s.get_str(ui_block, "title", ui_path, "Terminal Zone"),
     )
 
+    storm_block = s.get_dict(raw, "storms", path)
+    storm_path = s.sub(path, "storms")
+    storms = StormRules(
+        enabled=s.get_bool(storm_block, "enabled", storm_path, False),
+        name=s.get_str(storm_block, "name", storm_path, "Storm"),
+        interval=s.get_range(storm_block, "interval", storm_path, (150, 250)),
+        warning_turns=s.get_int(storm_block, "warning_turns", storm_path, 10),
+        duration=max(1, s.get_int(storm_block, "duration", storm_path, 4)),
+        damage_per_turn=s.get_int(storm_block, "damage_per_turn", storm_path, 20),
+        refresh_artifacts=s.get_bool(storm_block, "refresh_artifacts", storm_path, True),
+        warning_text=s.get_str(storm_block, "warning_text", storm_path, StormRules.warning_text),
+        start_text=s.get_str(storm_block, "start_text", storm_path, StormRules.start_text),
+        end_text=s.get_str(storm_block, "end_text", storm_path, StormRules.end_text),
+    )
+
+    progression_block = s.get_dict(raw, "progression", path)
+    progression_path = s.sub(path, "progression")
+    ranks = []
+    for index, entry in enumerate(s.get_list(progression_block, "ranks", progression_path)):
+        rank_path = s.sub(s.sub(progression_path, "ranks"), index)
+        entry = s.obj(entry, rank_path)
+        ranks.append(Rank(
+            name=s.get_str(entry, "name", rank_path),
+            renown=s.get_int(entry, "renown", rank_path, 0),
+        ))
+    progression = ProgressionRules(ranks=tuple(sorted(ranks, key=lambda r: r.renown)))
+
     return Balance(
+        storms=storms,
+        progression=progression,
         world=world,
         survival=survival,
         combat=combat,

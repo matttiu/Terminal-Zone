@@ -5,8 +5,13 @@ every test loads its own copy rather than sharing one across the session.
 """
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
 from pathlib import Path
+
+# Saves and history go to a throwaway folder, never the player's real one.
+os.environ["TZ_HOME"] = tempfile.mkdtemp(prefix="tz-tests-")
 
 import pytest
 

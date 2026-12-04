@@ -14,7 +14,7 @@ from ..content import schema as s
 from ..errors import ContentError
 
 # Actions the UI implements. Content picks from these; it cannot invent verbs.
-DIALOGUE_ACTIONS = ("end", "trade", "attack", "pay", "rumor", "say")
+DIALOGUE_ACTIONS = ("end", "trade", "attack", "pay", "rumor", "say", "jobs")
 
 OPTION_KEYS = (
     "text", "action", "amount", "success_line", "fail_line", "on_success",

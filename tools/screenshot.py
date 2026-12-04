@@ -31,7 +31,12 @@ def screenshot(pack: str, commands: list[str], width: int = 120, height: int = 3
     )
     frontend = ScreenFrontend(console)
     frontend.unicode = True
-    game = Game(loader.load(ROOT / "content" / pack), seed=seed, frontend=frontend)
+    candidate = Path(pack)
+    content = (
+        loader.load(candidate, root=ROOT / "content") if candidate.is_dir()
+        else loader.load(ROOT / "content" / pack)
+    )
+    game = Game(content, seed=seed, frontend=frontend)
     frontend.game = game
     game.welcome()
     for command in commands:

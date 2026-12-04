@@ -1,0 +1,15 @@
+{"jobs": [
+  {"id": "test_bounty", "kind": "kill", "title": "Bounty: {target}", "text": "Kill {target} near {place}.",
+   "target_factions": ["bandit"], "reward": [100, 100], "renown": 2, "favor": 150},
+  {"id": "test_fetch", "kind": "fetch", "title": "Bring {count} {item}", "text": "I need {count} {item}.",
+   "items": ["medkit"], "count": [2, 2], "reward": [50, 50]},
+  {"id": "test_deliver", "kind": "deliver", "title": "Parcel to {place}", "text": "Take this to {place}.",
+   "item": "parcel", "to": {"map": "cordon", "location": "mill"}, "reward": [30, 30]},
+  {"id": "test_visit", "kind": "visit", "title": "Look at {place}", "text": "Go and look at {place}.",
+   "to": {"map": "cordon", "location": "riverside"}, "reward": [20, 20]},
+  {"id": "test_stash", "kind": "stash", "title": "Stash at {place}", "text": "Something's buried at {place}.",
+   "to": {"map": "cordon", "location": "riverside"}, "loot_table": "stash_test"},
+  {"id": "test_finale", "kind": "visit", "title": "The way north", "text": "Reach {place}.",
+   "to": {"map": "cordon", "location": "farm"}, "once": true, "story": true, "requires": ["test_visit"],
+   "ending": "You walk north and do not come back."}
+]}

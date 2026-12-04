@@ -14,6 +14,7 @@ from ..model.balance import Balance
 from ..model.dialogue import DialogueRegistry
 from ..model.factions import FactionRegistry
 from ..model.items import Item, ItemDef
+from ..model.jobs import JobTemplate
 from ..model.loot import LootRegistry
 from ..model.roles import Role
 from ..model.templates import EntityTemplate, LoadoutEntry, NameGenerator
@@ -51,6 +52,7 @@ class Content:
     start: StartConfig
     source: str = ""
     warnings: tuple[str, ...] = field(default_factory=tuple)
+    jobs: Mapping[str, JobTemplate] = field(default_factory=dict)
 
     # --- items ---
     def item_def(self, item_id: str) -> ItemDef:

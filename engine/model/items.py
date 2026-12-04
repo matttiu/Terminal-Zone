@@ -27,6 +27,36 @@ class WeaponSpec:
     ammo: str | None
     magazine: int
     loaded: int
+    # Multiplies the base hit chance: 1.0 is average, a scoped rifle might be
+    # 1.2, a sawn-off 0.8.
+    accuracy: float = 1.0
+
+
+@dataclass(frozen=True)
+class ThrowSpec:
+    """Something thrown at a node: hits up to ``targets`` people there."""
+
+    damage: tuple[int, int]
+    targets: int = 3
+    # Whether it can also hit people who are not hostile to the thrower.
+    indiscriminate: bool = True
+
+
+@dataclass(frozen=True)
+class DetectorSpec:
+    """Finds hidden artifacts at a node; ``chance`` per scan to find one."""
+
+    chance: float = 0.5
+
+
+@dataclass(frozen=True)
+class PassiveSpec:
+    """What an artifact does while worn on the belt."""
+
+    per_turn: tuple["Effect", ...] = ()
+    damage_reduction: float = 0.0
+    rad_protection: float = 0.0
+    carry: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -59,6 +89,9 @@ class ItemDef:
     effects: tuple[Effect, ...] = ()
     weapon: WeaponSpec | None = None
     armor: ArmorSpec | None = None
+    throwable: ThrowSpec | None = None
+    detector: DetectorSpec | None = None
+    passive: PassiveSpec | None = None
 
     @property
     def is_weapon(self) -> bool:
@@ -163,11 +196,33 @@ def _effect_reduce_rads(entity, amount: float, rules) -> str:
     return f"-{before - entity.rads:.1f} rads"
 
 
+def _effect_feed(entity, amount: float, rules) -> str:
+    before = getattr(entity, "hunger", 0.0)
+    entity.hunger = max(0.0, before - float(amount))
+    return "less hungry" if before > entity.hunger else "not hungry"
+
+
+def _effect_rest(entity, amount: float, rules) -> str:
+    before = getattr(entity, "fatigue", 0.0)
+    entity.fatigue = max(0.0, before - float(amount))
+    return "more alert" if before > entity.fatigue else "already alert"
+
+
+def _effect_stop_bleeding(entity, amount: float, rules) -> str:
+    if getattr(entity, "bleeding", 0) > 0:
+        entity.bleeding = 0
+        return "bleeding stopped"
+    return "no bleeding to stop"
+
+
 EFFECT_OPS: dict[str, EffectFn] = {
     "heal": _effect_heal,
     "damage": _effect_damage,
     "add_rads": _effect_add_rads,
     "reduce_rads": _effect_reduce_rads,
+    "feed": _effect_feed,
+    "rest": _effect_rest,
+    "stop_bleeding": _effect_stop_bleeding,
 }
 
 
@@ -189,18 +244,7 @@ def parse_item(raw: Mapping, path: str) -> ItemDef:
     item_id = s.get_id(raw, "id", path)
     where = f"{path}[{item_id}]"
 
-    effects: list[Effect] = []
-    for index, entry in enumerate(s.get_list(raw, "effects", where)):
-        effect_path = s.sub(s.sub(where, "effects"), index)
-        entry = s.obj(entry, effect_path)
-        op = s.get_id(entry, "op", effect_path)
-        if op not in EFFECT_OPS:
-            raise ContentError(
-                f"unknown effect '{op}'; supported effects are: "
-                + ", ".join(sorted(EFFECT_OPS)),
-                effect_path,
-            )
-        effects.append(Effect(op, s.get_number(entry, "amount", effect_path, 0)))
+    effects = _parse_effects(raw, "effects", where)
 
     weapon = None
     if "weapon" in raw:
@@ -212,6 +256,7 @@ def parse_item(raw: Mapping, path: str) -> ItemDef:
             ammo=s.get_id(block, "ammo", weapon_path, None),
             magazine=magazine,
             loaded=max(0, s.get_int(block, "loaded", weapon_path, magazine)),
+            accuracy=s.get_number(block, "accuracy", weapon_path, 1.0),
         )
 
     armor = None
@@ -222,6 +267,32 @@ def parse_item(raw: Mapping, path: str) -> ItemDef:
             rad_protection=s.get_number(block, "rad_protection", armor_path, 0.0),
             damage_reduction=s.get_number(block, "damage_reduction", armor_path, 0.0),
             slot=s.get_id(block, "slot", armor_path, "body"),
+        )
+
+    throwable = None
+    if "throwable" in raw:
+        throw_path = s.sub(where, "throwable")
+        block = s.get_dict(raw, "throwable", where)
+        throwable = ThrowSpec(
+            damage=s.get_range(block, "damage", throw_path),
+            targets=max(1, s.get_int(block, "targets", throw_path, 3)),
+            indiscriminate=s.get_bool(block, "indiscriminate", throw_path, True),
+        )
+
+    detector = None
+    if "detector" in raw:
+        block = s.get_dict(raw, "detector", where)
+        detector = DetectorSpec(chance=s.get_number(block, "chance", s.sub(where, "detector"), 0.5))
+
+    passive = None
+    if "passive" in raw:
+        passive_path = s.sub(where, "passive")
+        block = s.get_dict(raw, "passive", where)
+        passive = PassiveSpec(
+            per_turn=tuple(_parse_effects(block, "per_turn", passive_path)),
+            damage_reduction=s.get_number(block, "damage_reduction", passive_path, 0.0),
+            rad_protection=s.get_number(block, "rad_protection", passive_path, 0.0),
+            carry=s.get_number(block, "carry", passive_path, 0.0),
         )
 
     return ItemDef(
@@ -236,4 +307,23 @@ def parse_item(raw: Mapping, path: str) -> ItemDef:
         effects=tuple(effects),
         weapon=weapon,
         armor=armor,
+        throwable=throwable,
+        detector=detector,
+        passive=passive,
     )
+
+
+def _parse_effects(raw: Mapping, key: str, where: str) -> list[Effect]:
+    effects: list[Effect] = []
+    for index, entry in enumerate(s.get_list(raw, key, where)):
+        effect_path = s.sub(s.sub(where, key), index)
+        entry = s.obj(entry, effect_path)
+        op = s.get_id(entry, "op", effect_path)
+        if op not in EFFECT_OPS:
+            raise ContentError(
+                f"unknown effect '{op}'; supported effects are: "
+                + ", ".join(sorted(EFFECT_OPS)),
+                effect_path,
+            )
+        effects.append(Effect(op, s.get_number(entry, "amount", effect_path, 0)))
+    return effects

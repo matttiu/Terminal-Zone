@@ -1,0 +1,12 @@
+{"items": [
+  {"id": "grenade", "name": "Grenade", "category": "throwable", "weight": 0.5, "value": 40, "stackable": true,
+   "throwable": {"damage": [200, 200], "targets": 9}},
+  {"id": "detector", "name": "Detector", "category": "tool", "weight": 0.5, "value": 150, "detector": {"chance": 1.0}},
+  {"id": "glowstone", "name": "Glowstone", "category": "artifact", "weight": 1.0, "value": 300,
+   "passive": {"per_turn": [{"op": "reduce_rads", "amount": 0.5}], "carry": 10, "damage_reduction": 0.1}},
+  {"id": "bandage", "name": "Bandage", "category": "consumable", "weight": 0.1, "value": 5,
+   "effects": [{"op": "stop_bleeding", "amount": 1}]},
+  {"id": "ration", "name": "Ration", "category": "consumable", "weight": 0.3, "value": 5,
+   "effects": [{"op": "feed", "amount": 50}]},
+  {"id": "parcel", "name": "Sealed Parcel", "category": "quest", "weight": 1.0, "value": 0}
+]}

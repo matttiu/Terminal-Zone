@@ -21,6 +21,7 @@ class Outcome:
     open_trade: bool = False
     start_fight: bool = False
     granted_passage: bool = False
+    open_jobs: bool = False
 
 
 class Conversation:
@@ -90,6 +91,9 @@ class Conversation:
 
         if option.action == "attack":
             return Outcome(lines=[], start_fight=True)
+
+        if option.action == "jobs":
+            return Outcome(lines=[], open_jobs=True)
 
         if option.action == "pay":
             return self._pay(option, player, economy)

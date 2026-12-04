@@ -193,6 +193,15 @@ class Renderer:
             (self.sep, "dim"),
             (engine.clock_text() if hasattr(engine, "clock_text") else f"Turn {engine.turn}", "cyan"),
         )
+        phase = engine.storm_phase
+        storm_name = self.content.balance.storms.name.upper()
+        if phase == "active":
+            left.append("  ")
+            left.append(f" {storm_name} ", style="bold white on red")
+        elif phase == "warning":
+            remaining = engine.storms.turns_until(engine.turn)
+            left.append("  ")
+            left.append(f" {storm_name} IN {remaining} ", style="bold black on yellow")
         if engine.player_in_combat:
             left.append("  ")
             left.append(" IN COMBAT ", style="bold white on red")
@@ -217,6 +226,25 @@ class Renderer:
 
         load = player.inventory.load_ratio
         load_style = "red" if load > 0.9 else "yellow" if load > 0.7 else "white"
+        survival = self.content.balance.survival
+        flags = []
+        if player.bleeding:
+            flags.append(("BLEEDING", "bold red"))
+        if survival.hunger_per_turn > 0:
+            if player.hunger >= survival.starving_at:
+                flags.append(("STARVING", "bold red"))
+            elif player.hunger >= survival.starving_at * 0.6:
+                flags.append(("hungry", "yellow"))
+        if survival.fatigue_per_turn > 0:
+            if player.fatigue >= survival.exhausted_at:
+                flags.append(("EXHAUSTED", "bold red"))
+            elif player.fatigue >= survival.exhausted_at * 0.6:
+                flags.append(("tired", "yellow"))
+        if player.in_cover:
+            flags.append(("in cover", "cyan"))
+        if player.aiming:
+            flags.append(("aiming", "cyan"))
+        extra = join(*flags, sep=" ") if flags else None
         return join(
             (" HP ", "bold"), bar(player.health, player.max_health, 10, hp_style, u), (f" {player.health}", hp_style),
             p.faint(self.sep),
@@ -227,6 +255,8 @@ class Renderer:
             (f"{player.money} {self.economy.currency_name}", "bold yellow"),
             p.faint(self.sep),
             (f"{player.inventory.total_weight:.1f}/{player.inventory.capacity:.0f} kg", load_style),
+            p.faint(self.sep) if extra else None,
+            extra,
         )
 
     # --- maps ---
@@ -310,12 +340,15 @@ class Renderer:
         table.add_column("kg", justify="right")
         table.add_column(self.economy.currency_name, justify="right")
         worn = player.worn_items()
+        belt = player.belt_items()
         for index, item in enumerate(player.inventory, start=1):
             flag = Text("")
             if item is player.equipped_weapon:
                 flag = p.info("in hand")
             elif item in worn:
                 flag = p.friendly(f"worn ({item.definition.armor.slot})")
+            elif item in belt:
+                flag = p.friendly("on belt")
             table.add_row(
                 str(index), Text(item.label(), style="bold" if flag.plain else ""), flag,
                 self.item_stats(item), f"{item.weight:.1f}", str(item.value),
@@ -335,6 +368,25 @@ class Renderer:
             return p.faint(f"dmg {d.weapon.damage}{self.dot}mag {d.weapon.magazine}{self.dot}{ammo}")
         if d.armor:
             return p.faint(f"armor {d.armor.damage_reduction:.0%}{self.dot}rad {d.armor.rad_protection:.0%}")
+        if d.throwable:
+            low, high = d.throwable.damage
+            return p.faint(f"blast {low}-{high}{self.dot}up to {d.throwable.targets} hit")
+        if d.detector:
+            return p.faint(f"detector{self.dot}{d.detector.chance:.0%} per scan")
+        if d.passive:
+            bits = []
+            for effect in d.passive.per_turn:
+                label = {"heal": "HP", "reduce_rads": "rads", "add_rads": "rads", "damage": "HP",
+                         "feed": "hunger", "rest": "fatigue"}.get(effect.op, effect.op)
+                sign = "-" if effect.op in ("reduce_rads", "damage", "feed", "rest") else "+"
+                bits.append(f"{sign}{effect.amount:g} {label}/turn")
+            if d.passive.damage_reduction:
+                bits.append(f"armor {d.passive.damage_reduction:+.0%}")
+            if d.passive.rad_protection:
+                bits.append(f"rad {d.passive.rad_protection:+.0%}")
+            if d.passive.carry:
+                bits.append(f"carry {d.passive.carry:+g} kg")
+            return p.faint("belt: " + self.dot.join(bits))
         if d.effects:
             words = []
             for effect in d.effects:
@@ -380,6 +432,19 @@ class Renderer:
         rows.add_row("protection", Text(f"armor {player.damage_reduction:.0%}{self.dot}radiation {player.rad_protection:.0%}"))
         rows.add_row("money", Text(f"{player.money} {self.economy.currency_name}"))
         rows.add_row("load", Text(f"{player.inventory.total_weight:.1f} of {player.inventory.capacity:.0f} kg"))
+        survival = self.content.balance.survival
+        if survival.hunger_per_turn > 0:
+            rows.add_row("hunger", Text(f"{player.hunger:.0f} / 100"))
+        if survival.fatigue_per_turn > 0:
+            rows.add_row("fatigue", Text(f"{player.fatigue:.0f} / 100"))
+        if player.bleeding:
+            rows.add_row("bleeding", p.hostile(f"{player.bleeding} HP per turn"))
+        rank = self.content.balance.progression.rank_for(player.renown)
+        if rank is not None:
+            upcoming = self.content.balance.progression.next_rank(player.renown)
+            nxt = f"  (next: {upcoming.name} at {upcoming.renown})" if upcoming else ""
+            rows.add_row("rank", Text(f"{rank.name}{nxt}"))
+        rows.add_row("renown", Text(str(player.renown)))
         rows.add_row("kills", Text(str(player.kills)))
         rows.add_row("survived", Text(f"{player.turns_survived} turns"))
         visited = len(player.visited)
@@ -486,6 +551,80 @@ class Renderer:
         if conversation.options:
             lines.append(join(p.faint(" 0 "), p.faint("Say nothing")))
         return Group(*lines)
+
+    def job_board(self, giver: Npc, offers, active, engine) -> RenderableType:
+        p = self.palette
+        board = engine.jobs
+        currency = self.economy.currency_name
+        parts: list[RenderableType] = [join((giver.display_name, "bold"), "  ", p.faint("has work"))]
+        parts.append(Text(""))
+        if offers:
+            table = Table.grid(padding=(0, 1))
+            table.add_column(justify="right", style="cyan")
+            table.add_column()
+            for index, job in enumerate(offers, start=1):
+                title = join(
+                    (job.title, "bold yellow" if job.template.story else "bold"),
+                    p.faint(f"  {job.reward} {currency}") if job.reward else None,
+                    p.faint(f"  {job.template.time_limit} turns") if job.template.time_limit else None,
+                )
+                table.add_row(str(index), title)
+                table.add_row("", Text(job.text, style="italic grey70"))
+            parts.append(table)
+            parts.append(Text(""))
+            parts.append(p.faint("accept <#> to take a job"))
+        else:
+            parts.append(p.faint("Nothing on offer right now. Come back later."))
+        if active:
+            parts.append(Text(""))
+            parts.append(p.faint("YOU OWE THEM"))
+            for job in active:
+                parts.append(join(" ", (job.title, "bold"), "  ", p.faint(board.objective(job, engine))))
+        return Group(*parts)
+
+    def journal(self, engine) -> RenderableType:
+        p = self.palette
+        board = engine.jobs
+        player = engine.player
+        parts: list[RenderableType] = []
+        rank = self.content.balance.progression.rank_for(player.renown)
+        head = join(("JOURNAL", "bold"), "   ", p.faint(f"renown {player.renown}"))
+        if rank is not None:
+            head = join(head, "  ", p.info(rank.name))
+        parts += [head, Text("")]
+        active = board.active()
+        if not active:
+            parts.append(p.faint("No jobs. Traders and camp leaders hand out work: try 'jobs' where they are."))
+        for index, job in enumerate(active, start=1):
+            style = "bold yellow" if job.template.story else "bold"
+            ready = p.friendly("  READY") if job.state == "ready" else None
+            deadline = None
+            if job.deadline:
+                deadline = p.warning(f"  {max(0, job.deadline - engine.turn)} turns left")
+            parts.append(join(p.info(f"{index} "), (job.title, style), ready, deadline))
+            parts.append(join("   ", p.faint(board.objective(job, engine))))
+            parts.append(join("   ", p.faint(f"for {job.giver_name}")))
+        done = len([job for job in board.jobs if job.state == "done"])
+        if done:
+            parts += [Text(""), p.faint(f"{done} job(s) completed.")]
+        return Group(*parts)
+
+    def ending(self, text: str, player: Player) -> RenderableType:
+        from rich.align import Align
+
+        emblem = [Align.center(Text(line, style="yellow")) for line in art.hazard(self.unicode)]
+        return Group(
+            *emblem,
+            Text(""),
+            Align.center(Text("THE END", style="bold yellow")),
+            Text(""),
+            Align.center(Text(text, style="italic")),
+            Text(""),
+            Align.center(Text(
+                f"{player.turns_survived} turns{self.dot}{player.kills} kills{self.dot}renown {player.renown}",
+                style="dim",
+            )),
+        )
 
     def help(self, commands) -> RenderableType:
         p = self.palette

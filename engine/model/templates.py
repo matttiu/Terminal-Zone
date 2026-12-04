@@ -16,7 +16,7 @@ from ..errors import ContentError
 TEMPLATE_KEYS = (
     "id", "name", "name_generator", "display_type", "faction", "role", "unique",
     "health", "carry_capacity", "money", "loadout", "dialogue", "trade",
-    "natural_weapon", "tags",
+    "natural_weapon", "tags", "jobs",
 )
 
 
@@ -81,6 +81,8 @@ class EntityTemplate:
     trade: TradeProfile | None = None
     natural_weapon_damage: int = 0
     tags: frozenset[str] = frozenset()
+    # Job template ids this kind of NPC hands out.
+    jobs: tuple[str, ...] = ()
 
     @property
     def is_trader(self) -> bool:
@@ -189,5 +191,6 @@ def parse_templates(raw: Mapping, path: str) -> dict[str, EntityTemplate]:
             trade=trade,
             natural_weapon_damage=natural_damage,
             tags=frozenset(s.get_id_list(entry, "tags", where)),
+            jobs=tuple(s.get_id_list(entry, "jobs", where)),
         )
     return templates

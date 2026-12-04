@@ -1,0 +1,13 @@
+{
+  "id": "systems",
+  "name": "Test pack: every optional system switched on",
+  "engine_api": 1,
+  "requires": ["core"],
+  "files": {
+    "balance": ["balance.json"],
+    "items": ["items.json"],
+    "loot": ["loot.json"],
+    "entities": ["entities.json"],
+    "jobs": ["jobs.json"]
+  }
+}

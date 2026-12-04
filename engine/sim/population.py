@@ -74,7 +74,8 @@ class Population:
 
     # --- per-turn upkeep ---
     def maintain(
-        self, zone: ZoneMap, npcs: list[Npc], turn: int, protect: Location | None = None
+        self, zone: ZoneMap, npcs: list[Npc], turn: int, protect: Location | None = None,
+        ambient_scale: float = 1.0,
     ) -> PopulationChange:
         """Bring one map back to its declared population."""
         change = PopulationChange()
@@ -115,7 +116,9 @@ class Population:
                     )
 
         change.spawned.extend(self._respawn_setpieces(zone, here, turn))
-        change.spawned.extend(self._ambient(zone, here + change.spawned, protect=protect))
+        change.spawned.extend(
+            self._ambient(zone, here + change.spawned, protect=protect, scale=ambient_scale)
+        )
         return change
 
     def _respawn_setpieces(self, zone: ZoneMap, here: list[Npc], turn: int) -> list[Npc]:
@@ -154,6 +157,7 @@ class Population:
         existing: list[Npc],
         force: bool = False,
         protect: Location | None = None,
+        scale: float = 1.0,
     ) -> list[Npc]:
         """Roll each map's ambient spawn rules over the nodes they apply to.
 
@@ -172,7 +176,7 @@ class Population:
                 )
                 if present >= rule.max_per_node:
                     continue
-                if not force and not self.rng.chance(rule.chance):
+                if not force and not self.rng.chance(rule.chance * scale):
                     continue
                 wanted = self.rng.randint(*rule.count)
                 for _ in range(min(wanted, rule.max_per_node - present)):

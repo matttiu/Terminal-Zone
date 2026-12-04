@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import math
+from dataclasses import dataclass
 import os
 import sys
 from pathlib import Path
@@ -48,6 +49,112 @@ class Frontend:
         pass
 
 
+class SessionFrontend(Frontend):
+    """The title menu, the game, and what follows a run, shared by both terminals.
+
+    Subclasses provide :meth:`screen` (show something, optionally with numbered
+    choices) and :meth:`play` (run one game until it stops).
+    """
+
+    console: Console
+
+    def run(self, session) -> None:
+        from .render import Renderer
+        from .style import Palette
+
+        self.session = session
+        self.render = Renderer(session.content, Palette(session.content), self.unicode)
+        self.reader = _Input(self)
+        self.quitting = False
+        title = session.content.balance.ui.title
+        while not self.quitting:
+            options = session.main_menu()
+            choice = self.choose(self.render.title(title, session.content.describe(), self.console.width), options)
+            if choice is None or choice.key == "quit":
+                break
+            game = None
+            if choice.key == "continue":
+                game = session.continue_game()
+            elif choice.key == "new_standard":
+                game = session.new_game("standard")
+            elif choice.key == "new_hardcore":
+                game = session.new_game("hardcore")
+            elif choice.key == "load":
+                entries = session.load_menu()
+                picked = self.choose(Text("LOAD", style="bold"), [option for option, _ in entries] + [_BACK])
+                if picked is not None and picked is not _BACK:
+                    game = session.load(entries[[o for o, _ in entries].index(picked)][1])
+            while game is not None and not self.quitting:
+                self.game = game
+                game.welcome()
+                self.play(game)
+                game = self.after_game(game)
+        self.farewell()
+
+    def choose(self, header: RenderableType, options: list):
+        """Show a header and numbered options; return the chosen option."""
+        error = ""
+        while True:
+            self.screen(header, options, error)
+            try:
+                raw = self.reader.read("> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                self.quitting = True
+                return None
+            if raw.isdigit() and 1 <= int(raw) <= len(options):
+                return options[int(raw) - 1]
+            error = f"Type a number from 1 to {len(options)}."
+
+    def after_game(self, game: "Game"):
+        """The screen after a run stops; returns a game to play next, or None."""
+        session = self.session
+        if game.won:
+            self.choose(self.render.ending(game.engine.ending, game.player), [_CONTINUE])
+            return None
+        if game.dead:
+            options = session.after_death(game)
+            picked = self.choose(self.render.death(game.player, game.engine, game.death_cause), options)
+            if picked is None or picked.key == "quit":
+                self.quitting = True
+                return None
+            if picked.key == "continue":
+                return session.continue_game()
+            return None
+        return None
+
+    def screen(self, header: RenderableType, options: list, error: str = "") -> None:
+        raise NotImplementedError
+
+    def play(self, game: "Game") -> None:
+        raise NotImplementedError
+
+    def farewell(self) -> None:
+        self.console.print(Text("The Zone keeps turning without you.", style="dim"))
+
+
+def _menu_lines(options: list, error: str) -> list[RenderableType]:
+    lines: list[RenderableType] = []
+    for index, option in enumerate(options, start=1):
+        line = Text.assemble((f" {index} ", "bold black on yellow"), " ", (option.label, "bold"))
+        if option.detail:
+            line.append(f"   {option.detail}", style="dim")
+        lines.append(line)
+    if error:
+        lines.append(Text(error, style="yellow"))
+    return lines
+
+
+@dataclass(frozen=True)
+class _Choice:
+    key: str
+    label: str
+    detail: str = ""
+
+
+_BACK = _Choice("back", "Back")
+_CONTINUE = _Choice("continue", "Continue")
+
+
 class RecordingFrontend(Frontend):
     """Keeps a plain-text transcript of everything said and shown."""
 
@@ -75,7 +182,7 @@ def _supports_unicode(console: Console) -> bool:
 class _Input:
     """Reads a line, with prompt_toolkit when there is a real console for it."""
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, frontend: "Frontend") -> None:
         self.session = None
         if not sys.stdin.isatty():
             return
@@ -93,7 +200,9 @@ class _Input:
             except OSError:
                 pass
             self.session = PromptSession(
-                history=history, completer=GameCompleter(game), complete_while_typing=False,
+                history=history,
+                completer=GameCompleter(lambda: getattr(frontend, "game", None)),
+                complete_while_typing=False,
             )
         except Exception:  # noqa: BLE001 - no usable console; plain input() still works
             self.session = None
@@ -112,7 +221,7 @@ def _mode_prompt(game: "Game") -> str:
     return "> "
 
 
-class PlainFrontend(Frontend):
+class PlainFrontend(SessionFrontend):
     """Scrolling output, one command after another."""
 
     def __init__(self, console: Console | None = None) -> None:
@@ -134,26 +243,24 @@ class PlainFrontend(Frontend):
             self.console.print(game.render.status_bar(game.player, game.engine))
         self._ticked = False
 
-    def run(self, game: "Game") -> None:
-        self.game = game
-        reader = _Input(game)
-        width = self.console.width
-        self.console.print(game.render.title(game.title, game.subtitle, width))
+    def screen(self, header: RenderableType, options: list, error: str = "") -> None:
+        self.console.print(header)
         self.console.print()
-        game.welcome()
+        for line in _menu_lines(options, error):
+            self.console.print(line)
+
+    def play(self, game: "Game") -> None:
         while game.running:
             try:
-                raw = reader.read("\n" + _mode_prompt(game))
+                raw = self.reader.read("\n" + _mode_prompt(game))
             except (EOFError, KeyboardInterrupt):
+                self.quitting = True
                 break
             game.execute(raw)
             self._after_command()
-        if game.dead:
-            self.console.print(game.render.death(game.player, game.engine, game.death_cause))
-        self.console.print(Text("The Zone keeps turning without you.", style="dim"))
 
 
-class ScreenFrontend(Frontend):
+class ScreenFrontend(SessionFrontend):
     """A fixed layout, redrawn after every command."""
 
     LOG_MIN = 5
@@ -167,51 +274,30 @@ class ScreenFrontend(Frontend):
         return console.width >= MIN_SCREEN_WIDTH and console.height >= MIN_SCREEN_HEIGHT
 
     # --- loop ---
-    def run(self, game: "Game") -> None:
-        self.game = game
-        reader = _Input(game)
-        self._title(reader)
-        game.welcome()
+    def screen(self, header: RenderableType, options: list, error: str = "") -> None:
+        from rich.align import Align
+
+        self.console.clear()
+        width, height = self.console.size
+        menu = Group(*_menu_lines(options, error))
+        body = Group(header, Text(""), Align.center(menu))
+        lines = len(self.console.render_lines(body, self.console.options))
+        self.console.print("\n" * max(0, (height - lines - 2) // 2), end="")
+        self.console.print(body)
+
+    def play(self, game: "Game") -> None:
         while game.running:
             self.draw()
             try:
-                raw = reader.read(_mode_prompt(game))
+                raw = self.reader.read(_mode_prompt(game))
             except (EOFError, KeyboardInterrupt):
+                self.quitting = True
                 break
             game.execute(raw)
-        if game.dead:
-            self._death(reader)
-        self.console.clear()
-        self.console.print(Text("The Zone keeps turning without you.", style="dim"))
 
-    def _title(self, reader: _Input) -> None:
-        game = self.game
+    def farewell(self) -> None:
         self.console.clear()
-        width, height = self.console.size
-        body = game.render.title(game.title, game.subtitle, width)
-        lines = len(self.console.render_lines(body, self.console.options))
-        self.console.print("\n" * max(0, (height - lines - 4) // 2), end="")
-        self.console.print(body)
-        self.console.print()
-        self.console.print(Text("press Enter to step through the wire", style="dim"), justify="center")
-        try:
-            reader.read("")
-        except (EOFError, KeyboardInterrupt):
-            game.running = False
-
-    def _death(self, reader: _Input) -> None:
-        game = self.game
-        self.console.clear()
-        width, height = self.console.size
-        body = game.render.death(game.player, game.engine, game.death_cause)
-        self.console.print("\n" * max(0, height // 2 - 8), end="")
-        self.console.print(body)
-        self.console.print()
-        self.console.print(Text("press Enter", style="dim"), justify="center")
-        try:
-            reader.read("")
-        except (EOFError, KeyboardInterrupt):
-            pass
+        super().farewell()
 
     # --- drawing ---
     def draw(self) -> None:

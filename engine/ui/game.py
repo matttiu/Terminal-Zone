@@ -67,12 +67,20 @@ class Game:
         content: Content,
         seed: int | None = None,
         frontend: Frontend | None = None,
+        engine: SimulationEngine | None = None,
+        mode: str = "standard",
     ) -> None:
         self.content = content
         self.log_file = get_log()
         self.frontend = frontend or RecordingFrontend()
-        self.engine = SimulationEngine(content, seed=seed)
-        self.player = self.engine.start()
+        if engine is None:
+            engine = SimulationEngine(content, seed=seed)
+            engine.start()
+        self.engine = engine
+        self.player = engine.player
+        # "standard" saves anywhere; "hardcore" autosaves only and dies for good.
+        self.mode = mode
+        self.won = False
         self.palette = Palette(content)
         self.render = Renderer(content, self.palette, unicode=self.frontend.unicode)
         self.title = content.balance.ui.title
@@ -98,8 +106,30 @@ class Game:
         self._lookup = {name: command for command in self.commands for name in command.names}
 
     @classmethod
-    def headless(cls, content: Content, seed: int | None = None) -> "Game":
-        return cls(content, seed=seed, frontend=RecordingFrontend())
+    def headless(cls, content: Content, seed: int | None = None, mode: str = "standard") -> "Game":
+        return cls(content, seed=seed, frontend=RecordingFrontend(), mode=mode)
+
+    @property
+    def hardcore(self) -> bool:
+        return self.mode == "hardcore"
+
+    @property
+    def autosave_slot(self) -> str:
+        return "hardcore" if self.hardcore else "autosave"
+
+    def autosave(self, reason: str = "") -> None:
+        """Save to the run's automatic slot; failure is reported, never fatal."""
+        from .. import save
+
+        if not self.running:
+            return
+        try:
+            save.save_game(self.engine, self.mode, self.autosave_slot)
+        except OSError as error:
+            self.warn(f"Autosave failed: {error}")
+            return
+        if reason:
+            self.say(self.palette.faint(f"[autosaved: {reason}]"))
 
     # --- output ---
     def say(self, *parts) -> None:
@@ -172,6 +202,9 @@ class Game:
         self._narrate(report, before)
         if report.player_died or not self.player.alive:
             self._game_over(report)
+        elif self.engine.ending:
+            self.won = True
+            self.running = False
         self.frontend.on_tick()
         return report
 
@@ -205,15 +238,39 @@ class Game:
             name = attack.attacker.display_name
             if attack.damage:
                 self.say(p.hostile(attack.describe(name, "you")))
+                if attack.bled:
+                    self.say(p.hostile("You're bleeding."))
                 self.death_cause = f"Killed by {name} at {self.player.location.name}."
             else:
-                self.say(p.faint(f"{name} fires at you and misses."))
+                self.say(p.faint(attack.describe(name, "you")))
         for name in report.arrivals:
             self.say(p.warning(f"{name} arrives."))
 
         heard = self._gunfire_nearby(report.turn)
         if heard:
             self.say(p.faint(f"Gunfire in the distance: {', '.join(heard)}."))
+
+        if environment is not None:
+            if environment.storm_damage:
+                name = self.content.balance.storms.name
+                self.say(p.hostile(f"The {name} tears at you in the open. {environment.storm_damage} damage."))
+                self.death_cause = f"Caught in the open by the {name} at {self.player.location.name}."
+            if environment.bleed_damage:
+                self.say(p.hostile(f"You are bleeding. {environment.bleed_damage} damage."))
+                self.death_cause = "Bled out."
+            if environment.bleed_stopped:
+                self.say(p.friendly("The bleeding stops on its own."))
+            if environment.starvation_damage:
+                self.say(p.hostile("You are starving."))
+                self.death_cause = "Starved."
+
+        if report.storm:
+            text = self.engine.storms.text(report.storm)
+            style = {"warning": "bold yellow", "start": "bold white on red", "end": "bold green"}[report.storm]
+            self.say((f" {text} ", style))
+
+        for news in self.engine.job_news:
+            self.say(p.info(news))
 
         lost = health_before - self.player.health
         if lost > 0 and self.player.alive:
@@ -239,6 +296,10 @@ class Game:
     def _game_over(self, report: TickReport) -> None:
         self.dead = True
         self.running = False
+        if self.hardcore:
+            from .. import save
+
+            save.delete_save(self.autosave_slot)
         if not self.death_cause:
             self.death_cause = f"The Zone took you at {self.player.location.name}."
         self.say(self.palette.hostile("You die in the Zone. Somebody will loot you by morning."))
@@ -399,6 +460,11 @@ class Game:
         self.pending_passage = None
         self.pending_crossing = False
 
+        if outcome.open_jobs:
+            from .commands import open_jobs
+
+            open_jobs(self, conversation.npc)
+            return
         if outcome.open_trade:
             if self.in_combat():
                 self.warn("Not now - there is shooting.")

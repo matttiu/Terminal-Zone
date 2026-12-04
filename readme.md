@@ -106,6 +106,12 @@ habit of running it after every change.
 
 You start in Rookie Village with a Makarov, a gasmask, 24 rounds and 100 RU.
 
+**The title menu** offers *New game* (save anywhere with `save [slot]`, load
+your last save after death), *New hardcore game* (one life; the game saves
+itself when you sleep, cross a border or quit, and the save is deleted when you
+die), *Continue* and *Load*. Saves live in `~/.terminal_zone/saves` (set
+`TZ_HOME` to move them).
+
 The screen has five parts: a header (where you are, the turn, an **IN COMBAT**
 flag), the **map** on the left, the **main panel** on the right (the place you
 are standing, or whatever screen you asked for), the **log** of what just
@@ -130,18 +136,29 @@ up-arrow recalls earlier commands.
 | `scavenge` | `search`, `s` | Search this place; its resources are finite |
 | `loot [# or all]` | | Strip bodies and pick up what is on the ground |
 | `fire [target]` | `shoot`, `f` | Shoot somebody; with one hostile present, no target needed |
+| `aim` | `a` | Spend a turn aiming; your next shot is likelier to hit |
+| `cover` | `c` | Get behind something; harder to hit until you move |
+| `throw [item]` | | Throw a grenade into the room (it hits whoever is there) |
 | `reload` | `r` | Reload from carried ammunition |
 | `inventory` | `inv`, `i` | What you carry, what is in your hand and what you wear |
 | `use <item>` | `u` | Use a consumable |
 | `equip [item]` | `wield` | Hold a weapon, or the best one |
 | `wear [item]` | | Put on armour, or the best you have for each slot |
 | `drop <item> [n]` | | Leave something on the ground |
+| `remove <item>` | `unequip` | Take off armour, or an artifact from your belt |
+| `scan` | | Sweep for artifacts with a detector |
+| `sleep [hours]` | `rest` | Sleep in a shelter; recovers fatigue and health, wakes you if trouble comes |
 | `talk [person]` | `t` | Speak to somebody here |
 | `trade` | | Deal with a trader here |
 | `buy <item> [n]` / `sell <item> [n]` | | Buy and sell; numbers refer to the trade screen |
 | `leave` | `0` while trading | Stop trading |
+| `jobs [person]` | `work` | What work somebody here offers; also hands in finished jobs |
+| `accept <#>` | | Take a job from the board |
+| `journal` | `j` | Your jobs, what is left to do, your rank and renown |
+| `abandon <#>` | | Give up on a job |
+| `save [slot]` | | Save (standard mode only) |
 | `help` | `?`, `h` | The command list |
-| `quit` | `exit`, `q` | Leave (asks you to confirm) |
+| `quit` | `exit`, `q` | Back to the title menu (asks you to confirm) |
 
 ### Free actions vs. turns
 
@@ -162,6 +179,12 @@ conversation always advance the clock.
 - **Shooting a non-hostile asks first.** Repeat the command to do it anyway.
 - **Exits warn you.** An exit marked `!2 hostile` has two people on it who
   would shoot you.
+- **Shots can miss** (when the pack turns hit chance on). Aiming, the
+  target's cover, wounds, exhaustion and darkness all move the odds.
+- **Wounds bleed** (when enabled). A bleeding wound costs health every turn
+  until it clots or you use something that stops bleeding.
+- **Grenades do not choose.** Anyone in the room can be caught, and you are
+  asked to confirm if non-hostiles are present.
 
 ### Things that will kill you
 
@@ -177,8 +200,32 @@ conversation always advance the clock.
 - **Restricted nodes** are held by their owner faction. Their guards will stop
   you and want a bribe. Paying grants passage through that node permanently;
   it also completes the move you were making.
+- **Hunger and fatigue** (when the pack enables them) climb every turn. Eat;
+  sleep in shelters. Starving hurts, exhaustion ruins your aim.
+- **Storms** (when enabled) are announced a few turns ahead in the header.
+  Get under a roof; anyone caught in the open takes heavy damage. They also
+  reseed artifacts.
 - **Money is finite, and so is a trader's.** A trader who has just bought half
   the Zone from a passing stalker cannot afford your salvage.
+
+### Jobs, ranks and the story
+
+People with work (traders, camp leaders) answer `jobs`. A board offers up to
+three contracts at a time and changes every so often. Each is filled in from
+the live world: a bounty names a bandit who is really out there, a stash sits
+at a real place. Finish the job, come back and type `jobs` again to be paid.
+Completed work earns renown (which raises your rank) and goodwill with the
+giver's faction, enough of which improves how they regard you.
+
+Story jobs are marked in yellow. They unlock one another, and the last ones end
+the game.
+
+### Artifacts
+
+Anomalous places can hold artifacts. They are invisible without a detector:
+`scan` sweeps for them, and reaching into the field can hurt. An artifact clipped
+to your belt with `wear` works passively: it might shed radiation, add armour or
+let you carry more. Belt slots are limited.
 
 ### Reading the PDA
 
@@ -477,6 +524,9 @@ One file per level, listed under `files.maps`.
 | `pos` | auto | `[x, y]` grid position on the drawn map. Columns and rows are taken in sorted order, so `[0,0]`, `[1,0]`, `[1,1]` is all you need. If any node in a map lacks `pos`, the whole map is laid out automatically. y grows downward. |
 | `map_label` | `name` | A shorter name for the map box, for long names. |
 | `art` | none | ASCII art shown in the location panel: an array of lines, or one string with newlines. |
+| `cover` | `balance.combat.cover_bonus` | How much taking cover here cuts the chance of being hit, `0`–`1`. |
+| `artifact_table` | none | Loot table artifacts are drawn from. Without one, no artifacts form here. |
+| `artifact_cap` | `0` | Most artifacts that can lie here at once. |
 
 ### Tags are the mechanism that replaced place names
 
@@ -622,11 +672,14 @@ hostile (they start at `+1` allied), but only one to turn a neutral faction.
 | `effects` | `[]` | What using it does. |
 | `weapon` | none | Makes it a weapon. |
 | `armor` | none | Makes it armour. |
+| `throwable` | none | Makes it a grenade: `{"damage": [lo, hi], "targets": 3, "indiscriminate": true}`. |
+| `detector` | none | Makes `scan` work: `{"chance": 0.5}` per sweep of finding an artifact present. |
+| `passive` | none | Works while on the belt: `{"per_turn": [effects], "damage_reduction": 0.1, "rad_protection": 0.1, "carry": 5}`. Needs `balance.survival.belt_slots > 0`. |
 
 ### Effects
 
 An item's behaviour is a list of operations. The engine implements the verbs;
-content combines them. **These four are the whole vocabulary:**
+content combines them. **This is the whole vocabulary:**
 
 | `op` | Effect |
 | --- | --- |
@@ -634,6 +687,9 @@ content combines them. **These four are the whole vocabulary:**
 | `damage` | Deal `amount` damage. |
 | `add_rads` | Add `amount` radiation. |
 | `reduce_rads` | Remove `amount` radiation, floored at zero. |
+| `feed` | Remove `amount` hunger. |
+| `rest` | Remove `amount` fatigue. |
+| `stop_bleeding` | Close bleeding wounds. |
 
 An artifact that heals but irradiates is just two effects:
 
@@ -653,6 +709,7 @@ bandage works without the engine being told it exists.
 | `ammo` | Item id of its ammunition. Must exist. |
 | `magazine` | Rounds it holds. |
 | `loaded` | Rounds it spawns with. Defaults to `magazine`. |
+| `accuracy` | Multiplies the hit chance, default `1.0`. A sawn-off might be `0.8`, a rifle `1.1`. |
 
 | `armor` field | Meaning |
 | --- | --- |
@@ -941,7 +998,7 @@ default. An NPC with neither has nothing to say.
 | `on_success.pacify` | This NPC stops being hostile. |
 | `on_success.grant_passage` | Permanent passage through the node they were blocking. |
 
-### The six actions
+### The actions
 
 | Action | Does |
 | --- | --- |
@@ -951,6 +1008,7 @@ default. An NPC with neither has nothing to say.
 | `pay` | Take `amount` if the player has it, then apply `on_success`. |
 | `say` | Speak a random line from `lines`. |
 | `rumor` | Report something that is actually happening in the world. |
+| `jobs` | Open this NPC's job board (their template needs `jobs`). |
 
 Content cannot invent verbs. Anything else fails validation.
 
@@ -997,6 +1055,40 @@ has non-`non_verbal` dialogue — a content decision, not a hardcoded list.
 
 ---
 
+### Jobs
+
+Jobs go in a `jobs` file (`"files": {"jobs": ["jobs.json"]}` in the
+manifest). A template offers them by listing ids in its `jobs` field, and a
+dialogue option with `"action": "jobs"` (or the `jobs` command) opens the board.
+
+```json
+{"jobs": [
+  {"id": "bandit_bounty", "kind": "kill", "title": "Bounty: {target}",
+   "text": "{target} has been robbing my runners near {place}. {reward} if he stops.",
+   "target_factions": ["bandit"], "reward": [150, 250], "renown": 2, "favor": 50},
+  {"id": "medkits", "kind": "fetch", "title": "Bring {count} {item}",
+   "items": ["medkit"], "count": [2, 4], "reward": [80, 120], "time_limit": 120},
+  {"id": "parcel", "kind": "deliver", "title": "Parcel to {place}",
+   "item": "sealed_parcel", "to_tags": ["market"], "reward": [60, 90]},
+  {"id": "the_end", "kind": "visit", "title": "The way north", "to": {"map": "north", "location": "gate"},
+   "story": true, "once": true, "requires": ["the_middle"], "ending": "You walk through the gate..."}
+]}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `kill` (a living NPC matching `target_factions` / `target_templates`), `fetch` (bring `count` of one of `items`), `deliver` (carry the `item` it hands you to the destination), `visit` (reach the destination), `stash` (search the destination; you find rolls from `loot_table`). |
+| `to` / `to_tags` | The destination: one exact node, or any node with one of the tags (nearby ones preferred). |
+| `title` / `text` / `done_text` | Shown on the board and on completion. `{target}`, `{place}`, `{region}`, `{item}`, `{count}`, `{reward}`, `{giver}` are filled in. |
+| `reward` / `renown` / `favor` | Money range, renown, and goodwill with the giver's faction. |
+| `time_limit` | Turns to finish, or `0` for no limit. |
+| `once` / `requires` / `story` | Never repeat; only offer after these job ids are done; always show it (highlighted) when eligible. Chain these for a storyline. |
+| `ending` | Finishing this job ends the game with this text. A `visit` ending completes on arrival. |
+| `weight` | How often an ordinary job is picked for the board. |
+
+The validator checks every id a job names and warns about jobs no template
+offers.
+
 ## 13. Balance
 
 Every tunable number in the game. If a magic number appears anywhere in
@@ -1014,6 +1106,11 @@ Every tunable number in the game. If a magic number appears anywhere in
 | `player_scavenge_attempts_per_visit` | 3 | Searches per node before you must move. |
 | `player_scavenge_pity_step` | 0.05 | Bonus find chance added per failed search. |
 | `player_scavenge_pity_cap` | 0.5 | Ceiling for that bonus. |
+| `minutes_per_turn` | 0 | Game minutes per turn. `0` turns the clock (and day/night) off. |
+| `start_hour` | 8 | Hour the game starts at. |
+| `night_start_hour` / `night_end_hour` | 21 / 5 | When night falls and lifts. |
+| `night_spawn_multiplier` | 1.0 | Scales ambient spawns at night: `2.0` means mutants come out in the dark. |
+| `artifact_regen_chance` | 0 | Per-node, per-turn chance an artifact forms (up to the node's `artifact_cap`). |
 
 ### `survival`
 
@@ -1028,6 +1125,15 @@ Every tunable number in the game. If a magic number appears anywhere in
 | `anomaly_damage` | `[6, 18]` | Damage range when one triggers. |
 | `anomaly_avoid_chance` | 0.5 | Chance to notice and escape it. |
 | `bolt_reveals_anomaly` | true | Whether `bolt` reliably detects danger. |
+
+| `hunger_per_turn` / `fatigue_per_turn` | 0 | How fast needs climb (out of 100). `0` turns the need off. |
+| `starving_at` / `starvation_damage` | 80 / 1 | Hunger at which you take damage each turn. |
+| `exhausted_at` / `exhausted_accuracy_penalty` | 80 / 0.15 | Fatigue at which your aim suffers, and by how much. |
+| `sleep_fatigue_recovery` / `sleep_heal` | 10 / 2 | Recovered per turn of sleep. |
+| `sleep_requires_shelter` | true | Whether `sleep` only works in shelters. |
+| `bleed_chance` | 0 | Chance a hit opens a bleeding wound. `0` turns bleeding off. |
+| `bleed_damage` / `bleed_clot_chance` | 1 / 0.1 | Damage per turn while bleeding, and the chance per turn it stops on its own. |
+| `belt_slots` | 0 | Artifacts the player can wear for their passive effects. |
 
 A node's `anomaly_risk` is the *chance of triggering*; damage comes from this
 range and is deliberately independent of it.
@@ -1046,10 +1152,42 @@ range and is deliberately independent of it.
 | `first_contact_grace` | true | Hostiles who only just noticed the player hold fire that turn. |
 | `free_actions_in_combat` | false | Whether equipping, reloading and wearing stay free with hostiles present. |
 | `parting_shot_chance` | 0.5 | Chance each hostile fires as the player leaves their node. |
+| `base_hit_chance` | 1.0 | Chance an ordinary shot lands. `1.0` means nobody misses (the classic behaviour). |
+| `min_hit_chance` / `max_hit_chance` | 0.05 / 1.0 | Clamp after every modifier. |
+| `aim_bonus` / `cover_bonus` | 0.25 / 0.3 | Added by `aim`; subtracted by the target's cover (unless the node sets `cover`). |
+| `wounded_accuracy_penalty` | 0 | Subtracted at most when the shooter is near death, scaled by wounds. |
+| `night_accuracy_penalty` | 0 | Subtracted at night. |
+| `renown_per_kill` | 1 | Renown for killing someone who was hostile to you. |
 | `reinforcement.enabled` | true | Whether deaths summon backup. |
 | `reinforcement.on_death_of_factions` | `["military"]` | Which factions reinforce. |
 | `reinforcement.delay_turns` | `[3, 6]` | Arrival delay. |
 | `reinforcement.count` | `[1, 2]` | How many arrive. |
+
+### `storms`
+
+| Field | Stock | Meaning |
+| --- | --- | --- |
+| `enabled` | false | Master switch. |
+| `name` | `Storm` | What it is called everywhere (`{name}` in the texts). |
+| `interval` | `[150, 250]` | Turns between storms. |
+| `warning_turns` | 10 | How far ahead the header and PDA warn. |
+| `duration` | 4 | Turns it lasts. |
+| `damage_per_turn` | 20 | To anyone outside a shelter. |
+| `refresh_artifacts` | true | Whether it reseeds artifacts when it ends. |
+| `warning_text` / `start_text` / `end_text` | | What is announced. |
+
+NPCs who hear the warning head for shelter, and the ones who don't make it die
+where they stand.
+
+### `progression` and `reputation`
+
+`progression.ranks` is a list of `{"name", "renown"}` thresholds, lowest
+first; the player's rank is the highest one reached. With no ranks, rank is
+simply not shown.
+
+`reputation.points_per_step` (100) is how much job goodwill shifts a faction's
+regard for the player by one step, and `reputation.max_standing` (2) is the
+ceiling.
 
 ### `economy`
 
