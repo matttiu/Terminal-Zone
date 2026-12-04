@@ -3,7 +3,7 @@
   "name": "The Hollow",
   "version": "1.0.0",
   "engine_api": 1,
-  "description": "Nine regions of a quarantined valley, three factions with a claim on what sleeps under Meridian Station, and one way in.",
+  "description": "Ten regions of a quarantined valley, three factions with a claim on what sleeps under Meridian Station, and one way in.",
 
   "files": {
     "balance":  ["balance.json"],

@@ -1,19 +1,22 @@
-# Working on the engine
+# Engine guide
 
-How the simulation is put together, the turn contract, the AI, and how to add features and test them. Back to the [readme](../readme.md).
+How the code is put together: the layers, the turn contract, the AI, the
+systems, saves and front ends, and how to add a feature and test it. Back to
+the [readme](../readme.md). Content authors want the
+[modding guide](modding.md) instead.
 
-16. [Architecture](#16-architecture)
-17. [The turn contract](#17-the-turn-contract)
-18. [How one NPC decides what to do](#18-how-one-npc-decides-what-to-do)
-19. [A-Life systems in detail](#19-a-life-systems-in-detail)
-20. [Adding a feature to the engine](#20-adding-a-feature-to-the-engine)
-21. [Conventions and gotchas](#21-conventions-and-gotchas)
-22. [Testing and verification](#22-testing-and-verification)
-24. [Glossary](#24-glossary)
+1. [Architecture](#1-architecture)
+2. [The turn contract](#2-the-turn-contract)
+3. [How one NPC decides what to do](#3-how-one-npc-decides-what-to-do)
+4. [A-Life systems in detail](#4-a-life-systems-in-detail)
+5. [Adding a feature to the engine](#5-adding-a-feature-to-the-engine)
+6. [Conventions and gotchas](#6-conventions-and-gotchas)
+7. [Testing and verification](#7-testing-and-verification)
+8. [Glossary](#8-glossary)
 
 ---
 
-## 16. Architecture
+## 1. Architecture
 
 Three layers, one direction of dependency. `ui` may use `sim` and `model`; `sim`
 may use `model`; `model` may use `content.schema`. Nothing points back up.
@@ -49,6 +52,9 @@ is a system it calls.
 **`engine/ui/`** — presentation. Never mutates world state except through engine
 methods.
 
+**Top-level modules:** `save.py` (save files), `settings.py` (player
+preferences), `scaffold.py` (`--new-pack`), `log.py`, `rng.py`, `errors.py`.
+
 ### Key types
 
 | Type | Where | Is |
@@ -62,9 +68,34 @@ methods.
 | `SimulationEngine` | `sim/engine.py` | World state and the tick. |
 | `Npc` / `Player` | `sim/actors.py` | Actors. NPCs hold goal state; the AI decides. |
 | `Brain` / `WorldView` | `sim/ai.py` | Decisions, and the slice of world they can see. |
-| `Game` | `ui/game.py` | The player session and the turn contract. |
+| `JobBoard` / `Job` | `sim/jobs.py` | Offers, the player's journal, completion and payment. |
+| `Difficulty` | `model/balance.py` | The preset in play; the engine's `difficulty` property. |
+| `Game` | `ui/game.py` | One game in progress and the turn contract. |
+| `Session` | `ui/session.py` | Title menu, new game, load, what happens after death. |
+| `Frontend` | `ui/frontend.py` | Where output goes: full screen, plain, or recorded. |
 
-## 17. The turn contract
+### From `main.py` to a turn
+
+```
+main.py
+  loader.load(pack)                    -> Content (or exit 2 with the ContentError)
+  choose_frontend(plain, ascii)        -> ScreenFrontend if the terminal is big enough, else PlainFrontend
+  frontend.run(Session(content, seed, frontend))
+      Session.main_menu()              continue / new / hardcore / load / quit
+      Session.new_game(mode, difficulty) or Session.load(path)
+          -> Game(content, frontend, engine, mode, difficulty)
+      frontend.play(game)              read a line, game.execute(line), redraw, repeat
+      Session.after_death() / back to the menu on quit
+```
+
+**The game never prints.** `Game.say()` adds a line to the log, `Game.show()`
+puts a renderable in the main panel, `Game.warn()` is a say in the warning
+colour. The frontend decides how those appear: `ScreenFrontend` redraws the
+full layout each turn, `PlainFrontend` prints them in order, and
+`RecordingFrontend` (used by `Game.headless()`, the tests and the bots) keeps
+them in lists. Anything you build must work with all three.
+
+## 2. The turn contract
 
 A tick is **atomic** and always runs in the same order:
 
@@ -88,7 +119,7 @@ shows people who have already moved or died.
 Decisions are made per map with a `WorldView` — a frozen picture of that map's
 occupancy — so each NPC sees a coherent world rather than a half-updated one.
 
-## 18. How one NPC decides what to do
+## 3. How one NPC decides what to do
 
 `Brain.decide(npc, view)` in `engine/sim/ai.py`, in strict order. Each step can
 end the turn; the first that does, wins.
@@ -116,7 +147,12 @@ ground before committing to it. If it is boxed in, it accepts the risk.
 **Nothing here contains a number.** Every threshold is `npc.role.<something>`.
 That is the invariant to preserve when editing this file.
 
-## 19. A-Life systems in detail
+A few behaviours sit outside the numbered steps: when a storm warning is out,
+NPCs not on a storm-proof node head for the nearest one; NPCs never pick a
+shelter or market held by a faction hostile to them (`_welcome` in `ai.py`); and
+`hazard_immune` templates ignore radiation, anomalies and storms.
+
+## 4. A-Life systems in detail
 
 ### Gear circulates
 
@@ -163,11 +199,74 @@ faction still counts. Turning hostile is permanent for the run.
 
 ### Rumours
 
-See [§12](modding.md#12-dialogue-and-rumours). `RumourMill.gather` inspects the PDA feed's
+See [rumours in the modding guide](modding.md#11-dialogue-and-rumours). `RumourMill.gather` inspects the PDA feed's
 **structured data** — not its prose — plus live occupancy, terrain and trader
 state, and returns weighted facts. Recent events weigh more.
 
-## 20. Adding a feature to the engine
+### Combat
+
+`sim/combat.py` is the only attack path, for NPCs and the player alike.
+`hit_chance()` starts from `combat.base_hit_chance`, multiplies by the weapon's
+`accuracy`, adds `aim_bonus` if the shooter aimed, subtracts the target's cover
+(the node's `cover` or `combat.cover_bonus`), the wounded, night and exhaustion
+penalties, and the difficulty's `enemy_accuracy` when the target is the player,
+then clamps to `min_hit_chance`/`max_hit_chance`. A hit rolls damage with
+`hit_variance`, applies armour, the difficulty's `damage_taken` for the player,
+and may open a bleeding wound (`bleed_chance`). With `base_hit_chance` 1.0 and
+`bleed_chance` 0 (the classic pack), none of this changes anything.
+
+### Clock, needs and storms
+
+`sim/clock.py` turns the turn count into a time of day when
+`world.minutes_per_turn` is set. `environment.py` adds hunger and fatigue each
+turn (scaled by the difficulty's `needs`), and applies starvation, bleeding and
+belted relics' `per_turn` effects. `sim/storms.py` runs a state machine:
+`calm` -> `warning` (for `warning_turns`) -> `active` (for `duration`) -> calm,
+damaging anyone not on a `storm_proof` node (shelter, or an underground map)
+and reseeding artifacts when it ends.
+
+### Jobs
+
+`sim/jobs.py`. `JobBoard.offers(giver)` builds up to three offers per giver
+from the giver template's `jobs` list, refreshing every 60 turns. Story jobs
+whose `requires` are met and that nothing `excludes` always appear. Building an
+offer resolves it against the live world: a `kill` job picks a real living NPC,
+a `deliver`/`visit`/`stash` job picks a real node (nearby preferred). After each
+tick `JobBoard.update()` marks jobs ready, failed (target gone, time out) or
+complete; `turn_in()` pays (reward scaled by the difficulty's `rewards`),
+grants renown and goodwill, and returns an ending text when there is one.
+`Game` shows the ending screen and stops the run.
+
+### Saves
+
+`engine/save.py`. A save file is the 8-byte magic `TZSAVE1\n`, one line of JSON
+header (slot, packs, mode, turn, clock, place, time saved), then a gzip-compressed
+pickle of the whole `SimulationEngine`, including the content it was built from.
+That is why a save keeps working when the pack changes, and why saves must not
+be shared: unpickling runs code. `load_game()` restores and calls
+`_advance_counters()` so ids issued after loading don't collide. Files are
+written to a temp name and renamed, so a crash mid-save can't destroy the old
+one. Hardcore mode saves on new game, region crossing, sleep and quit, and
+deletes the slot on death.
+
+Anything you add to the engine's state is saved automatically, as long as it
+pickles (no open files, lambdas or generators). Give new attributes a default
+when reading old saves: `getattr(engine, "new_thing", default)` or
+`engine.__dict__.setdefault(...)`, as `hints.py` does.
+
+### Hints and settings
+
+`ui/hints.py` is a list of `(key, applies(game), text(game))`. After each
+command `hints.check()` shows the first unseen hint whose condition holds and
+records its key in `engine.hints_seen`, so it is per save. To add one, append a
+tuple; conditions should read state, never change it, and are wrapped so an
+error just means "not now".
+
+`engine/settings.py` reads `~/.terminal_zone/settings.json` (`TZ_HOME`
+overrides the folder). Unknown keys and broken files are ignored, so adding a
+setting means adding it to `DEFAULTS` and reading it with `settings.get()`.
+
+## 5. Adding a feature to the engine
 
 The usual shape of a change is **two edits**: a field on a content schema, and a
 mechanism that reads it.
@@ -196,7 +295,17 @@ Adding a **rumour kind**: emit facts in `sim/rumors.py`, add the constant, and
 add phrasings in content. Kinds with no phrasings are silently unused, so old
 packs keep working.
 
-## 21. Conventions and gotchas
+Adding a **system** (like storms or hunger): put its numbers in a new
+`balance` block with a dataclass and parser in `model/balance.py`, default it
+to **off**, and call it from the tick. Old packs must play exactly as before,
+and `tests/packs/systems` (the pack with everything on) should get a test that
+switches it on. Then document it in `docs/modding.md`.
+
+Adding a **screen**: a function in `ui/render.py` returning a rich renderable,
+shown with `game.show()`. Check it in both terminals with
+`python -m tools.screenshot` and `--plain`.
+
+## 6. Conventions and gotchas
 
 **Fail loudly.** Content errors raise `ContentError` naming file and field.
 Never `except: pass`. The previous version of this codebase swallowed exceptions
@@ -213,7 +322,7 @@ docs.)
 **Ids are lowercase.** `schema.get_id` normalises. Compare ids to ids, never to
 display names.
 
-**Logging is for the log.** `engine/log.py` writes to `tz_debug.log`. Anything
+**Logging is for the log.** `engine/log.py` writes to `~/.terminal_zone/tz_debug.log` (`TZ_LOG_FILE` overrides). Anything
 the player should see goes through the UI layer.
 
 **Location identity.** Nodes are compared with `is`, not by name — two maps may
@@ -226,30 +335,67 @@ already print the type separately.
 **Effects, not ids.** NPCs choose medicine by looking for a `heal` effect. Never
 hardcode `"medkit"`.
 
+**`Location` has `__slots__`.** A new location attribute must be added to the
+slots, or assigning it raises `AttributeError`.
+
+**Dead NPCs linger.** `engine.npcs` still holds NPCs that died this tick until
+cleanup; check `npc.alive` when counting.
+
+**Never touch the player's real home folder in tests.** The test suite and the
+bots set `TZ_HOME` to a temporary folder. Do the same in anything new that
+saves.
+
 **Turn attribution.** The PDA's turn counter is set to `turn + 1` at the end of
 each tick, so a player action logs against the turn it will resolve in.
 
-## 22. Testing and verification
+## 7. Testing and verification
 
 ```bash
-python -m pytest                                           # the test suite
+pip install -e ".[dev]"                                    # pytest
+python -m pytest                                           # the test suite (about 160 tests, ~1 minute)
 python -m tools.monkey --games 40 --steps 500              # random-input crash hunt
+python -m tools.survivor --games 20 --turns 1500           # careful-player balance bot
 python -m tools.screenshot --size 100x30 "go 1" "map"      # see the screen as text
 python main.py --validate                                  # content resolves
+python main.py --content content/core --validate           # the classic pack still loads
 python main.py --content content/dark_valley --validate    # layering works
 python main.py --simulate 500 --seed 1                     # A-Life is stable
 ```
 
-Sample report:
+| Test file | Covers |
+| --- | --- |
+| `test_content.py` | Loading, merging, validation errors, every shipped pack. |
+| `test_simulation.py` | Ticks, population, migration, multi-seed stability. |
+| `test_game.py` | Commands, rendering, confirmations, the turn contract. |
+| `test_systems.py` | Every optional system, against `tests/packs/systems`. |
+| `test_hollow.py` | The default world: reachability, the story paths and all three endings. |
+| `test_product.py` | Difficulty, hints, settings, `--new-pack`, saves. |
+| `test_monkey.py` | A short monkey run in the suite. |
+
+**The tools.** All three take `--pack <folder under content/>` (default
+`hollow`) and a `--seed`.
+
+- `tools.monkey` sends random and malformed commands and fails on any
+  exception. Use it after any UI or command change.
+- `tools.survivor` plays like a careful human (cover, bandages, food, sleep,
+  shelters in storms, selling salvage) and reports how many runs survive, the
+  median turns lived and the causes of death. If careful play keeps dying to
+  the same thing, that thing is overtuned. The Hollow on Runner: about 70% of
+  runs survive 1500 turns.
+- `tools.screenshot` renders the full-screen layout after a list of commands,
+  so you can check a screen without a terminal (`--size WxH`, `--pack` accepts
+  a path).
+
+Sample `--simulate` report for The Hollow:
 
 ```
 Simulated 500 turns (seed 1).
-  population: 39 -> 41
-  by map:     cordon=21, garbage=20
-  by faction: bandit=12, loner=15, military=6, mutant=6, trader=2
-  corpses left: 2   depleted nodes: 5
-  nodes occupied: 12/16
-  pda events: 200
+  population: 151 -> 175
+  by map:     ashwood=25, deep=1, fenline=20, glasslands=24, hollowtown=26, meridian=16, saltmarsh=18, spillway=17, underworks=9, yards=19
+  by faction: choir=14, corps=33, fauna=40, jackal=22, ledger=7, meridian=21, runner=38
+  corpses left: 23   depleted nodes: 11
+  nodes occupied: 70/137
+  pda events: 250
 ```
 
 **How to read it:**
@@ -262,18 +408,19 @@ Simulated 500 turns (seed 1).
 | `nodes occupied` | Most of the map | Collapse means something is herding everyone into a corner. |
 | `depleted nodes` | A handful | All of them = scavenging outpaces regen. |
 
-**Always run several seeds.** A-Life is stochastic; one run proves nothing. The
-current content holds population 37–47 and 10–14 of 16 nodes occupied across
-eight seeds at 500 turns.
+**Always run several seeds.** A-Life is stochastic; one run proves nothing.
+Across seeds at 500 turns The Hollow holds a population of about 170-176 and
+67-74 of 137 places occupied (the Deep stays nearly empty on purpose).
 
-Before committing an engine change: run the tests and the monkey, validate both
-packs, simulate several seeds, then actually play a few turns.
+Before committing an engine change: run the tests and the monkey, validate all
+three packs, simulate several seeds, run the survivor if you touched combat or
+survival, then actually play a few turns in a real terminal.
 
 The test suite includes a check that every shipped pack still loads; a mod
 written against an older version should keep working, because every new
 content field is optional.
 
-## 24. Glossary
+## 8. Glossary
 
 | Term | Meaning |
 | --- | --- |
@@ -283,6 +430,10 @@ content field is optional.
 | **Content pack** | A directory with a `manifest.json`. The unit of modding. |
 | **Effect** | One operation an item performs (`heal`, `add_rads`, …). |
 | **Gateway** | A node with a `transition` — a border crossing. |
+| **Hardcore** | One-life mode: autosave only, save deleted on death. |
+| **Job** | A contract from a giver: kill, fetch, deliver, visit or stash. |
+| **Renown** | Points from jobs and kills that set the player's rank. |
+| **Storm-proof** | A shelter, or any node on an `underground` map. |
 | **Goal** | An action a role commits to for some turns. |
 | **Home** | The node an NPC is tethered to; nearest node its faction owns. |
 | **Loadout** | A list of items something spawns with. |

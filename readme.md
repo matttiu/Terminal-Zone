@@ -61,6 +61,16 @@ out, if you're careful.
 - **Your rules.** Standard saves or one-life hardcore, three difficulties,
   hints that switch off when you no longer need them.
 
+## Documentation
+
+| Guide | For |
+| --- | --- |
+| **[Player's guide](docs/playing.md)** | Installing, the screen, every command, combat, survival, trading, jobs, saving, settings, troubleshooting, FAQ. |
+| **[The Hollow: world guide](docs/hollow.md)** | The setting, factions, regions, people, the story (spoilers folded away), and tables of every item and creature. |
+| **[Modding guide](docs/modding.md)** | Your first mod in five minutes, then every content file and field, layering, recipes and troubleshooting. |
+| **[Engine guide](docs/engine.md)** | How the code works, how to add features, and how to test them. |
+| **[Changelog](CHANGELOG.md)** | What changed in each version. |
+
 ## Play
 
 Python 3.10 or newer.

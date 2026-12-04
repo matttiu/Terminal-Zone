@@ -1,24 +1,76 @@
-# Making your own content
+# Modding guide
 
-Everything about content packs: the rule the engine follows, every JSON file and field, layering mods, and recipes. Back to the [readme](../readme.md).
+Everything about content packs: the rule the engine follows, every JSON file
+and field, layering mods on other packs, and recipes. Back to the
+[readme](../readme.md). For how the code works, see the
+[engine guide](engine.md); for the default world's content, the
+[world guide](hollow.md).
 
-3. [The design rule everything follows](#3-the-design-rule-everything-follows)
-4. [Repository layout](#4-repository-layout)
-5. [Content packs: the mental model](#5-content-packs-the-mental-model)
-6. [manifest.json: the pack front door](#6-manifestjson-the-pack-front-door)
-7. [Maps](#7-maps)
-8. [Factions](#8-factions)
-9. [Items](#9-items)
-10. [Loot tables](#10-loot-tables)
-11. [Entities: roles, templates, names](#11-entities-roles-templates-names)
-12. [Dialogue and rumours](#12-dialogue-and-rumours)
-13. [Balance](#13-balance)
-14. [Layering packs (writing a mod)](#14-layering-packs-writing-a-mod)
-15. [Recipes: how do I…](#15-recipes-how-do-i)
+1. [Your first mod in five minutes](#1-your-first-mod-in-five-minutes)
+2. [The design rule everything follows](#2-the-design-rule-everything-follows)
+3. [Repository layout](#3-repository-layout)
+4. [Content packs: the mental model](#4-content-packs-the-mental-model)
+5. [manifest.json: the pack front door](#5-manifestjson-the-pack-front-door)
+6. [Maps](#6-maps)
+7. [Factions](#7-factions)
+8. [Items](#8-items)
+9. [Loot tables](#9-loot-tables)
+10. [Entities: roles, templates, names](#10-entities-roles-templates-names)
+11. [Dialogue and rumours](#11-dialogue-and-rumours)
+12. [Balance](#12-balance)
+13. [Layering packs (writing a mod)](#13-layering-packs-writing-a-mod)
+14. [Recipes: how do I…](#14-recipes-how-do-i)
+15. [Troubleshooting content](#15-troubleshooting-content)
 
 ---
 
-## 3. The design rule everything follows
+## 1. Your first mod in five minutes
+
+```bash
+python main.py --new-pack content/my_mod
+```
+
+This writes a small, complete, working mod built on The Hollow (add
+`--content content/core` before `--new-pack` to build on the classic world
+instead):
+
+```
+content/my_mod/
+  manifest.json      requires "hollow"; lists the files below
+  maps/my_mod_map.json  three new places; the first has a two-way border to the start location
+  items.json         one new item
+  loot.json          a loot table for scavenging your places
+  entities.json      a hermit trader who offers a job
+  jobs.json          a fetch job
+  README.md          what each file is for
+```
+
+Play it, then change it:
+
+```bash
+python main.py --content content/my_mod             # walk out of the start camp into your places
+python main.py --content content/my_mod --validate  # after every edit
+```
+
+Good first edits:
+
+1. **Rename the places** and rewrite their descriptions in `maps/my_mod_map.json`.
+2. **Add a fourth place:** copy a location object, give it a new `id`, a `pos`
+   and add its id to a neighbour's `links`.
+3. **Change what the hermit sells** (`stock` in `entities.json`) using any item
+   id from the base pack's `items.json`.
+4. **Put a monster in:** add `{"template": "gutterhound", "respawn_turns": 80}`
+   to a location's `entities`.
+5. **Give the hermit a second job:** add one to `jobs.json` and its id to his
+   `jobs` list.
+
+`--validate` names the file and the field of every mistake, and the game refuses
+to start a broken pack, so you can't break anything by experimenting. Your mod
+never edits the base pack's files, so updates to the base pack won't clobber it.
+
+From here, the rest of this guide documents every file and field.
+
+## 2. The design rule everything follows
 
 **No hardcoding.** Nothing under `engine/` may name a faction, a location, an
 item, or a balance number belonging to the game world. Those live in `content/`.
@@ -34,56 +86,69 @@ What this buys you: a mod that adds a map, a faction with its own relations, a
 weapon, a mutant, a trader and a bribe dialogue is **entirely JSON**. There is a
 working example in `content/dark_valley/`.
 
-## 4. Repository layout
+## 3. Repository layout
 
 ```
 main.py                     entry point: parses args, loads a pack, starts the game
-readme.md                   this file
+readme.md                   the front page
+CHANGELOG.md                what changed in each version
+pyproject.toml              packaging: pip install -e . gives a terminal-zone command
+requirements.txt            rich and prompt_toolkit
+docs/
+  playing.md                player's guide
+  hollow.md                 the default world: places, people, items, story
+  modding.md                this file
+  engine.md                 how the code works
 .github/
   copilot-instructions.md   rules for AI agents working on this repo
 
-content/                    THE GAME WORLD — all of it
-  core/                     the stock Zone
-    manifest.json           what this pack ships, and where a new game starts
-    balance.json            every tunable number
+content/                    THE GAME WORLDS: all of the "what"
+  hollow/                   THE DEFAULT WORLD: ten maps, jobs and story, every system on
+    manifest.json           what this pack ships, its name, and where a new game starts
+    balance.json            every tunable number, plus difficulty presets
     factions.json           factions and the relation matrix
-    items.json              items, weapons, armour and their effects
+    items.json              items, weapons, armour, grenades, detectors, relics
     loot.json               weighted loot tables
     entities.json           AI roles, NPC templates, name generators
     dialogue.json           dialogue trees and rumour phrasings
-    maps/
-      cordon.json           one file per level
-      garbage.json
+    jobs.json               the story chain and the procedural jobs
+    maps/*.json             one file per region
+  core/                     the small classic prototype world (two maps, most systems off)
   dark_valley/              an example mod that builds on core
-  hollow/                   THE DEFAULT WORLD — a standalone pack: ten maps,
-                            jobs.json with the story, every optional system on
 
-engine/                     THE RULES — knows how, never what
-  __init__.py               version and ENGINE_API
+engine/                     THE RULES: knows how, never what
+  __init__.py               __version__ and ENGINE_API
   errors.py                 ZoneError, ContentError, CommandError
-  log.py                    file logging (never prints to the player)
+  log.py                    file logging to ~/.terminal_zone/tz_debug.log
   rng.py                    the single seeded random source
+  save.py                   save files: header + compressed pickle of the world
+  settings.py               ~/.terminal_zone/settings.json
+  scaffold.py               --new-pack
 
   content/                  loading and validating packs
     schema.py               typed JSON accessors; every read reports its path
     loader.py               pack resolution, merging, cross-validation
-    registry.py             Content — the only object the simulation is given
+    registry.py             Content: the only object the simulation is given
 
   model/                    content parsed into typed Python objects
-    balance.py              the tunables
+    balance.py              the tunables and difficulty presets
     factions.py             factions, relations, reputation
     items.py                item definitions, stacks, effect operations
     loot.py                 loot tables
     roles.py                AI behaviour profiles
     templates.py            NPC blueprints and name generators
     dialogue.py             dialogue trees and rumour phrasings
+    jobs.py                 job templates
     world.py                Location, ZoneMap, map parsing, pathfinding
 
   sim/                      the living world
     actors.py               Player, Npc, Inventory, Corpse
     ai.py                   role-driven decisions
-    combat.py               one attack path for everybody
-    environment.py          radiation and anomalies
+    combat.py               one attack path for everybody: hit chance, damage, bleeding
+    environment.py          radiation, anomalies, hunger, fatigue
+    clock.py                time of day
+    storms.py               the storm cycle
+    jobs.py                 the job board and the player's journal
     population.py           quotas, wildlife, setpiece respawn, reinforcements
     rumors.py               turns live world state into things NPCs can say
     spawner.py              templates into NPCs
@@ -91,46 +156,52 @@ engine/                     THE RULES — knows how, never what
     engine.py               the tick
 
   ui/                       presentation only
-    game.py                 player session, lookups, the turn contract
+    session.py              title menu, new game, load, death
+    game.py                 one game in progress: lookups, the turn contract
     commands.py             every player verb, and the command table
     render.py               every screen, as rich renderables
     mapview.py              the ASCII map: layout, edge routing, fog of war
     frontend.py             full-screen, plain and headless front ends
     completion.py           context-aware tab completion
+    hints.py                one-time tips
     style.py                colours and text helpers
     art.py                  banner font and built-in art
     conversation.py         dialogue sessions
 
 tests/                      pytest suite (python -m pytest)
+  packs/systems/            a tiny test pack with every optional system on
 tools/
-  monkey.py                 random-input crash hunter (python -m tools.monkey)
+  monkey.py                 random-input crash hunter
+  survivor.py               careful-player balance bot
   screenshot.py             render the full-screen layout to text
 ```
-
-About 7,500 lines: ~6,300 Python in `engine/`, ~1,200 JSON in `content/`.
 
 ### Where is X documented?
 
 | Looking for | Go to |
 | --- | --- |
-| How to play | [§2](playing.md#2-your-first-ten-minutes-as-a-player) |
-| Adding a level | [§7 Maps](#7-maps), [§15 Recipes](#15-recipes-how-do-i) |
-| Changing how an NPC behaves | [§11 Roles](#11-entities-roles-templates-names), [§18](engine.md#18-how-one-npc-decides-what-to-do) |
-| Adding an item or weapon | [§9 Items](#9-items) |
-| Writing dialogue | [§12](#12-dialogue-and-rumours) |
-| Tuning difficulty | [§13 Balance](#13-balance) |
-| Writing a mod | [§14](#14-layering-packs-writing-a-mod) |
-| Understanding the code | [§16](engine.md#16-architecture)–[§20](engine.md#20-adding-a-feature-to-the-engine) |
-| Something broke | [§23 Troubleshooting](playing.md#23-troubleshooting) |
-| What a word means | [§24 Glossary](engine.md#24-glossary) |
+| How to play | [Player's guide](playing.md) |
+| The default world's content | [World guide](hollow.md) |
+| Starting a mod quickly | [Your first mod in five minutes](#1-your-first-mod-in-five-minutes) |
+| Adding a level | [Maps](#6-maps), [Recipes](#14-recipes-how-do-i) |
+| Changing how an NPC behaves | [Roles](#10-entities-roles-templates-names), [How an NPC decides](engine.md#3-how-one-npc-decides-what-to-do) |
+| Adding an item or weapon | [Items](#8-items) |
+| Writing dialogue | [Dialogue](#11-dialogue-and-rumours) |
+| Tuning difficulty | [Balance](#12-balance), [`difficulties`](#difficulties) |
+| Writing a story or quests | [Jobs](#jobs) |
+| Writing a mod | [Layering packs](#13-layering-packs-writing-a-mod) |
+| Understanding the code | [Engine guide](engine.md#1-architecture) |
+| Something broke | [Troubleshooting content](#15-troubleshooting-content) |
+| What a word means | [Glossary](engine.md#8-glossary) |
 
-## 5. Content packs: the mental model
+## 4. Content packs: the mental model
 
 Two words get confused constantly. They are not the same thing.
 
-- A **map** is one level — one JSON file in `maps/`. Cordon and Garbage are two
-  maps *in the same pack*. Adding a third level to the stock game means dropping
-  `maps/swamps.json` into `content/core/maps/`. That is all.
+- A **map** is one level (a region): one JSON file in `maps/`. Fenline and
+  Saltmarsh are two maps *in the same pack*. Adding an eleventh region to The
+  Hollow means dropping `maps/quarry.json` into `content/hollow/maps/` and
+  linking one of its places to an existing one. That is all.
 - A **pack** is a whole content bundle with its own `manifest.json` — a mod. A
   pack can `requires` another pack and extend it.
 
@@ -161,7 +232,7 @@ Every id is lowercase and case-insensitive: write `"Cordon"` or `"cordon"`, both
 resolve. Use `snake_case` for multi-word ids (`rookie_village`, `blind_dog`).
 Ids are how everything refers to everything else.
 
-## 6. manifest.json: the pack front door
+## 5. manifest.json: the pack front door
 
 ```json
 {
@@ -203,20 +274,24 @@ Ids are how everything refers to everything else.
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `id` | yes | Pack id. Must be unique among loaded packs. |
-| `name`, `description`, `version` | no | Human-facing. |
+| `name`, `description`, `version` | no | Human-facing. The title screen shows the name and description of the pack you started. |
 | `engine_api` | no (default 1) | Must match the engine's `ENGINE_API`, or loading fails. |
 | `requires` | no | Pack ids to load first. Looked up as sibling directories. |
 | `files` | yes | Which files feed which section. Glob patterns allowed. |
 | `start` | yes for a playable pack | Where a new game begins. Inherited from a required pack if omitted. |
 
-The seven sections are `balance`, `factions`, `items`, `loot`, `entities`,
-`dialogue`, `maps`. A section you do not list simply contributes nothing.
+The eight sections are `balance`, `factions`, `items`, `loot`, `entities`,
+`dialogue`, `jobs`, `maps`. A section you do not list simply contributes nothing.
+
+`requires` looks for sibling folders first. A pack kept somewhere else (say,
+in your Documents folder) can still require the shipped packs `hollow` and
+`core`; they are found in the game's own `content/` folder.
 
 **Loadout entries** appear in several places and always take the same shape:
 `"medkit"` for one, or `{"item": "medkit", "count": [1,3], "chance": 0.4}`.
 `count` accepts a number or a `[low, high]` range; `chance` is 0–1.
 
-## 7. Maps
+## 6. Maps
 
 One file per level, listed under `files.maps`.
 
@@ -287,7 +362,7 @@ One file per level, listed under `files.maps`.
 | `name` | from id | Display name. |
 | `description` | `""` | Flavour text, shown on `look`. |
 | `owner` | none | Faction id holding this node. Drives the territory label and hostility. |
-| `shelter` | `false` | Blocks radiation; NPCs flee here when hurt. |
+| `shelter` | `false` | Blocks radiation and storms, allows `sleep`; NPCs flee here when hurt. |
 | `restricted` | `false` | The owner's people stop you at the line and want a bribe. |
 | `radiation` | `0.0` | Rads accrued per turn, before armour. |
 | `anomaly_risk` | `0.0` | Chance per turn of triggering an anomaly. |
@@ -357,7 +432,7 @@ or shipping a copy of the map it attaches to.**
 To cross, the player types the destination map's name (`move garbage`) while
 standing on the gateway node.
 
-## 8. Factions
+## 7. Factions
 
 ```json
 {
@@ -401,7 +476,7 @@ matters: shooting your own faction-mates still costs you. With `attack_penalty: 
 and `hostile_threshold: -1`, it takes two attacks to turn your own faction
 hostile (they start at `+1` allied), but only one to turn a neutral faction.
 
-## 9. Items
+## 8. Items
 
 ```json
 {
@@ -493,7 +568,7 @@ Everyone wears the best piece they carry for each slot (players can change it
 with `wear`). Worn pieces in different slots combine multiplicatively, so
 protection approaches but never reaches 100%.
 
-## 10. Loot tables
+## 9. Loot tables
 
 ```json
 {
@@ -523,7 +598,7 @@ In the example, `55 / (55+12+14+8) = 62%` of draws yield nothing.
 does not strip the node. Resources regenerate slowly per
 `balance.world.resource_regen_chance`.
 
-## 11. Entities: roles, templates, names
+## 10. Entities: roles, templates, names
 
 `entities.json` has three blocks: `name_generators`, `roles`, `templates`.
 
@@ -720,7 +795,7 @@ goal the role defines, or loading fails.
 | `restock_turns` | `50` | Turns between restocks. Also refills the purse. |
 | `max_stock` | `12` | Shelf limit, enforced against player and NPC sales alike. |
 
-## 12. Dialogue and rumours
+## 11. Dialogue and rumours
 
 `dialogue.json` has three blocks: `faction_defaults`, `dialogues`, `rumors`.
 
@@ -859,7 +934,7 @@ dialogue option with `"action": "jobs"` (or the `jobs` command) opens the board.
 The validator checks every id a job names and warns about jobs no template
 offers.
 
-## 13. Balance
+## 12. Balance
 
 Every tunable number in the game. If a magic number appears anywhere in
 `engine/`, that is a bug.
@@ -959,6 +1034,34 @@ simply not shown.
 regard for the player by one step, and `reputation.max_standing` (2) is the
 ceiling.
 
+### `difficulties`
+
+A list of presets the player chooses from when starting a new game. Every
+field but `id` is optional; numbers are relative to normal play.
+
+```json
+"difficulties": [
+  {"id": "easy", "name": "Wanderer", "description": "For learning the valley.",
+   "damage_taken": 0.6, "enemy_accuracy": -0.1, "needs": 0.6, "prices": 0.85, "rewards": 1.25},
+  {"id": "normal", "name": "Runner", "description": "As intended."},
+  {"id": "hard", "name": "Pathfinder", "damage_taken": 1.35, "enemy_accuracy": 0.08}
+]
+```
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `id` | required | Stored in saves. |
+| `name` / `description` | `Normal` / `""` | Shown in the menu. |
+| `damage_taken` | 1.0 | Multiplies damage the player takes from attacks. |
+| `enemy_accuracy` | 0.0 | Added to everyone's chance to hit the player (`0.1` = 10 points more). Only matters when `base_hit_chance` is below 1. |
+| `needs` | 1.0 | Multiplies hunger and fatigue gain. |
+| `prices` | 1.0 | Multiplies what traders charge the player. |
+| `rewards` | 1.0 | Multiplies job money. |
+
+The preset with id `normal` is the default (or the first, if there is none
+called that). With fewer than two presets the menu is skipped. Packs without
+`difficulties` get a single normal preset.
+
 ### `economy`
 
 | Field | Stock | Meaning |
@@ -999,7 +1102,7 @@ Muted categories are dropped at write time, so they are invisible to rumours too
 | `fog_of_war` | true | Hide map nodes the player has not been next to yet. |
 | `title` | `Terminal Zone` | The banner and header title. |
 
-## 14. Layering packs (writing a mod)
+## 13. Layering packs (writing a mod)
 
 A pack can build on another with `requires` and ship only what it changes.
 
@@ -1018,6 +1121,10 @@ A pack can build on another with `requires` and ship only what it changes.
 
 Required packs load first; the mod is merged on top.
 
+The quickest way to start one is `python main.py --new-pack <folder>` (see
+[your first mod](#1-your-first-mod-in-five-minutes)). Mods for The Hollow
+declare `"requires": ["hollow"]`.
+
 **Merge rules**
 
 | Section | How |
@@ -1031,18 +1138,24 @@ So overriding one item means shipping **one item**, not a copy of `items.json`.
 
 `content/dark_valley/` is a complete working example: one map, two items, two NPC
 templates, three files. It attaches itself to Garbage without touching a single
-core file, using the two-way transition described in [§7](#7-maps).
+core file, using the two-way transition described in [Maps](#6-maps).
 
 ```bash
 python main.py --content content/dark_valley --validate
 python main.py --content content/dark_valley
 ```
 
-**Starting your own from scratch:** copy `content/core` to `content/mine`, change
-`manifest.json`'s `id`, and edit. **Starting a mod:** make a directory with a
-manifest declaring `"requires": ["core"]` and add only your files.
+**Starting a whole new world:** copy `content/hollow` (everything on) or
+`content/core` (small, most systems off) to `content/mine`, change
+`manifest.json`'s `id` and `name`, and edit. **Starting a mod:** use
+`--new-pack`, or make a folder with a manifest declaring `"requires": ["hollow"]`
+and add only your files.
 
-## 15. Recipes: how do I…
+**Saves and mods.** A save contains the whole world, so changing a pack never
+breaks an existing save; the change shows up in new games. Saves are listed
+per pack id.
+
+## 14. Recipes: how do I…
 
 **Add a new level to the stock game**
 1. Write `content/core/maps/swamps.json`. `files.maps` already globs `maps/*.json`.
@@ -1079,7 +1192,96 @@ Lower `player_scavenge_attempts_per_visit` and `resource_regen_chance`, raise
 Raise `population.quotas` per map and `max_global_npcs`. Raise `migration.chance`
 and `migrant_tolerance` for more cross-map traffic.
 
+**Add a region to The Hollow**
+1. Write `content/hollow/maps/quarry.json` (or put it in a mod with
+   `"requires": ["hollow"]`).
+2. Give every location a `pos` so the map draws neatly.
+3. Give one node a `transition` to an existing node, e.g.
+   `{"map": "yards", "entry": "slag_heaps", "two_way": true}`.
+4. Add `population.quotas` with Hollow templates (`runner_scav`,
+   `jackal_thug`, `gutterhound`...).
+5. `python main.py --validate` and walk there.
+
+**Add a story chapter**
+1. In `jobs.json`, add a job with `"story": true, "once": true` and
+   `"requires": ["<the job before it>"]`.
+2. List its id in the giver's template `jobs`.
+3. To branch, give rival jobs each other's ids in `excludes`.
+4. To end the game, give the last job an `ending` text.
+
+**Add a relic**
+1. Add an item with `"category": "artifact"` and a `passive` block, e.g.
+   `{"per_turn": [{"op": "heal", "amount": 1}], "rad_protection": 0.1}`.
+2. Add it to the loot table named by some locations' `artifact_table`.
+
+**Add a difficulty level**
+Add an entry to `balance.difficulties` (see [`difficulties`](#difficulties)).
+
+**Turn on storms, hunger or bleeding in a pack**
+Set `storms.enabled: true`, `survival.hunger_per_turn: 0.1`, or
+`survival.bleed_chance: 0.15`. Give the player food and dressings to answer
+them, and make sure there are shelters.
+
 **Turn a system off**
 Set `population.enabled: false` to freeze the population; `reinforcement.enabled:
 false` to stop backup; `migration.chance: 0` per role to seal the levels;
 `corpse_decay_turns: 0` to keep every body forever.
+
+## 15. Troubleshooting content
+
+**`Content error in ...` on startup.**
+The message names the file and field. Fix that field. Common causes: a typo in
+an id, a `links` entry naming a node that does not exist, a template using a
+role or faction that is not defined.
+
+**`unrecognised field(s): X`.**
+The engine does not read `X`. Either you misspelled a real field, or you are
+inventing one, in which case the engine needs to learn it first
+([adding a feature](engine.md#5-adding-a-feature-to-the-engine)). This is
+deliberate: silently ignoring it would be worse.
+
+**`two locations share pos [x, y]`.**
+Every `pos` in a map must be unique, or the boxes would draw on top of each
+other.
+
+**`a role must define a 'default' weight table`.**
+Every role needs `weights.default`. The other contexts are optional.
+
+**`weight refers to goal 'X' which this role does not define`.**
+Every key in a weights table must name a goal in the same role's `goals`.
+
+**`WARN ... unreachable`.**
+The player can never walk to that place from the start. Links are
+bidirectional, so declaring one on either side is enough: check the spelling of
+the id on that side, or that a border `transition` points into the map.
+
+**My new map exists but I cannot walk to it.**
+Something must point at it. Give one of its nodes a `transition` to an existing
+node with `"two_way": true`. `--validate` prints the gateway count per map.
+
+**`WARN job 'X' is offered by nobody`.**
+Add the job id to some template's `jobs` list.
+
+**NPCs stand still or do nothing.**
+Check the role: `mobile: false`, `stationary: true`, a `tether.max_distance` of
+0 with `strict: true`, or a `weights.default` that is all `idle`.
+
+**NPCs never go to market.**
+`trade.target_tags` must be set *and* some node must carry that tag, and
+`offload_above_value` must be reachable: weight alone rarely triggers it.
+
+**Population explodes or collapses in `--simulate`.**
+Check `migrant_tolerance`, quotas, `max_global_npcs`, and whether a template is
+spawning on a map that has no allowance for it.
+
+**Everyone dies in the storm.**
+NPCs only survive storms if a shelter (or an underground map) is within reach
+of the warning. Add shelters, or raise `storms.warning_turns`.
+
+**The game is silent about A-Life.**
+`balance.pda` mutes categories. `log_npc_combat` is on by default;
+`log_npc_movement` is off because it is overwhelming.
+
+**Testing balance.** `python -m tools.survivor --pack <folder name> --games 20`
+plays your pack with a careful bot and reports how long it lives and what
+killed it. See the [engine guide](engine.md#7-testing-and-verification).

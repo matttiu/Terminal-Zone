@@ -791,7 +791,7 @@ def build_commands() -> list["Command"]:
         C(("inventory", "inv", "i"), "", "What you are carrying.", command_inventory, "gear"),
         C(("use", "u"), "<item>", "Use a carried item.", command_use, "gear", "item"),
         C(("equip", "wield"), "[item]", "Hold a weapon, or the best one.", command_equip, "gear", "item"),
-        C(("wear",), "[item]", "Put on armour, or the best you have.", command_wear, "gear", "item"),
+        C(("wear",), "[item]", "Put on armour (or the best you have), or belt an artifact.", command_wear, "gear", "item"),
         C(("drop",), "<item> [n]", "Leave something on the ground.", command_drop, "gear", "item"),
         C(("remove", "unequip"), "<item>", "Take off armour or a belted artifact.", command_remove, "gear", "item"),
         C(("scan",), "", "Sweep for artifacts with a detector.", command_scan, "gear"),
@@ -810,5 +810,5 @@ def build_commands() -> list["Command"]:
         C(("help", "?", "h"), "", "This list.", command_help, "system"),
         C(("save",), "[slot]", "Save the game (standard mode).", command_save, "system"),
         C(("hints",), "on|off", "Turn the one-time tips on or off.", command_hints, "system"),
-        C(("quit", "exit", "q"), "", "Leave the Zone.", command_quit, "system"),
+        C(("quit", "exit", "q"), "", "Back to the title menu.", command_quit, "system"),
     ]

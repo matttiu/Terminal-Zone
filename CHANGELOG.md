@@ -54,5 +54,7 @@ The polish overhaul: from a prototype to a game.
 - Test suite (unit, story, rendering, save/load), a crash-hunting monkey bot, a
   balance bot, headless screenshots, `pyproject.toml` with a `terminal-zone`
   command.
-- Documentation split into `docs/playing.md`, `docs/modding.md` and
-  `docs/engine.md`.
+- Documentation: a player's guide, a world guide for The Hollow, a modding
+  guide with a five-minute quick start, and an engine guide, all in `docs/`.
+- The debug log moved from the current folder to `~/.terminal_zone/tz_debug.log`.
+- colorama is no longer used.
