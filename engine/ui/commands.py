@@ -6,6 +6,8 @@ verb means writing one function and adding one row to :func:`build_commands`.
 """
 from __future__ import annotations
 
+import difflib
+
 from typing import TYPE_CHECKING
 
 from ..errors import CommandError
@@ -37,17 +39,17 @@ def command_map(game: "Game", argument: str) -> None:
 
 
 def command_status(game: "Game", argument: str) -> None:
-    game.show(lambda w, h: game.render.status(game.player, game.engine), "status")
+    game.show(lambda w, h: game.render.status(game.player, game.engine), "status", full=True)
 
 
 def command_inventory(game: "Game", argument: str) -> None:
-    game.show(lambda w, h: game.render.inventory(game.player), "inventory")
+    game.show(lambda w, h: game.render.inventory(game.player), "inventory", full=True)
 
 
 def command_pda(game: "Game", argument: str) -> None:
     lines = int(argument) if argument.isdigit() else game.content.balance.pda.default_lines
     events = game.engine.player_feed(lines)
-    game.show(lambda w, h: game.render.pda(events, game.player), "pda")
+    game.show(lambda w, h: game.render.pda(events, game.player), "pda", full=True)
 
 
 def command_examine(game: "Game", argument: str) -> None:
@@ -59,15 +61,15 @@ def command_examine(game: "Game", argument: str) -> None:
         except CommandError:
             npc = None
         if npc is not None and not argument.isdigit():
-            game.show(lambda w, h: game.render.examine_npc(npc, game.engine), "examine")
+            game.show(lambda w, h: game.render.examine_npc(npc, game.engine), "examine", full=True)
             return
     try:
         item = game.item_carried(argument)
     except CommandError:
         npc = game.npc_here(argument)  # Raises the clearest error if nobody matches either.
-        game.show(lambda w, h: game.render.examine_npc(npc, game.engine), "examine")
+        game.show(lambda w, h: game.render.examine_npc(npc, game.engine), "examine", full=True)
         return
-    game.show(lambda w, h: game.render.examine_item(item), "examine")
+    game.show(lambda w, h: game.render.examine_item(item), "examine", full=True)
 
 
 def command_bolt(game: "Game", argument: str) -> None:
@@ -108,7 +110,10 @@ def perform_move(game: "Game", destination: Location, crossing: bool) -> None:
     move the player was already making, rather than leaving them standing in the
     open having spent the money for nothing.
     """
+    origin = game.player.location
     enter_location(game, destination, crossing)
+    for npc in game.engine.pursue_player(origin, destination):
+        game.say(game.palette.hostile(f"{npc.display_name} comes after you!"))
     game.advance()
     if game.running:
         game.show(game.location_view, "here")
@@ -385,7 +390,15 @@ def attack(game: "Game", target: Npc) -> None:
     game.advance()
 
 
+def _refuse_on_truce(game: "Game") -> None:
+    location = game.player.location
+    if getattr(location, "truce", False):
+        keeper = game.content.factions.name_of(location.owner) if location.owner else "Everybody"
+        raise CommandError(f"Neutral ground: {keeper} keeps the peace here. Take it outside.")
+
+
 def command_fire(game: "Game", argument: str) -> None:
+    _refuse_on_truce(game)
     if not argument:
         threats = game.engine.threats()
         if len(threats) == 1:
@@ -558,6 +571,7 @@ def command_cover(game: "Game", argument: str) -> None:
 
 
 def command_throw(game: "Game", argument: str) -> None:
+    _refuse_on_truce(game)
     if not argument:
         throwables = [item for item in game.player.inventory if item.definition.throwable]
         if not throwables:
@@ -685,7 +699,7 @@ def open_jobs(game: "Game", npc) -> None:
         game.running = False
         return
     game.jobs_giver = npc
-    game.show(lambda w, h: game.render.job_board(npc, board.offers(npc, game.engine), board.for_giver(npc), game.engine), "jobs")
+    game.show(lambda w, h: game.render.job_board(npc, board.offers(npc, game.engine), board.for_giver(npc), game.engine), "jobs", full=True)
 
 
 def command_jobs(game: "Game", argument: str) -> None:
@@ -709,7 +723,27 @@ def command_accept(game: "Game", argument: str) -> None:
 
 
 def command_journal(game: "Game", argument: str) -> None:
-    game.show(lambda w, h: game.render.journal(game.engine), "journal")
+    game.show(lambda w, h: game.render.journal(game.engine), "journal", full=True)
+
+
+def command_track(game: "Game", argument: str) -> None:
+    board = game.engine.jobs
+    choice = argument.strip().lower()
+    active = board.active()
+    if choice == "off":
+        board.tracking = False
+        game.say("Job guidance off. 'track' turns it back on.")
+        return
+    board.tracking = True
+    if choice in ("", "on"):
+        job = board.tracked_job()
+        game.say(f"Tracking: {job.title}." if job else "No open jobs to track.")
+        return
+    if not choice.isdigit() or not 1 <= int(choice) <= len(active):
+        raise CommandError(f"Track which job? 1 to {len(active)}, as listed in 'journal'." if active else "You have no jobs.")
+    job = active[int(choice) - 1]
+    board.tracked = job.uid
+    game.say(f"Tracking: {job.title}. Follow the {game.render.glyphs.objective} on the map and exits.")
 
 
 def command_abandon(game: "Game", argument: str) -> None:
@@ -751,7 +785,24 @@ def command_save(game: "Game", argument: str) -> None:
 # --- system ----------------------------------------------------------------
 
 def command_help(game: "Game", argument: str) -> None:
-    game.show(lambda w, h: game.render.help(game.commands), "help")
+    topic = argument.strip().lower()
+    if not topic:
+        game.show(lambda w, h: game.render.help(game.commands, w), "help", full=True)
+        return
+    groups = sorted({command.group for command in game.commands})
+    group = next((g for g in groups if g.startswith(topic)), None)
+    if group is not None:
+        members = [command for command in game.commands if command.group == group]
+        game.show(lambda w, h: game.render.help(members, w), f"help: {group}", full=True)
+        return
+    command = game.lookup(topic)
+    if command is not None:
+        game.show(lambda w, h: game.render.help_command(command), f"help: {command.name}", full=True)
+        return
+    names = groups + [name for c in game.commands for name in c.names if len(name) > 1]
+    close = difflib.get_close_matches(topic, names, n=1, cutoff=0.6)
+    hint = f" Did you mean 'help {close[0]}'?" if close else f" Topics: {', '.join(groups)}, or any command."
+    raise CommandError(f"No help on '{topic}'.{hint}")
 
 
 def command_quit(game: "Game", argument: str) -> None:
@@ -779,36 +830,40 @@ def build_commands() -> list["Command"]:
 
         C(("go", "move", "g"), "<exit>", "Walk to a connected place.", command_move, "moving", "exit"),
         C(("wait", "z"), "[turns]", "Let time pass (stops if trouble comes).", command_wait, "moving"),
-        C(("scavenge", "search", "s"), "", "Search this place for supplies.", command_scavenge, "moving"),
-        C(("loot",), "[# or all]", "Strip bodies and pick up what's on the ground.", command_loot, "moving", "corpse"),
+        C(("scavenge", "search", "s"), "", "Search this place for supplies.", command_scavenge, "moving", details='Each place holds a limited amount that slowly comes back, and you get a few tries per visit. Searching is also how you dig up a stash for a job.'),
+        C(("loot",), "[# or all]", "Strip bodies and pick up what's on the ground.", command_loot, "moving", "corpse", details="'loot 1' strips the first body, 'loot all' takes everything from every body and the ground, as far as your carry limit allows."),
 
-        C(("fire", "shoot", "f"), "[target]", "Shoot somebody here.", command_fire, "fighting", "npc"),
+        C(("fire", "shoot", "f"), "[target]", "Shoot somebody here.", command_fire, "fighting", "npc", details="'fire' alone shoots the only hostile here; otherwise 'fire 2' or a name. Shots can miss: 'cover' and 'aim' first improve your odds. Shooting someone who isn't hostile asks first and turns their faction against you."),
         C(("aim", "a"), "", "Spend a turn aiming; your next shot is likelier to hit.", command_aim, "fighting"),
         C(("cover", "c"), "", "Take cover; harder to hit until you move.", command_cover, "fighting"),
         C(("throw",), "[item]", "Throw a grenade into the room.", command_throw, "fighting", "item"),
         C(("reload", "r"), "", "Reload your weapon.", command_reload, "fighting"),
 
-        C(("inventory", "inv", "i"), "", "What you are carrying.", command_inventory, "gear"),
-        C(("use", "u"), "<item>", "Use a carried item.", command_use, "gear", "item"),
-        C(("equip", "wield"), "[item]", "Hold a weapon, or the best one.", command_equip, "gear", "item"),
-        C(("wear",), "[item]", "Put on armour (or the best you have), or belt an artifact.", command_wear, "gear", "item"),
+        C(("inventory", "inv", "i"), "", "What you are carrying.", command_inventory, "gear", details="Everything you carry, numbered, with what is in your hand, what you wear and what is on your belt. Use the numbers with use, equip, wear, remove, drop, sell and examine: 'use 5', 'x 3'."),
+        C(("use", "u"), "<item>", "Use a carried item.", command_use, "gear", "item", details="Eat, drink, bandage or inject. 'x <item>' shows exactly what it does. Field dressings and trauma kits stop bleeding."),
+        C(("equip", "wield"), "[item]", "Hold a weapon, or the best one.", command_equip, "gear", "item", details="You hold one weapon at a time; 'equip' alone picks the best one you carry. 'x <weapon>' shows its damage, magazine and accuracy. Free unless enemies are present."),
+        C(("wear",), "[item]", "Put on armour (or the best you have), or belt an artifact.", command_wear, "gear", "item", details="You wear one piece per slot (head, body...), and the layers combine. 'wear' alone puts on the best piece you carry for every slot. Wearing a relic clips it to your belt, where it works every turn; the belt has limited slots. Free unless enemies are present."),
         C(("drop",), "<item> [n]", "Leave something on the ground.", command_drop, "gear", "item"),
         C(("remove", "unequip"), "<item>", "Take off armour or a belted artifact.", command_remove, "gear", "item"),
         C(("scan",), "", "Sweep for artifacts with a detector.", command_scan, "gear"),
-        C(("sleep", "rest"), "[hours]", "Sleep in a shelter to recover.", command_sleep, "moving"),
+        C(("sleep", "rest"), "[hours]", "Sleep in a shelter to recover.", command_sleep, "moving", details='Only in a shelter, and not with enemies around. Default 6 hours, at most 12. Recovers fatigue and some health. You wake early if attacked or if a storm starts.'),
 
         C(("talk", "t"), "[person]", "Speak to somebody here.", command_talk, "people", "npc"),
         C(("trade",), "", "Deal with a trader here.", command_trade, "people"),
         C(("buy",), "<item> [n]", "Buy from the trader.", command_buy, "people", "stock"),
         C(("sell",), "<item> [n]", "Sell to the trader.", command_sell, "people", "item"),
         C(("leave",), "", "Stop trading.", command_leave, "people"),
-        C(("jobs", "work"), "[person]", "See what work somebody here offers.", command_jobs, "jobs", "npc"),
-        C(("accept",), "<#>", "Take a job from the board.", command_accept, "jobs"),
+        C(("jobs", "work"), "[person]", "See what work somebody here offers.", command_jobs, "jobs", "npc", details="Shows a job board of up to three offers, which changes over time; 'accept 2' takes one. Come back and type 'jobs' again to be paid for finished work. Story jobs are yellow."),
+        C(("accept",), "<#>", "Take a job from the board.", command_accept, "jobs", details="Use the numbers on the job board you just opened with 'jobs'."),
         C(("journal", "j"), "", "Your jobs, rank and renown.", command_journal, "jobs"),
+        C(("track",), "[#|off]", "Point the map at a job (as numbered in 'journal').", command_track, "jobs",
+          details="The map, the exits list and the header mark the way to the tracked job with a diamond: "
+                  "the place itself, or the border that leads toward it. A new story job is tracked "
+                  "automatically. 'track off' hides the guidance; 'track' alone shows what is tracked."),
         C(("abandon",), "<#>", "Give up on a job.", command_abandon, "jobs"),
 
-        C(("help", "?", "h"), "", "This list.", command_help, "system"),
-        C(("save",), "[slot]", "Save the game (standard mode).", command_save, "system"),
+        C(("help", "?", "h"), "[topic]", "This list; 'help gear' or 'help wear' for more.", command_help, "system", "command"),
+        C(("save",), "[slot]", "Save the game (standard mode).", command_save, "system", details="'save' writes the 'quicksave' slot; 'save name' writes a named one. Hardcore games can't be saved by hand: they save themselves when you sleep, cross into a new region or quit. Manage saves from the title menu."),
         C(("hints",), "on|off", "Turn the one-time tips on or off.", command_hints, "system"),
         C(("quit", "exit", "q"), "", "Back to the title menu.", command_quit, "system"),
     ]

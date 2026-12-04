@@ -55,11 +55,24 @@ class Job:
         return self.state in (ACTIVE, READY)
 
 
+@dataclass
+class Guidance:
+    """The way to the tracked job's goal from where the player stands."""
+
+    job: Job
+    goal: object          # Location
+    next_step: object     # Location, or None when already there
+    moves: int
+    map_target: object    # the goal, or the border on this map that leads to it
+
+
 class JobBoard:
     def __init__(self) -> None:
         self.jobs: list[Job] = []
         self.completed: set[str] = set()
         self._offers: dict[str, tuple[int, list[Job]]] = {}
+        self.tracked: int | None = None  # uid of the job the map guides you to
+        self.tracking = True             # 'track off' hides the guidance
 
     # --- views ---
     def active(self) -> list[Job]:
@@ -181,6 +194,9 @@ class JobBoard:
         if job.template.time_limit > 0:
             job.deadline = engine.turn + job.template.time_limit
         self.jobs.append(job)
+        current = self.tracked_job()
+        if current is None or job.template.story or not current.template.story:
+            self.tracked = job.uid
         for stamp, offers in self._offers.values():
             if job in offers:
                 offers.remove(job)
@@ -292,6 +308,81 @@ class JobBoard:
             if raised:
                 lines.append(f"The {engine.content.factions.name_of(job.giver_faction)} think better of you.")
         return lines
+
+    # --- guidance ---
+    def tracked_job(self) -> Job | None:
+        """The job the map points at: the one picked with 'track', else the
+        first open story job, else the newest open job."""
+        if not getattr(self, "tracking", True):
+            return None
+        active = self.active()
+        chosen = next((job for job in active if job.uid == getattr(self, "tracked", None)), None)
+        if chosen is not None:
+            return chosen
+        story = [job for job in active if job.template.story]
+        if story:
+            return story[0]
+        return active[-1] if active else None
+
+    def goal(self, job: Job, engine):
+        """Where the job wants the player to go right now, or None."""
+        player = engine.player
+        report_back = job.state == READY or (
+            job.kind == "fetch" and player.inventory.count_of(job.item_id) >= job.count
+        )
+        if report_back:
+            giver = next(
+                (npc for npc in engine.npcs
+                 if npc.alive and npc.template.id == job.giver_template and npc.location is not None),
+                None,
+            )
+            return giver.location if giver else None
+        if job.kind == "kill":
+            target = next((npc for npc in engine.npcs if npc.uid == job.target_uid and npc.alive), None)
+            return target.location if target else None
+        if job.kind == "fetch" or job.destination is None:
+            return None
+        zone = engine.content.zone(job.destination[0])
+        return zone.get(job.destination[1])
+
+    def guidance(self, engine) -> "Guidance | None":
+        """Which way to go for the tracked job, worked out from where the player stands."""
+        job = self.tracked_job()
+        player = engine.player
+        if job is None or player.location is None:
+            return None
+        goal = self.goal(job, engine)
+        if goal is None:
+            return None
+        cache = getattr(self, "_route_cache", None)
+        key = (job.uid, goal.map_id, goal.id, player.map_id, player.location_id)
+        if cache is not None and cache[0] == key:
+            return cache[1]
+        route = engine.content.route(player.location, goal)
+        found = None
+        if route is not None:
+            on_this_map = [loc for loc in route if loc.map_id == player.map_id]
+            found = Guidance(
+                job=job,
+                goal=goal,
+                next_step=route[1] if len(route) > 1 else None,
+                moves=len(route) - 1,
+                map_target=on_this_map[-1],
+            )
+        self._route_cache = (key, found)
+        return found
+
+    def guide_text(self, guidance: "Guidance", engine) -> str:
+        """'next: Potato Fields, 3 moves away' for the journal and the header."""
+        if guidance.moves == 0:
+            return "you're there"
+        step = guidance.next_step
+        if step.map_id != engine.player.map_id:
+            name = f"across the border to {engine.content.zone(step.map_id).name}"
+        else:
+            name = step.name
+        moves = "1 move away" if guidance.moves == 1 else f"{guidance.moves} moves away"
+        return f"next: {name}, {moves}"
 
     # --- describing ---
     def objective(self, job: Job, engine) -> str:

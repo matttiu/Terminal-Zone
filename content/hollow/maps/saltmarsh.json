@@ -218,6 +218,7 @@
     },
     {
       "id": "meekers_hut",
+      "truce": true,
       "pos": [
         0,
         3

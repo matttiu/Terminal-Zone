@@ -2,7 +2,16 @@ __pycache__/
 *.pyc
 .vscode/
 tz_debug.log
-last_playtest_manual.txt*.egg-info/
+last_playtest_manual.txt
+*.egg-info/
 build/
 dist/
 .pytest_cache/
+
+# Player data lives in ~/.terminal_zone, never in the repo. These are a
+# safety net in case TZ_HOME ever points inside it.
+*.tzsave
+.terminal_zone/
+saves/
+settings.json
+history

@@ -85,6 +85,9 @@ class Brain:
             if self._step_to_shelter(npc, view):
                 return "running from the storm"
 
+        if npc.retreat_ticks <= 0 and self._holding_ground(npc):
+            return "fighting"
+
         if npc.retreat_ticks > 0:
             npc.retreat_ticks -= 1
             if role.can_move and self._step_to_shelter(npc, view):
@@ -122,6 +125,16 @@ class Brain:
             return self._pursue(npc, view)
 
         return self._choose_goal(npc, view)
+
+    def _holding_ground(self, npc: Npc) -> bool:
+        """In a fight and not leaving it: the target is still in the room."""
+        target = npc.target
+        if target is None or not target.alive or target.location is not npc.location:
+            return False
+        holds = npc.role.holds_ground
+        if holds is None:
+            holds = self.content.balance.combat.npcs_hold_ground
+        return holds
 
     # --- self preservation ---
     def _self_care(self, npc: Npc) -> str | None:

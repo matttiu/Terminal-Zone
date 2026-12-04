@@ -81,6 +81,8 @@ class Renderer:
                 parts.append(p.warning("RESTRICTED"))
         if location.shelter:
             parts.append(p.friendly("SHELTER"))
+        if getattr(location, "truce", False):
+            parts.append(p.friendly("NEUTRAL GROUND"))
         if location.radiation > 0 and self._seen(location, player):
             parts.append(p.hostile("RADIATION"))
         if location.is_gateway:
@@ -111,14 +113,19 @@ class Renderer:
         engine,
         exits: Sequence[tuple[Location, bool]],
         present: Sequence[Npc],
+        width: int = 0,
+        height: int = 0,
     ) -> RenderableType:
         p = self.palette
         location = player.location
         title = join(Text(location.name.upper(), style="bold"), "  ", self.location_tags(location, player))
         parts: list[RenderableType] = [title]
-        if location.description:
+        # On a small screen the exits and people matter more than the prose:
+        # the description moves to the end so they stay on the first page.
+        tight = bool(location.description) and not self._fits(location, exits, present, width, height, extra=0)
+        if location.description and not tight:
             parts.append(Text(location.description, style="italic grey70"))
-        if location.art:
+        if location.art and self._art_fits(location, exits, present, width, height):
             parts.append(Text("\n".join(location.art), style="grey58"))
 
         parts.append(Text(""))
@@ -127,7 +134,12 @@ class Renderer:
         table.add_column(justify="right")
         table.add_column()
         table.add_column()
+        guidance = engine.jobs.guidance(engine)
+        toward = guidance.next_step if guidance is not None else None
         for index, (destination, crossing) in enumerate(exits, start=1):
+            marker = None
+            if toward is not None and destination is toward:
+                marker = Text(f"{self.glyphs.objective} {_short(guidance.job.title, 28)}", style="bold yellow")
             if crossing:
                 zone = self.content.zone(destination.map_id)
                 name = Text(f"{zone.name} {self.glyphs.border}", style="bold cyan")
@@ -140,6 +152,8 @@ class Renderer:
                 threat = engine.hostiles_near(destination)
                 if threat:
                     tags = join(tags, p.hostile(f"{self.glyphs.hostile}{threat} hostile"), sep="  ")
+            if marker is not None:
+                tags = join(tags, marker, sep="  ") if tags else marker
             table.add_row(p.faint(str(index)), name, tags)
         if exits:
             parts.append(table)
@@ -178,7 +192,26 @@ class Renderer:
         if hazards:
             parts.append(Text(""))
             parts.append(join(*hazards, sep=f" {self.dot} "))
+        if tight:
+            parts += [Text(""), Text(location.description, style="italic grey70")]
         return Group(*parts)
+
+    @staticmethod
+    def _fits(location: Location, exits, present, width: int, height: int, extra: int) -> bool:
+        """Roughly whether the place view, plus `extra` lines, fits on one page."""
+        if not height or not width:
+            return True
+        import math
+
+        description = math.ceil(len(location.description) / max(20, width)) if location.description else 0
+        needed = 2 + description + 2 + len(exits) + 2 + max(1, len(present)) + 3
+        if location.corpses or location.ground_items:
+            needed += 2
+        return needed + extra <= height
+
+    def _art_fits(self, location: Location, exits, present, width: int, height: int) -> bool:
+        """Art is decoration: leave it out when it would push exits and people off the page."""
+        return self._fits(location, exits, present, width, height, extra=len(location.art))
 
     # --- bars ---
     def header(self, player: Player, engine, title: str) -> Text:
@@ -205,6 +238,12 @@ class Renderer:
         if engine.player_in_combat:
             left.append("  ")
             left.append(" IN COMBAT ", style="bold white on red")
+        guidance = engine.jobs.guidance(engine)
+        if guidance is not None:
+            where = "here" if guidance.moves == 0 else (
+                "1 move" if guidance.moves == 1 else f"{guidance.moves} moves")
+            left.append("  ")
+            left.append(f"{self.glyphs.objective} {_short(guidance.goal.name, 22)} · {where}", style="yellow")
         return left
 
     def status_bar(self, player: Player, engine) -> Text:
@@ -274,8 +313,13 @@ class Renderer:
     def _map_markers(self, player: Player, engine):
         g = self.glyphs
 
+        guidance = engine.jobs.guidance(engine)
+        target = guidance.map_target if guidance is not None else None
+
         def markers(location: Location) -> str:
             marks = ""
+            if location is target:
+                marks += g.objective
             close = location is player.location or location.id in player.location.neighbors
             if close and engine.hostiles_near(location):
                 marks += g.hostile
@@ -293,8 +337,16 @@ class Renderer:
             return f" {marks}" if marks else ""
         return markers
 
-    def minimap(self, zone: ZoneMap, player: Player, engine, width: int, height: int) -> Text:
+    def _known(self, zone: ZoneMap, player: Player, engine) -> set[str]:
+        """Places drawn on the map: fog of war, plus wherever the tracked job points."""
         known = known_nodes(zone, player.visited_in(zone.id), self.content.balance.ui.fog_of_war)
+        guidance = engine.jobs.guidance(engine)
+        if guidance is not None and guidance.map_target.map_id == zone.id:
+            known = set(known) | {guidance.map_target.id}
+        return known
+
+    def minimap(self, zone: ZoneMap, player: Player, engine, width: int, height: int) -> Text:
+        known = self._known(zone, player, engine)
         return self.maps.render(
             zone, player.location, known, self._map_style(player),
             self._map_markers(player, engine), width, height,
@@ -304,7 +356,7 @@ class Renderer:
     def full_map(self, zone: ZoneMap, player: Player, engine, width: int, height: int) -> RenderableType:
         p = self.palette
         g = self.glyphs
-        known = known_nodes(zone, player.visited_in(zone.id), self.content.balance.ui.fog_of_war)
+        known = self._known(zone, player, engine)
         body = self.maps.render(
             zone, player.location, known, self._map_style(player),
             self._map_markers(player, engine), width, max(3, height - 5),
@@ -318,6 +370,7 @@ class Renderer:
             p.hostile(f"{g.radiation} radiation"), "  ",
             p.warning(f"{g.anomaly} anomalies"), "  ",
             p.info(f"{g.border} border"), "  ",
+            (f"{g.objective} job", "bold yellow"), "  ",
             p.faint("grey = not yet visited"),
         )
         explored = sum(1 for loc in zone if player.has_visited(loc))
@@ -598,18 +651,29 @@ class Renderer:
         active = board.active()
         if not active:
             parts.append(p.faint("No jobs. Traders and camp leaders hand out work: try 'jobs' where they are."))
+        tracked = board.tracked_job()
+        guidance = board.guidance(engine)
         for index, job in enumerate(active, start=1):
             style = "bold yellow" if job.template.story else "bold"
             ready = p.friendly("  READY") if job.state == "ready" else None
+            if job is tracked:
+                ready = join(ready, (f"  {self.glyphs.objective} tracked", "yellow")) if ready else Text(
+                    f"  {self.glyphs.objective} tracked", style="yellow")
             deadline = None
             if job.deadline:
                 deadline = p.warning(f"  {max(0, job.deadline - engine.turn)} turns left")
             parts.append(join(p.info(f"{index} "), (job.title, style), ready, deadline))
             parts.append(join("   ", p.faint(board.objective(job, engine))))
+            if job is tracked and guidance is not None:
+                parts.append(join("   ", (board.guide_text(guidance, engine), "yellow")))
             parts.append(join("   ", p.faint(f"for {job.giver_name}")))
         done = len([job for job in board.jobs if job.state == "done"])
         if done:
             parts += [Text(""), p.faint(f"{done} job(s) completed.")]
+        if active:
+            parts += [Text(""), p.faint(
+                f"{self.glyphs.objective} on the map and exits points the way to the tracked job. "
+                "'track 2' follows another, 'track off' hides it.")]
         return Group(*parts)
 
     def ending(self, text: str, player: Player) -> RenderableType:
@@ -629,26 +693,72 @@ class Renderer:
             )),
         )
 
-    def help(self, commands) -> RenderableType:
+    def help(self, commands, width: int = 100) -> RenderableType:
         p = self.palette
         groups: dict[str, list] = {}
         for command in commands:
             groups.setdefault(command.group, []).append(command)
-        tables = []
+        two_columns = width >= 90 and len(groups) > 1
+        column_width = (width - 3) // 2 if two_columns else width
+        blocks = []
         for name, members in groups.items():
-            table = Table.grid(padding=(0, 2))
-            table.add_column(style="bold cyan")
+            table = Table.grid(padding=(0, 1))
+            table.add_column(style="bold cyan", no_wrap=True)
             table.add_column()
-            table.add_column(style="dim")
             for command in members:
-                aliases = ", ".join(command.names[1:])
-                table.add_row(command.usage, command.help, aliases)
-            tables.append(Group(p.faint(name.upper()), table, Text("")))
+                usage = Text(command.name, style="bold cyan")
+                if len(command.names) > 1:
+                    usage.append(" " + " ".join(n for n in command.names[1:]), style="cyan dim")
+                if command.argument:
+                    usage.append(" " + command.argument, style="cyan")
+                table.add_row(usage, command.help)
+            blocks.append((len(members) + 2, Group(p.faint(name.upper()), table, Text(""))))
+        if two_columns:
+            # Split in order where the taller column is shortest.
+            sizes = [rows for rows, _ in blocks]
+            cut = min(range(1, len(blocks)), key=lambda i: max(sum(sizes[:i]), sum(sizes[i:])))
+            left = [block for _, block in blocks[:cut]]
+            right = [block for _, block in blocks[cut:]]
+            grid = Table.grid(padding=(0, 3))
+            grid.add_column(width=column_width)
+            grid.add_column(width=column_width)
+            grid.add_row(Group(*left), Group(*right))
+            body: RenderableType = grid
+        else:
+            body = Group(*(block for _, block in blocks))
         tips = p.faint(
-            "Numbers work everywhere: 'go 2', 'fire 1', 'buy 3 10'. Tab completes. "
-            "Free actions don't advance time; anything that changes the world does."
+            "Start with: 'i' inventory, 'equip' / 'wear' gear, 'use' items, 'jobs' and "
+            "'journal' for work, 'map'. Numbers work everywhere: 'go 2', 'fire 1', 'buy 3 10'. "
+            "Tab completes. Long screens: press Enter for the next page. "
+            "'help gear' shows one group, 'help wear' explains a command."
         )
-        return Group(*tables, tips)
+        if len(groups) == 1:
+            return Group(body, tips)
+        index = Table.grid(padding=(0, 2))
+        index.add_column(style="grey62", no_wrap=True)
+        index.add_column()
+        for name, members in groups.items():
+            names = Text()
+            for i, command in enumerate(members):
+                if i:
+                    names.append(" · ", style="grey50")
+                names.append(command.name, style="bold cyan")
+                short = [n for n in command.names[1:] if len(n) <= 2]
+                if short:
+                    names.append(f" ({short[0]})", style="cyan dim")
+            index.add_row(name.upper(), names)
+        return Group(p.faint("ALL COMMANDS"), index, Text(""), tips, Text(""), body)
+
+    def help_command(self, command) -> RenderableType:
+        p = self.palette
+        title = Text(command.usage, style="bold cyan")
+        parts: list[RenderableType] = [title, Text(command.help)]
+        if len(command.names) > 1:
+            parts.append(p.faint("also: " + ", ".join(command.names[1:])))
+        if command.details:
+            parts += [Text(""), Text(command.details)]
+        parts += [Text(""), p.faint(f"group: {command.group}  ·  'help {command.group}' for the rest")]
+        return Group(*parts)
 
     # --- full screens ---
     def title(self, title: str, subtitle: str, width: int) -> RenderableType:
@@ -680,3 +790,8 @@ class Renderer:
                 style="dim",
             )),
         )
+
+
+def _short(text: str, limit: int) -> str:
+    """Cut a name to fit, with an ellipsis."""
+    return text if len(text) <= limit else text[: limit - 1] + "…"

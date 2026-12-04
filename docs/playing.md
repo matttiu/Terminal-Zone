@@ -79,8 +79,8 @@ The title screen offers:
 | --- | --- |
 | **Continue** | Load your most recent save. Only shown if you have one. |
 | **New game** | **Standard** mode: save whenever you like with `save`. When you die you can load your last save. |
-| **New hardcore game** | **One life.** You cannot save by hand; the game saves itself when you sleep, cross into a new region or quit to the menu. When you die, the save is deleted. Starting a new hardcore game replaces the old one. |
-| **Load a save** | Pick any save made with this content pack. |
+| **New hardcore game** | **One life.** You cannot save by hand; the game saves itself when you sleep, cross into a new region or quit to the menu. When you die, the save is deleted. If a hardcore run is already going, the game asks before replacing it. |
+| **Saves** | Every save made with this content pack: pick one to **load** or **delete** it. Only shown if you have saves. |
 | **Quit** | Leave. |
 
 Type the number of a choice and press Enter.
@@ -147,17 +147,28 @@ type `map` for the whole area.
 | `☢` | Radiation |
 | `≈` | Anomalies (invisible traps) |
 | `»` | A border into another region |
+| `◆` | Where your tracked job wants you to go: the place itself, or the border that leads toward it. Shown even if you haven't been there. |
 | grey box | Not visited yet |
 
 With `--ascii` the marks become `R` (radiation), `~` (anomalies), `^`
-(shelter) and `>` (border).
+(shelter), `>` (border) and `*` (job).
 
 ### Main panel (right)
 
 Usually **where you are**: the description, who owns it, numbered **exits**
 (with warnings like `!1 hostile`) and numbered **people**. Commands like
-`inventory`, `status`, `map`, `trade`, `jobs` and `journal` show their screen
-here. The next command that does something brings back the place view.
+`inventory`, `status`, `help`, `jobs` and `journal` fill the whole width while
+you read them (`map` too); the next command that does something brings back the
+place view.
+
+**Long screens have pages.** When something doesn't fit, the last line says
+`▼ press Enter for more (page 1/3)` and the panel title shows `1/3`. Press
+**Enter on an empty line** to turn the page; after the last page it goes back
+to the first. Nothing is ever cut off.
+
+**The job marker.** With a job taken, the header shows `◆ Relay Mast · 4 moves`,
+and the exit that leads there is marked `◆` with the job's name. Follow the
+diamonds. `track` chooses which job they point to.
 
 ### Log (bottom)
 
@@ -266,13 +277,14 @@ Names work too and can be partial: `go potato`, `fire rook`, `use dressing`.
 | `jobs [person]` | `work` | See what work someone here offers. Also pays you for finished jobs. |
 | `accept <#>` | | Take job number # from the board you're looking at. |
 | `journal` | `j` | Your open jobs, what's left to do for each, your rank and renown. |
+| `track [#]` | | Choose which job the `◆` markers point to (numbered as in the journal). `track off` hides them; `track` alone shows what's tracked. |
 | `abandon <#>` | | Give up on a job (numbered as in the journal). |
 
 ### System
 
 | Command | Short | What it does |
 | --- | --- | --- |
-| `help` | `?`, `h` | The command list. |
+| `help [topic]` | `?`, `h` | Every command. `help gear` shows one group (looking, moving, fighting, gear, people, jobs, system); `help wear` explains one command in detail. |
 | `save [name]` | | Save to a named slot (standard mode only). Default name `quicksave`. |
 | `hints on` / `hints off` | | Turn the one-time tips on or off. |
 | `quit` | `q`, `exit` | Back to the title menu (asks first). In hardcore mode this saves. |
@@ -304,6 +316,17 @@ Fights happen in the place you're standing in, one turn at a time.
 **First contact.** Someone who has only just noticed you spends that turn taking
 aim, so you always get the first action when you walk in on somebody.
 
+**Fights are a commitment.** Once a fight starts, people stand their ground
+until it's settled. Only the badly wounded break off and fall back (the log
+says where to: `Sly breaks off and falls back toward Scrapyard.`), and they
+move one place at a time, so you can chase them down. Creatures fight to the
+death.
+
+**Neutral ground.** Places marked `NEUTRAL GROUND` (Lowgate, Meeker's hut and
+the Ledger's trading houses in The Hollow) are under a truce: nobody fights
+there, you included. Enemies may be standing right next to you; settle it
+outside.
+
 **Hitting.** Every shot has a chance to miss. Your chance goes **up** when you
 `aim` first or use an accurate weapon. It goes **down** when the target is in
 cover, at night, when you are badly wounded, and when you are exhausted. The
@@ -320,8 +343,9 @@ bystanders**, who will remember it. The game asks first if non-hostiles are
 present.
 
 **Running away.** Leaving a place with hostiles in it asks for confirmation,
-and each of them may get a **parting shot** at your back. Sometimes that's
-still the right call.
+and each of them may get a **parting shot** at your back. Some will **come
+after you** (hounds most of all): they arrive with you and fight on next turn.
+Running for neutral ground or a camp is often the right call.
 
 **Shooting the wrong people.** Shooting someone who wasn't hostile asks first.
 If you go ahead, their whole faction (and its allies) turn hostile to you, and
@@ -426,8 +450,16 @@ to three offers that change every so often. `accept 2` takes the second one.
 | **Stash** | Something is hidden at a place. | `scavenge` there to dig it up; you keep it. |
 
 Some jobs have a **time limit** (shown in turns). `journal` lists every open
-job and what's left; `READY` means go and collect. To collect, find the giver
-and type `jobs`.
+job, what's left, and for the tracked job which way to go
+(`next: Old Highway, 4 moves away`); `READY` means go and collect. To collect,
+find the giver and type `jobs`.
+
+**Finding the way.** One job at a time is **tracked**: a new story job is
+tracked automatically, otherwise the newest one. The `◆` on the map, the
+exits list and the header point to where it wants you: the destination, the
+bounty target's current position, or the giver when it's time to collect.
+Across regions they point to the right border first. `track 2` follows another
+job; `track off` turns the markers off.
 
 **Story jobs** are shown in **yellow**. They unlock one at a time, and the last
 ones end the game. At one point you must choose a side, and the other sides'
@@ -462,8 +494,17 @@ hasn't been picked over, where the radiation is bad, which trader is broke.
 | | Standard | Hardcore |
 | --- | --- | --- |
 | Save by hand | `save` or `save <name>` | not allowed |
-| Automatic saves | on starting, crossing a border, sleeping | on starting, crossing a border, sleeping, quitting |
+| Automatic saves | on starting, crossing a border, sleeping; each run has its own (`autosave-1`, `autosave-2`...), so a new game never overwrites an old one | the one `hardcore` slot: on starting, crossing a border, sleeping, quitting |
 | On death | choose **Load your last save** | the save is deleted |
+| Deleting | **Saves** in the title menu, pick a save, **Delete**, then type its name to confirm | the same, or by dying |
+
+**When saves are deleted:** only when you delete one yourself from the Saves
+menu (and type its name), when a hardcore character dies, or when you confirm
+starting a new hardcore game over an existing one. Nothing else removes a
+save.
+
+**Saves never go into git.** They live in your home folder, not in the game
+folder, and the game folder's `.gitignore` ignores `*.tzsave` files anyway.
 
 **Where things are kept:** in a `.terminal_zone` folder in your home folder
 (on Windows `C:\Users\<you>\.terminal_zone`):

@@ -123,6 +123,36 @@ def delete_save(slot: str) -> None:
         path.unlink()
 
 
+def delete_path(path: Path) -> None:
+    """Delete one save file the player picked. Refuses anything that isn't one.
+
+    Only ``*.tzsave`` files directly inside the saves folder can go, so a bad
+    path can never take anything else with it.
+    """
+    path = Path(path)
+    folder = save_dir().resolve()
+    target = path.resolve()
+    if target.suffix != ".tzsave" or target.parent != folder:
+        raise ValueError(f"{path} is not a save file in {folder}")
+    if target.exists():
+        target.unlink()
+
+
+def next_autosave_slot() -> str:
+    """A fresh automatic slot for a new standard run, so runs never overwrite each other."""
+    taken = []
+    for path in save_dir().glob("autosave-*.tzsave"):
+        number = path.stem.split("-", 1)[1]
+        if number.isdigit():
+            taken.append(int(number))
+    return f"autosave-{max(taken, default=0) + 1}"
+
+
+def find_slot(slot: str, packs: tuple[str, ...] | None = None) -> SaveHeader | None:
+    """The header of a slot made with these packs, if it exists."""
+    return next((header for header, _path in list_saves(packs) if header.slot == slot), None)
+
+
 def _advance_counters(engine) -> None:
     """Keep fresh ids above every id already in the loaded world."""
     from .sim import actors, jobs

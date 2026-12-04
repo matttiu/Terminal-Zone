@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.0.1
+
+Fixes from the first playtest.
+
+- **Nothing on screen is cut off any more.** Long screens (help, inventory,
+  status, jobs, journal, the place view) page with Enter instead of losing
+  their bottom lines; reading screens use the full width.
+- **Help** opens with an index of every command; `help gear` shows one group
+  and `help wear` explains a command. A one-time tip points at the inventory.
+- **Quest guidance:** the tracked job is marked with a diamond on the map, in
+  the exits list and in the header, across regions; `track` picks the job.
+  The journal says which way to go.
+- **Fights are a commitment:** NPCs no longer wander off mid-fight. Only the
+  badly wounded break off (and you see where they go), creatures fight to the
+  death, and some enemies chase you when you run. In the Hollow, fights that
+  end with a dead enemy went from 15% to about 40%; enemies walking off went
+  from 73% to under 10%.
+- **Neutral ground:** new location field `truce`. Lowgate, Meeker's hut and
+  the Ledger's houses are safe from fighting.
+- **Saves:** each standard run has its own autosave, a Saves menu loads or
+  deletes (typing the name to confirm), and starting a new hardcore game asks
+  before replacing the old run. `.gitignore` fixed and ignores save files.
+- New role fields `holds_ground`, `breaks_contact`, `pursue_chance`; balance
+  `combat.npcs_hold_ground`. All default to the old behaviour.
+- Hollow balance: people are less tough, the starting pistol hits harder,
+  cover protects more and Jackal thugs rarely carry coach guns.
+- The survivor bot buys ammunition, resupplies at markets and reports how
+  each fight ended.
+
 ## 2.0.0
 
 The polish overhaul: from a prototype to a game.

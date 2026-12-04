@@ -194,6 +194,7 @@
     },
     {
       "id": "bazaar",
+      "truce": true,
       "pos": [
         1,
         3

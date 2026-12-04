@@ -44,13 +44,20 @@ class Session:
             options.append(MenuOption("continue", "Continue", latest.describe()))
         options.append(MenuOption("new_standard", "New game", "save anywhere, load after death"))
         options.append(MenuOption("new_hardcore", "New hardcore game", "one life; saves itself when you rest or cross a border"))
-        if len(saves) > 1 or (saves and saves[0][0].slot != "autosave"):
-            options.append(MenuOption("load", "Load a save", f"{len(saves)} on disk"))
+        if saves:
+            options.append(MenuOption("saves", "Saves", f"load or delete ({len(saves)} on disk)"))
         options.append(MenuOption("quit", "Quit"))
         return options
 
     def load_menu(self) -> list[tuple[MenuOption, Path]]:
         return [(MenuOption("load", header.slot, header.describe()), path) for header, path in self.saves()]
+
+    def hardcore_run(self):
+        """The current hardcore run's save header, if there is one."""
+        return save.find_slot("hardcore", tuple(self.content.packs))
+
+    def delete(self, path: Path) -> None:
+        save.delete_path(path)
 
     def after_death(self, game: Game) -> list[MenuOption]:
         options = []
@@ -72,8 +79,11 @@ class Session:
     def new_game(self, mode: str, difficulty: str | None = None) -> Game:
         game = Game(self.content, seed=self.seed, frontend=self.frontend, mode=mode, difficulty=difficulty)
         if mode == HARDCORE:
-            # A new hardcore run replaces any old one; there is only ever one life.
+            # A new hardcore run replaces any old one; there is only ever one
+            # life. The front end has already asked the player to confirm.
             save.delete_save("hardcore")
+        else:
+            game.engine.autosave_slot = save.next_autosave_slot()
         game.autosave()
         return game
 

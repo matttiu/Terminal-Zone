@@ -49,6 +49,8 @@ class Command:
     group: str = "general"
     # What tab completion offers after the verb: exit, npc, item, target, stock, corpse.
     completes: str = ""
+    # A longer explanation, shown by 'help <command>'.
+    details: str = ""
 
     @property
     def name(self) -> str:
@@ -91,6 +93,7 @@ class Game:
         self.log: list[tuple[int, Text]] = []
         self.batch = 0
         self._overlay: tuple[ViewFn, str, bool] | None = None
+        self.view_page = 0  # which page of a long screen is showing
 
         self.conversation: Conversation | None = None
         self.pending_passage: Location | None = None
@@ -116,7 +119,11 @@ class Game:
 
     @property
     def autosave_slot(self) -> str:
-        return "hardcore" if self.hardcore else "autosave"
+        if self.hardcore:
+            return "hardcore"
+        # Each standard run has its own slot, chosen at new game. Saves from
+        # before that share the old "autosave" slot.
+        return getattr(self.engine, "autosave_slot", "autosave")
 
     def autosave(self, reason: str = "") -> None:
         """Save to the run's automatic slot; failure is reported, never fatal."""
@@ -170,12 +177,12 @@ class Game:
         return self.location_view, "here", False
 
     def location_view(self, width: int = 0, height: int = 0) -> RenderableType:
-        return self.render.location_view(self.player, self.engine, self.exits(), self.present())
+        return self.render.location_view(self.player, self.engine, self.exits(), self.present(), width, height)
 
     def welcome(self) -> None:
         for warning in self.content.warnings:
             self.warn(f"content warning: {warning}")
-        self.say(self.palette.faint("Type 'help' for commands. Numbers work as targets: 'go 1', 'fire 2'."))
+        self.say(self.palette.faint("Type 'help' for commands, 'i' for your inventory. Numbers work as targets: 'go 1', 'fire 2'."))
         self.show(self.location_view)
         self._offer_hints()
 
@@ -236,6 +243,9 @@ class Game:
                 p.faction(npc.faction, f"[{self.content.factions.name_of(npc.faction)}]"),
                 p.hostile(" spots you and takes aim!" if npc.equipped_weapon is not None else " spots you and gathers itself to charge!"),
             )
+        for npc, where in report.fled:
+            if npc.alive:
+                self.say(p.warning(f"{npc.display_name} breaks off and falls back toward {where.name}."))
         for attack in report.attacks_on_player:
             name = attack.attacker.display_name
             if attack.damage:
@@ -506,6 +516,7 @@ class Game:
             return
         self.batch += 1
         self._overlay = None
+        self.view_page = 0
         if self.conversation is not None:
             self.echo(raw)
             self._handle_conversation_input(raw)

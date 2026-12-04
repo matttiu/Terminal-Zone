@@ -44,7 +44,7 @@
       "value": 140,
       "description": "A police sidearm from before the fence. Scuffed, honest, small.",
       "weapon": {
-        "damage": 13,
+        "damage": 17,
         "ammo": "pistol_ammo",
         "magazine": 12,
         "loaded": 12,

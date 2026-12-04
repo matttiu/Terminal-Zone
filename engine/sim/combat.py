@@ -145,7 +145,7 @@ def should_break_contact(npc: Npc, rules: CombatRules, rng: Rng) -> bool:
     ground no matter how badly it is going. Letting them flee once abandoned
     their post for good and left the map without a trader.
     """
-    if not npc.role.can_move:
+    if not npc.role.can_move or not npc.role.breaks_contact:
         return False
     if rules.break_contact_below_health <= 0:
         return False

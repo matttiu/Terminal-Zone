@@ -48,6 +48,7 @@ class Glyphs:
     unknown: str
     open_box: str
     close_box: str
+    objective: str = "◆"
 
 
 UNICODE = Glyphs(
@@ -57,6 +58,7 @@ UNICODE = Glyphs(
 ASCII = Glyphs(
     lines=_ASCII_LINES, player="@", hostile="!", trader="$", radiation="R",
     anomaly="~", shelter="^", border=">", unknown="?", open_box="[", close_box="]",
+    objective="*",
 )
 
 

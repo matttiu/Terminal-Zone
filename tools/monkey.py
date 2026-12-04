@@ -33,7 +33,7 @@ VERBS = [
     "move", "wear", "go", "x", "", "0", "1", "2", "3", "9", "drop", "rest", "aim",
     "examine", "g", "f", "quit", "wait 5", "sell", "buy", "talk",
     "aim", "cover", "throw", "scan", "sleep", "remove", "jobs", "accept", "journal",
-    "abandon", "save", "wear", "j",
+    "abandon", "save", "wear", "j", "help gear", "help wear", "help", "track", "track off", "track 1",
 ]
 
 

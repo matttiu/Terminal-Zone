@@ -42,6 +42,8 @@ class Survivor:
         self.game = game
         self.rng = rng
         self.fights = 0
+        self.enemies: set = set()       # everyone who has fought the bot in the current fight
+        self.outcomes: Counter = Counter()  # how each enemy's fight ended
 
     @property
     def player(self):
@@ -52,6 +54,7 @@ class Survivor:
         game, player = self.game, self.player
         survival = game.content.balance.survival
         threats = game.engine.threats()
+        self._track_fight(threats)
 
         if player.bleeding and _best(game, "stop_bleeding"):
             return f"use {_best(game, 'stop_bleeding').name}"
@@ -63,6 +66,7 @@ class Survivor:
             weapon = player.ensure_weapon()
             usable = weapon is not None and (weapon.loaded > 0 or player.inventory.count_of(weapon.definition.weapon.ammo) > 0)
             if not usable or (player.health < 30 and not _best(game, "heal")):
+                self._end_fight(player_fled=True)
                 return self._flee()
             if weapon.loaded == 0:
                 return "reload"
@@ -93,11 +97,35 @@ class Survivor:
             return self._sell()
         if game.engine.traders_at(player.location) and self._needs_supplies():
             return self._buy()
+        if self._low_on_supplies() and not game.engine.traders_at(player.location):
+            step = self._toward_market()
+            if step:
+                return step
         if player.location.has_resources and self.rng.random() < 0.6:
             return "scavenge"
         if player.location.artifacts and any(i.definition.detector for i in player.inventory):
             return "scan"
         return self._explore()
+
+    # --- measuring fights ---
+    def _track_fight(self, threats) -> None:
+        if threats:
+            self.enemies.update(threats)
+        elif self.enemies:
+            self._end_fight()
+
+    def _end_fight(self, player_fled: bool = False) -> None:
+        here = self.player.location
+        for npc in self.enemies:
+            if not npc.alive:
+                self.outcomes["enemy killed"] += 1
+            elif player_fled:
+                self.outcomes["bot fled"] += 1
+            elif npc.location is not here:
+                self.outcomes["enemy left"] += 1
+            else:
+                self.outcomes["stopped fighting"] += 1
+        self.enemies = set()
 
     # --- movement ---
     def _flee(self) -> str:
@@ -117,6 +145,27 @@ class Survivor:
         if not path or len(path) < 2:
             return "wait"
         return f"go {zone.get(path[1]).name}"
+
+    def _low_on_supplies(self) -> bool:
+        weapon = self.player.ensure_weapon()
+        if self.player.money < 60:
+            return False
+        if weapon is not None:
+            spec = weapon.definition.weapon
+            if weapon.loaded + self.player.inventory.count_of(spec.ammo) < spec.magazine:
+                return True
+        return not _best(self.game, "stop_bleeding") and not _best(self.game, "heal")
+
+    def _toward_market(self) -> str | None:
+        zone = self.game.engine.zone
+        here = self.player.location
+        markets = [loc for loc in zone if self.game.engine.traders_at(loc)
+                   and not any(self.game.engine.is_hostile_to_player(n) for n in self.game.engine.traders_at(loc))]
+        target = zone.nearest(here.id, markets) if markets else None
+        if target is None or target.id == here.id:
+            return None
+        path = zone.path(here.id, target.id)
+        return f"go {zone.get(path[1]).name}" if path and len(path) > 1 else None
 
     def _explore(self) -> str:
         exits = self.game.exits()
@@ -145,10 +194,22 @@ class Survivor:
         item = next(i for i in self.player.inventory if self._sellable(i))
         return f"sell {item.name}"
 
+    def _ammo_wanted(self, trader):
+        """The ammunition for the weapon in hand, if the bot is short and the trader has it."""
+        weapon = self.player.ensure_weapon()
+        if weapon is None:
+            return None
+        spec = weapon.definition.weapon
+        if self.player.inventory.count_of(spec.ammo) >= spec.magazine * 2:
+            return None
+        return next((i for i in trader.stock if i.definition.id == spec.ammo), None)
+
     def _needs_supplies(self) -> bool:
         if self.player.money < 60:
             return False
         trader = self.game.engine.traders_at(self.player.location)[0]
+        if self._ammo_wanted(trader) is not None:
+            return True
         wanted = {"heal": 2, "stop_bleeding": 2, "feed": 2}
         for op, count in wanted.items():
             have = sum(i.count if i.definition.stackable else 1 for i in self.player.inventory if _has_effect(i, op))
@@ -158,6 +219,9 @@ class Survivor:
 
     def _buy(self) -> str:
         trader = self.game.engine.traders_at(self.player.location)[0]
+        ammo = self._ammo_wanted(trader)
+        if ammo is not None:
+            return f"buy {ammo.name} {min(ammo.count if ammo.definition.stackable else 1, 20)}"
         for op in ("stop_bleeding", "heal", "feed"):
             item = next((i for i in trader.stock if _has_effect(i, op)), None)
             if item is not None:
@@ -199,6 +263,7 @@ def run(pack: str, seed: int, turns: int, verbose: bool = False) -> dict:
         "money": player.money,
         "explored": len(player.visited),
         "fights": bot.fights,
+        "outcomes": bot.outcomes,
     }
 
 
@@ -227,6 +292,10 @@ def main() -> int:
     print(f"{len(results) - len(dead)}/{len(results)} survived {args.turns} turns")
     print("median turns lived:", sorted(r["turns"] for r in results)[len(results) // 2])
     print("causes of death:", Counter(r["cause"] for r in dead).most_common())
+    outcomes = sum((r["outcomes"] for r in results), Counter())
+    total = sum(outcomes.values()) or 1
+    print("how enemies' fights ended:", ", ".join(
+        f"{name} {count} ({count / total:.0%})" for name, count in outcomes.most_common()))
     print("avg kills %.1f  avg explored %.1f  avg money %d  avg fights %.0f" % (
         sum(r["kills"] for r in results) / len(results),
         sum(r["explored"] for r in results) / len(results),

@@ -34,6 +34,7 @@ class TickReport:
     deaths: list[str] = field(default_factory=list)
     arrivals: list[str] = field(default_factory=list)
     spotted: list[Npc] = field(default_factory=list)
+    fled: list[tuple[Npc, Location]] = field(default_factory=list)  # left a fight with the player
     storm: str | None = None  # "warning", "start" or "end" when the storm changes
     belt_messages: list[str] = field(default_factory=list)
     player_died: bool = False
@@ -189,6 +190,8 @@ class SimulationEngine:
         """Living NPCs on the player's node who would shoot them right now."""
         if self.player is None:
             return []
+        if getattr(self.player.location, "truce", False):
+            return []  # neutral ground: hostiles here hold their fire
         return [npc for npc in self.npcs_at(self.player.location) if self.is_hostile_to_player(npc)]
 
     @property
@@ -344,6 +347,27 @@ class SimulationEngine:
                 break
         return results
 
+    def pursue_player(self, origin: Location, destination: Location) -> list[Npc]:
+        """Hostiles who were fighting the player follow them to the next node.
+
+        Each mobile one follows with its role's ``pursue_chance``. They arrive
+        with the player and spend that tick raising their weapons, like first
+        contact, so running is never punished twice in one turn.
+        """
+        followers: list[Npc] = []
+        if destination.map_id != origin.map_id:
+            return followers  # nobody chases across a border
+        for npc in self.npcs_at(origin):
+            role = npc.role
+            if npc.target is not self.player or not role.can_move or role.pursue_chance <= 0:
+                continue
+            if not self.rng.chance(role.pursue_chance):
+                continue
+            npc.location = destination
+            npc.spotted_turn = self.turn + 1
+            followers.append(npc)
+        return followers
+
     def player_throws(self, item: Item) -> list[tuple[Npc, int, bool]]:
         """Throw something explosive into the player's node.
 
@@ -421,7 +445,7 @@ class SimulationEngine:
                 report.player_environment.storm_damage = damage
 
         self._phase_environment()
-        self._phase_decisions()
+        self._phase_decisions(report)
         self._phase_engagement(report)
         report.attacks_on_player = self._phase_combat(report)
         self._phase_upkeep(report)
@@ -486,7 +510,7 @@ class SimulationEngine:
             if not npc.alive:
                 self.kill(npc, log=not by_storm)
 
-    def _phase_decisions(self) -> None:
+    def _phase_decisions(self, report: TickReport | None = None) -> None:
         """Let every NPC act, one map at a time so each sees a coherent world."""
         by_map: dict[str, list[Npc]] = {}
         for npc in self.npcs:
@@ -513,6 +537,12 @@ class SimulationEngine:
                     continue
                 previous = npc.location
                 action = self.brain.decide(npc, view)
+                if (
+                    report is not None and npc.location is not previous and previous is not None
+                    and npc.target is self.player and self.player is not None
+                    and self.player.location is previous
+                ):
+                    report.fled.append((npc, npc.location))
                 if npc.location is not previous and previous is not None:
                     self.pda.log(
                         pda.MOVEMENT,
@@ -542,6 +572,10 @@ class SimulationEngine:
 
         engage_chance = self.balance.combat.engage_chance
         for (map_id, location_id), present in by_node.items():
+            if getattr(present[0].location, "truce", False):
+                for npc in present:
+                    npc.target = None  # nobody starts anything on neutral ground
+                continue
             for npc in present:
                 if npc.target is not None and npc.target.alive and npc.target.location is npc.location:
                     continue
@@ -573,7 +607,7 @@ class SimulationEngine:
             target = npc.target
             if not npc.alive or target is None:
                 continue
-            if not target.alive or target.location is not npc.location:
+            if not target.alive or target.location is not npc.location or getattr(npc.location, "truce", False):
                 npc.target = None
                 continue
 
@@ -583,6 +617,8 @@ class SimulationEngine:
             if should_break_contact(npc, self.balance.combat, self.rng):
                 retreat = self.rng.choice(npc.location.neighbor_list())
                 if retreat is not None:
+                    if target is self.player:
+                        report.fled.append((npc, retreat))
                     self.pda.log(
                         pda.COMBAT,
                         f"{npc.display_name} breaks contact and falls back to {retreat.name}.",

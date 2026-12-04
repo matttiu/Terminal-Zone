@@ -306,6 +306,7 @@
     },
     {
       "id": "lowgate",
+      "truce": true,
       "pos": [
         2,
         3

@@ -378,6 +378,7 @@ One file per level, listed under `files.maps`.
 | `cover` | `balance.combat.cover_bonus` | How much taking cover here cuts the chance of being hit, `0`–`1`. |
 | `artifact_table` | none | Loot table artifacts are drawn from. Without one, no artifacts form here. |
 | `artifact_cap` | `0` | Most artifacts that can lie here at once. |
+| `truce` | `false` | Neutral ground: nobody starts a fight here, the player included (`fire` and `throw` are refused, and NPC targets are dropped on arrival). Good for traders that every faction visits. |
 
 ### Tags are the mechanism that replaced place names
 
@@ -675,6 +676,9 @@ holds no thresholds of its own.
 | `can_trade` | `true` | Whether it deals with traders at all. |
 | `can_use_items` | `true` | Whether it uses medicine. |
 | `loots_corpses` | `false` | Strips bodies at its node. |
+| `holds_ground` | from `balance.combat.npcs_hold_ground` | Stays and fights while its target is in the room. Retreating (below `survival.retreat_below_health`) and storms still win. |
+| `breaks_contact` | `true` | Whether badly wounded NPCs may bolt mid-fight (`break_contact_below_health`). Set `false` for creatures that fight to the death. |
+| `pursue_chance` | `0` | Chance to follow a player who runs from a fight with it, to the next place on the same map. Pursuers hold fire on the turn they arrive. |
 
 **`tether`** — how far it strays from home. Home is assigned at spawn: the
 nearest node its faction owns, else where it spawned.
@@ -991,7 +995,8 @@ range and is deliberately independent of it.
 | `hit_variance` | 0.25 | ±25% damage spread. |
 | `engage_chance` | 0.35 | Per-turn chance two hostiles at a node start shooting. |
 | `break_contact_below_health` | 30 | Below this, a mobile NPC may flee. |
-| `break_contact_chance` | 0.5 | Chance it does. Stationary roles never flee. |
+| `break_contact_chance` | 0.5 | Chance it does. Stationary roles, and roles with `breaks_contact: false`, never flee. |
+| `npcs_hold_ground` | false | NPCs stay and fight while their target is in the room, instead of carrying on with their goals mid-firefight. Roles can override it with `holds_ground`. The Hollow turns it on. |
 | `aggro_spreads_to_faction_at_node` | true | Shooting one angers his mates present. |
 | `corpse_bonus_table` | `corpse_bonus` | Extra loot added to every corpse. |
 | `first_contact_grace` | true | Hostiles who only just noticed the player hold fire that turn. |

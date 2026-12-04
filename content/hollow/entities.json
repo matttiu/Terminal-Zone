@@ -187,6 +187,7 @@
   },
   "roles": {
     "stalker": {
+      "breaks_contact": true, "pursue_chance": 0.3,
       "mobile": true,
       "loots_corpses": true,
       "avoid_hostile_owned_nodes": true,
@@ -196,9 +197,9 @@
         "return_chance_at_edge": 0.4
       },
       "survival": {
-        "retreat_below_health": 30,
+        "retreat_below_health": 10,
         "retreat_ticks": 3,
-        "seek_shelter_below_health": 50,
+        "seek_shelter_below_health": 40,
         "seek_shelter_above_rads": 2.0,
         "seek_shelter_chance": 0.9,
         "use_healing_below_health": 70,
@@ -256,6 +257,7 @@
       }
     },
     "guard": {
+      "breaks_contact": false, "pursue_chance": 0.0,
       "mobile": true,
       "avoid_hostile_owned_nodes": true,
       "avoid_hostile_crowd_size": 3,
@@ -265,7 +267,7 @@
         "strict": true
       },
       "survival": {
-        "retreat_below_health": 20,
+        "retreat_below_health": 8,
         "retreat_ticks": 2,
         "seek_shelter_below_health": 25,
         "seek_shelter_above_rads": 3.0,
@@ -293,6 +295,7 @@
       }
     },
     "patrol": {
+      "breaks_contact": true, "pursue_chance": 0.15,
       "mobile": true,
       "loots_corpses": true,
       "avoid_hostile_owned_nodes": false,
@@ -317,9 +320,9 @@
         "max_size": 3
       },
       "survival": {
-        "retreat_below_health": 25,
+        "retreat_below_health": 10,
         "retreat_ticks": 3,
-        "seek_shelter_below_health": 35,
+        "seek_shelter_below_health": 30,
         "seek_shelter_above_rads": 2.5,
         "seek_shelter_chance": 0.7,
         "use_healing_below_health": 65,
@@ -358,6 +361,7 @@
       }
     },
     "beast": {
+      "breaks_contact": false, "pursue_chance": 0.5,
       "mobile": true,
       "hostile_to_player_on_sight": true,
       "avoid_hostile_owned_nodes": false,
@@ -421,6 +425,7 @@
       }
     },
     "lurker": {
+      "breaks_contact": false, "pursue_chance": 0.25,
       "mobile": true,
       "hostile_to_player_on_sight": true,
       "avoid_hostile_owned_nodes": false,
@@ -906,7 +911,7 @@
       "name_generator": "runner",
       "faction": "runner",
       "role": "stalker",
-      "health": 100,
+      "health": 65,
       "dialogue": "runner_talk",
       "loadout": [
         {
@@ -953,7 +958,7 @@
       "display_type": "camp guard",
       "faction": "runner",
       "role": "guard",
-      "health": 115,
+      "health": 80,
       "dialogue": "runner_talk",
       "loadout": [
         {
@@ -988,7 +993,7 @@
       "display_type": "veteran",
       "faction": "runner",
       "role": "stalker",
-      "health": 120,
+      "health": 85,
       "dialogue": "runner_talk",
       "loadout": [
         {
@@ -1029,16 +1034,16 @@
       "name_generator": "jackal",
       "faction": "jackal",
       "role": "stalker",
-      "health": 90,
+      "health": 60,
       "dialogue": "jackal_shakedown",
       "loadout": [
         {
           "item": "service_pistol",
-          "chance": 0.6
+          "chance": 0.8
         },
         {
           "item": "coach_gun",
-          "chance": 0.4
+          "chance": 0.2
         },
         {
           "item": "pistol_ammo",
@@ -1068,7 +1073,7 @@
       "display_type": "Ledger guard",
       "faction": "ledger",
       "role": "guard",
-      "health": 120,
+      "health": 85,
       "dialogue": "runner_talk",
       "loadout": [
         {
@@ -1093,7 +1098,7 @@
       "display_type": "gunman",
       "faction": "jackal",
       "role": "stalker",
-      "health": 105,
+      "health": 60,
       "dialogue": "jackal_shakedown",
       "loadout": [
         {
@@ -1132,7 +1137,7 @@
       "display_type": "lookout",
       "faction": "jackal",
       "role": "guard",
-      "health": 95,
+      "health": 60,
       "dialogue": "jackal_shakedown",
       "loadout": [
         {
@@ -1154,7 +1159,7 @@
       "display_type": "trooper",
       "faction": "corps",
       "role": "patrol",
-      "health": 115,
+      "health": 80,
       "dialogue": "corps_checkpoint",
       "loadout": [
         {
@@ -1192,7 +1197,7 @@
       "display_type": "sentry",
       "faction": "corps",
       "role": "guard",
-      "health": 120,
+      "health": 85,
       "dialogue": "corps_checkpoint",
       "loadout": [
         {
@@ -1221,7 +1226,7 @@
       "display_type": "heavy trooper",
       "faction": "corps",
       "role": "patrol",
-      "health": 150,
+      "health": 105,
       "dialogue": "corps_checkpoint",
       "loadout": [
         {
@@ -1252,7 +1257,7 @@
       "display_type": "security",
       "faction": "meridian",
       "role": "guard",
-      "health": 125,
+      "health": 85,
       "dialogue": "meridian_talk",
       "loadout": [
         {
@@ -1290,7 +1295,7 @@
       "display_type": "operative",
       "faction": "meridian",
       "role": "patrol",
-      "health": 130,
+      "health": 90,
       "dialogue": "meridian_talk",
       "loadout": [
         {
@@ -1323,7 +1328,7 @@
       "display_type": "acolyte",
       "faction": "choir",
       "role": "stalker",
-      "health": 95,
+      "health": 60,
       "dialogue": "choir_talk",
       "loadout": [
         {
@@ -1362,7 +1367,7 @@
       "display_type": "zealot",
       "faction": "choir",
       "role": "patrol",
-      "health": 120,
+      "health": 80,
       "dialogue": "choir_talk",
       "loadout": [
         {

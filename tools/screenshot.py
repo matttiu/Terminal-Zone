@@ -2,7 +2,8 @@
 
     python -m tools.screenshot --size 120x36 "go 1" "map"
 
-Commands run in order; the screen after the last one is printed.
+Commands run in order; the screen after the last one is printed. An empty
+command ("") presses Enter, which turns the page of a long screen.
 """
 from __future__ import annotations
 
@@ -40,7 +41,10 @@ def screenshot(pack: str, commands: list[str], width: int = 120, height: int = 3
     frontend.game = game
     game.welcome()
     for command in commands:
-        game.execute(command)
+        if command == "":
+            game.view_page += 1  # like pressing Enter: next page of a long screen
+        else:
+            game.execute(command)
     console.export_text(clear=True)
     frontend.draw()
     return console.export_text(styles=color)

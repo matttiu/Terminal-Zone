@@ -79,6 +79,9 @@ class CombatRules:
     engage_chance: float = 0.35
     break_contact_below_health: int = 0
     break_contact_chance: float = 0.0
+    # Whether NPCs stay and fight while their target is in the room, instead of
+    # carrying on with their errands mid-firefight. Roles can override it.
+    npcs_hold_ground: bool = False
     aggro_spreads_to_faction_at_node: bool = True
     corpse_bonus_table: str | None = None
     # Hostiles that only just noticed the player hold fire for that tick, so
@@ -303,6 +306,7 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         engage_chance=s.get_number(combat_block, "engage_chance", combat_path, 0.35),
         break_contact_below_health=s.get_int(combat_block, "break_contact_below_health", combat_path, 0),
         break_contact_chance=s.get_number(combat_block, "break_contact_chance", combat_path, 0.0),
+        npcs_hold_ground=s.get_bool(combat_block, "npcs_hold_ground", combat_path, False),
         aggro_spreads_to_faction_at_node=s.get_bool(
             combat_block, "aggro_spreads_to_faction_at_node", combat_path, True
         ),

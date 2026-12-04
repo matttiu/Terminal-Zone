@@ -79,6 +79,8 @@ class SessionFrontend(Frontend):
                 game = session.continue_game()
             elif choice.key in ("new_standard", "new_hardcore"):
                 mode = "hardcore" if choice.key == "new_hardcore" else "standard"
+                if mode == "hardcore" and not self._confirm_new_hardcore():
+                    continue
                 presets = session.difficulty_menu()
                 difficulty = None
                 if len(presets) > 1:
@@ -87,11 +89,8 @@ class SessionFrontend(Frontend):
                         continue
                     difficulty = picked.key
                 game = session.new_game(mode, difficulty)
-            elif choice.key == "load":
-                entries = session.load_menu()
-                picked = self.choose(Text("LOAD", style="bold"), [option for option, _ in entries] + [_BACK])
-                if picked is not None and picked is not _BACK:
-                    game = session.load(entries[[o for o, _ in entries].index(picked)][1])
+            elif choice.key == "saves":
+                game = self._saves_menu()
             while game is not None and not self.quitting:
                 self.game = game
                 game.welcome()
@@ -112,6 +111,62 @@ class SessionFrontend(Frontend):
             if raw.isdigit() and 1 <= int(raw) <= len(options):
                 return options[int(raw) - 1]
             error = f"Type a number from 1 to {len(options)}."
+
+    def _confirm_new_hardcore(self) -> bool:
+        """A new hardcore run ends the old one for good, so ask first."""
+        current = self.session.hardcore_run()
+        if current is None:
+            return True
+        header = Group(
+            Text("NEW HARDCORE GAME", style="bold"),
+            Text(""),
+            Text("You already have a hardcore run going:", style="yellow"),
+            Text(f"  {current.place}, {current.clock}"),
+            Text("Starting a new one deletes it. There is only ever one hardcore life."),
+        )
+        picked = self.choose(header, [_KEEP_RUN, _END_RUN])
+        return picked is _END_RUN
+
+    def _saves_menu(self):
+        """List saves; load one, or delete one after typing its name."""
+        session = self.session
+        while not self.quitting:
+            entries = session.load_menu()
+            if not entries:
+                return None
+            options = [option for option, _ in entries]
+            picked = self.choose(Text("SAVES", style="bold"), options + [_BACK])
+            if picked is None or picked is _BACK:
+                return None
+            path = entries[options.index(picked)][1]
+            action = self.choose(
+                Group(Text(picked.label, style="bold"), Text(picked.detail, style="dim")),
+                [_LOAD, _DELETE, _BACK],
+            )
+            if action is _LOAD:
+                return session.load(path)
+            if action is _DELETE:
+                typed = self.ask(
+                    Group(
+                        Text(f"DELETE '{picked.label}'?", style="bold red"),
+                        Text(picked.detail, style="dim"),
+                        Text(""),
+                        Text("This can't be undone."),
+                    ),
+                    f"Type the save's name ({picked.label}) to delete it, or press Enter to keep it.",
+                )
+                if typed is not None and typed.strip().lower() == picked.label.lower():
+                    session.delete(path)
+        return None
+
+    def ask(self, header: RenderableType, question: str) -> str | None:
+        """Show a header and a question; return what the player typed."""
+        self.screen(header, [], question)
+        try:
+            return self.reader.read("> ")
+        except (EOFError, KeyboardInterrupt):
+            self.quitting = True
+            return None
 
     def after_game(self, game: "Game"):
         """The screen after a run stops; returns a game to play next, or None."""
@@ -160,6 +215,10 @@ class _Choice:
 
 
 _BACK = _Choice("back", "Back")
+_LOAD = _Choice("load", "Load")
+_DELETE = _Choice("delete", "Delete")
+_KEEP_RUN = _Choice("keep", "Keep my hardcore run")
+_END_RUN = _Choice("end", "Delete it and start over")
 _CONTINUE = _Choice("continue", "Continue")
 
 
@@ -235,6 +294,7 @@ class PlainFrontend(SessionFrontend):
     def __init__(self, console: Console | None = None) -> None:
         self.console = console or Console(highlight=False)
         self.unicode = _supports_unicode(self.console)
+        self.pages = 1
 
     def on_say(self, text: Text) -> None:
         self.console.print(text)
@@ -301,6 +361,9 @@ class ScreenFrontend(SessionFrontend):
             except (EOFError, KeyboardInterrupt):
                 self.quitting = True
                 break
+            if not raw.strip():
+                game.view_page += 1  # Enter alone turns the page of a long screen
+                continue
             game.execute(raw)
 
     def farewell(self) -> None:
@@ -328,16 +391,45 @@ class ScreenFrontend(SessionFrontend):
 
         view, title, full = game.current_view()
         if full:
-            root["body"].update(Panel(view(width - 4, body_height - 2), title=title, title_align="left", border_style="grey50"))
+            content, title = self._paged(view, title, width - 4, body_height - 2)
+            root["body"].update(Panel(content, title=title, title_align="left", border_style="grey50"))
         else:
             map_width = max(30, min(60, int(width * 0.42)))
             root["body"].split_row(Layout(name="map", size=map_width), Layout(name="main"))
             minimap = game.render.minimap(game.engine.zone, game.player, game.engine, map_width - 2, body_height - 2)
             root["body"]["map"].update(Panel(minimap, title=game.engine.zone.name, title_align="left", border_style="grey50", padding=0))
-            root["body"]["main"].update(Panel(view(width - map_width - 4, body_height - 2), title=title, title_align="left", border_style="grey50"))
+            content, title = self._paged(view, title, width - map_width - 4, body_height - 2)
+            root["body"]["main"].update(Panel(content, title=title, title_align="left", border_style="grey50"))
 
         self.console.clear()
         self.console.print(root, height=height)
+
+    def _paged(self, view, title: str, width: int, height: int):
+        """Fit a screen into the panel: one page at a time, never cropped.
+
+        Returns the renderable to show and the panel title (with "2/3" when
+        the screen has more than one page). Enter on an empty line turns the
+        page; any real command goes back to the first.
+        """
+        renderable = view(width, height)
+        options = self.console.options.update(width=width, height=None)
+        lines = self.console.render_lines(renderable, options, pad=False, new_lines=False)
+        self.pages = 1
+        if len(lines) <= height or height < 3:
+            return renderable, title
+        per_page = height - 1
+        self.pages = math.ceil(len(lines) / per_page)
+        page = self.game.view_page % self.pages
+        chunk = lines[page * per_page:(page + 1) * per_page]
+        arrow = "▼" if self.unicode else "v"
+        last = page == self.pages - 1
+        if width >= 50:
+            more = "press Enter to go back to the start" if last else "press Enter for more"
+        else:
+            more = "Enter: back to start" if last else "Enter: more"
+        footer = Text(f"{arrow} {more}  ({page + 1}/{self.pages})", style="bold yellow",
+                      no_wrap=True, overflow="ellipsis")
+        return Group(_Lines(chunk), footer), f"{title} {page + 1}/{self.pages}"
 
     def _log_panel(self, width: int, height: int) -> Panel:
         game = self.game
@@ -355,6 +447,20 @@ class ScreenFrontend(SessionFrontend):
         picked.reverse()
         body = Text("\n").join(picked) if picked else Text("")
         return Panel(body, border_style="grey37", padding=(0, 1))
+
+
+class _Lines:
+    """Pre-rendered lines, so one page of a long screen can be shown as-is."""
+
+    def __init__(self, lines) -> None:
+        self.lines = lines
+
+    def __rich_console__(self, console, options):
+        from rich.segment import Segment
+
+        for line in self.lines:
+            yield from line
+            yield Segment.line()
 
 
 def choose_frontend(plain: bool = False, ascii_only: bool = False) -> Frontend:

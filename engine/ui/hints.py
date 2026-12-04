@@ -26,9 +26,16 @@ def _givers_here(game: "Game") -> list:
 HINTS: list[tuple[str, Callable[["Game"], bool], Callable[["Game"], str]]] = [
     ("jobs", lambda g: bool(_givers_here(g)),
      lambda g: f"{_givers_here(g)[0].name} has work. Type 'jobs' to see it; 'journal' tracks what you've taken."),
+    ("gear", lambda g: not g.in_combat() and (
+        "jobs" in g.engine.__dict__.get("hints_seen", set()) or g.engine.turn >= 3),
+     lambda g: "Your gear: 'i' lists it, 'equip' and 'wear' put things on, 'use' eats or bandages, "
+               "'x 3' shows an item's stats. 'help' lists every command."),
     ("fight", lambda g: g.in_combat(),
      lambda g: "Hostiles! 'cover' makes you harder to hit until you move, 'aim' steadies your next shot, 'fire' shoots. "
                "Running with 'go' gives them a shot at your back."),
+    ("track", lambda g: g.engine.jobs.guidance(g.engine) is not None,
+     lambda g: f"{g.render.glyphs.objective} marks the way to your job on the map and in the exits list. "
+               "'journal' says what is left; 'track' picks which job to follow."),
     ("trader", lambda g: bool(g.engine.traders_at(g.player.location)) and not g.in_combat(),
      lambda g: "A trader. 'trade' opens their shelf; 'buy 2' and 'sell 3' use the numbers on it. Their cash is limited."),
     ("corpse", lambda g: bool(g.player.location.corpses) and not g.in_combat(),

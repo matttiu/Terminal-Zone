@@ -145,6 +145,41 @@ class Content:
                 return gateway
         return next(iter(destination.locations.values()), None)
 
+    def route(self, start: Location, goal: Location) -> list[Location] | None:
+        """The shortest walk from one place to another, across borders.
+
+        Uses the same moves the player has: links to neighbours, and a
+        gateway's crossing to the other map. Returns every place on the way,
+        start and goal included, or None if the goal can't be reached.
+        """
+        from collections import deque
+
+        def key(location: Location) -> tuple[str, str]:
+            return (location.map_id, location.id)
+
+        if key(start) == key(goal):
+            return [start]
+        came_from: dict[tuple[str, str], Location | None] = {key(start): None}
+        queue = deque([start])
+        while queue:
+            here = queue.popleft()
+            steps = list(here.neighbor_list())
+            if here.is_gateway:
+                across = self.resolve_transition(here)
+                if across is not None:
+                    steps.append(across)
+            for step in steps:
+                if key(step) in came_from:
+                    continue
+                came_from[key(step)] = here
+                if key(step) == key(goal):
+                    path = [step]
+                    while came_from[key(path[-1])] is not None:
+                        path.append(came_from[key(path[-1])])
+                    return path[::-1]
+                queue.append(step)
+        return None
+
     def describe(self) -> str:
         """A one-line summary used by the loader CLI and startup banner."""
         return (
