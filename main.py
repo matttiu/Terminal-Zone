@@ -20,7 +20,9 @@ from engine.content import loader
 from engine.errors import ContentError, ZoneError
 from engine.log import configure
 
-DEFAULT_PACK = "content/hollow"
+# Resolved from this file, not the working directory, so the installed
+# ``terminal-zone`` command finds the shipped world from anywhere.
+DEFAULT_PACK = str(Path(__file__).resolve().parent / "content" / "hollow")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -30,7 +32,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--content", default=DEFAULT_PACK,
-        help=f"content pack directory (default: {DEFAULT_PACK})",
+        help="content pack directory (default: the shipped world, content/hollow)",
     )
     parser.add_argument(
         "--seed", type=int, default=None,
@@ -51,6 +53,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--ascii", action="store_true",
         help="draw with plain ASCII characters only (for limited terminals)",
+    )
+    parser.add_argument(
+        "--new-pack", metavar="DIR", default=None,
+        help="write a small working mod at DIR, built on --content, and exit",
     )
     parser.add_argument("--version", action="version", version=f"Terminal Zone {__version__}")
     return parser.parse_args(argv)
@@ -111,6 +117,17 @@ def main(argv: list[str] | None = None) -> int:
     configure()
 
     pack = Path(args.content)
+    if args.new_pack:
+        from engine.scaffold import create_pack
+
+        try:
+            target = create_pack(Path(args.new_pack), pack)
+        except ContentError as error:
+            print(f"Could not create the pack:\n  {error}", file=sys.stderr)
+            return 2
+        print(f"Created {target}. Play it:  python main.py --content {target.as_posix()}")
+        return 0
+
     try:
         content = loader.load(pack)
     except ContentError as error:
@@ -125,7 +142,10 @@ def main(argv: list[str] | None = None) -> int:
     from engine.ui.frontend import choose_frontend
     from engine.ui.session import Session
 
-    frontend = choose_frontend(plain=args.plain, ascii_only=args.ascii)
+    from engine import settings
+
+    prefs = settings.load()
+    frontend = choose_frontend(plain=args.plain or prefs["plain"], ascii_only=args.ascii or prefs["ascii"])
     try:
         frontend.run(Session(content, args.seed, frontend))
     except ZoneError as error:

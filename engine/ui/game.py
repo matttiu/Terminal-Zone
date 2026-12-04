@@ -69,12 +69,13 @@ class Game:
         frontend: Frontend | None = None,
         engine: SimulationEngine | None = None,
         mode: str = "standard",
+        difficulty: str | None = None,
     ) -> None:
         self.content = content
         self.log_file = get_log()
         self.frontend = frontend or RecordingFrontend()
         if engine is None:
-            engine = SimulationEngine(content, seed=seed)
+            engine = SimulationEngine(content, seed=seed, difficulty=difficulty)
             engine.start()
         self.engine = engine
         self.player = engine.player
@@ -165,7 +166,7 @@ class Game:
             return self._overlay
         if self.trading_with is not None:
             trader = self.trading_with
-            return (lambda w, h: self.render.trade(trader, self.player, w)), "trade", False
+            return (lambda w, h: self.render.trade(trader, self.player, w, self.engine.buy_price)), "trade", False
         return self.location_view, "here", False
 
     def location_view(self, width: int = 0, height: int = 0) -> RenderableType:
@@ -176,6 +177,7 @@ class Game:
             self.warn(f"content warning: {warning}")
         self.say(self.palette.faint("Type 'help' for commands. Numbers work as targets: 'go 1', 'fire 2'."))
         self.show(self.location_view)
+        self._offer_hints()
 
     # --- what is around ---
     def present(self) -> list[Npc]:
@@ -232,7 +234,7 @@ class Game:
             self.say(
                 p.hostile(f"{npc.display_name}"), " ",
                 p.faction(npc.faction, f"[{self.content.factions.name_of(npc.faction)}]"),
-                p.hostile(" spots you and takes aim!"),
+                p.hostile(" spots you and takes aim!" if npc.equipped_weapon is not None else " spots you and gathers itself to charge!"),
             )
         for attack in report.attacks_on_player:
             name = attack.attacker.display_name
@@ -472,7 +474,7 @@ class Game:
                 self.warn("Not now - there is shooting.")
                 return
             self.trading_with = conversation.npc
-            self.show(lambda w, h: self.render.trade(conversation.npc, self.player, w), "trade")
+            self.show(lambda w, h: self.render.trade(conversation.npc, self.player, w, self.engine.buy_price), "trade")
             return
         if outcome.start_fight:
             npc = conversation.npc
@@ -507,6 +509,7 @@ class Game:
         if self.conversation is not None:
             self.echo(raw)
             self._handle_conversation_input(raw)
+            self._offer_hints()
             return
 
         confirm = self.pending_confirm
@@ -528,6 +531,13 @@ class Game:
             command.handler(self, argument.strip())
         except CommandError as error:
             self.warn(str(error))
+        self._offer_hints()
+
+    def _offer_hints(self) -> None:
+        from .hints import check
+
+        for tip in check(self):
+            self.say(self.palette.info("Tip: ") + Text(tip, style="italic"))
 
     def confirm(self, message: str) -> bool:
         """True when the current command was asked for and then repeated verbatim."""

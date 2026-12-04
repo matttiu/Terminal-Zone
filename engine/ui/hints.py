@@ -1,0 +1,79 @@
+"""One-time tips, shown the first time the situation they explain comes up.
+
+Each hint is a test against the game and a line of advice. Once shown it is
+remembered in the engine (so a loaded save does not repeat itself), and the
+whole system can be switched off with ``hints off``.
+
+The wording is generic on purpose: it names commands and mechanics, never a
+particular pack's items or places.
+"""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Callable
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .game import Game
+
+
+def _has_effect(game: "Game", op: str) -> bool:
+    return any(e.op == op for item in game.player.inventory for e in item.definition.effects)
+
+
+def _givers_here(game: "Game") -> list:
+    return [n for n in game.present() if n.template.jobs and not game.engine.is_hostile_to_player(n)]
+
+
+HINTS: list[tuple[str, Callable[["Game"], bool], Callable[["Game"], str]]] = [
+    ("jobs", lambda g: bool(_givers_here(g)),
+     lambda g: f"{_givers_here(g)[0].name} has work. Type 'jobs' to see it; 'journal' tracks what you've taken."),
+    ("fight", lambda g: g.in_combat(),
+     lambda g: "Hostiles! 'cover' makes you harder to hit until you move, 'aim' steadies your next shot, 'fire' shoots. "
+               "Running with 'go' gives them a shot at your back."),
+    ("trader", lambda g: bool(g.engine.traders_at(g.player.location)) and not g.in_combat(),
+     lambda g: "A trader. 'trade' opens their shelf; 'buy 2' and 'sell 3' use the numbers on it. Their cash is limited."),
+    ("corpse", lambda g: bool(g.player.location.corpses) and not g.in_combat(),
+     lambda g: "There are bodies here. 'loot' strips one, 'loot all' takes everything."),
+    ("anomaly", lambda g: g.player.location.anomaly_risk > 0,
+     lambda g: "The air feels wrong here. 'bolt' tests the ground for anomalies, for free."),
+    ("storm", lambda g: g.engine.storm_phase == "warning",
+     lambda g: "A storm is coming - see the countdown in the header. Get to a shelter (marked on the map) or underground before it breaks."),
+    ("bleeding", lambda g: g.player.bleeding > 0,
+     lambda g: "You're bleeding and will keep losing health. " + (
+         "'use' something that stops bleeding." if _has_effect(g, "stop_bleeding") else "Find something that stops bleeding, fast.")),
+    ("radiation", lambda g: g.player.rads >= g.content.balance.survival.rad_sickness_threshold * 0.4,
+     lambda g: "Radiation is building up in you. Past the threshold it hurts every turn. Leave, wear protection, "
+               "or 'use' something that clears it."),
+    ("hunger", lambda g: g.content.balance.survival.hunger_per_turn > 0 and g.player.hunger >= 50,
+     lambda g: "You're getting hungry. 'use' some food before it starts to hurt."),
+    ("fatigue", lambda g: g.content.balance.survival.fatigue_per_turn > 0 and g.player.fatigue >= 60,
+     lambda g: "You're tired; your aim will suffer. 'sleep' in a shelter to recover."),
+    ("relics", lambda g: bool(g.player.location.artifacts) and any(i.definition.detector for i in g.player.inventory),
+     lambda g: "Your detector is twitching. 'scan' to search this place for something valuable."),
+    ("belt", lambda g: g.content.balance.survival.belt_slots > 0 and any(
+        i.definition.passive and i not in g.player.belt_items() for i in g.player.inventory),
+     lambda g: "You carry something that works passively. 'wear' it to put it on your belt; 'examine' it first."),
+]
+
+
+def check(game: "Game") -> list[str]:
+    """Return any hints that just became relevant, marking them shown."""
+    from .. import settings
+
+    if not game.running or game.conversation is not None:
+        return []
+    if not settings.get("hints"):
+        return []
+    seen = game.engine.__dict__.setdefault("hints_seen", set())
+    fresh = []
+    for key, applies, text in HINTS:
+        if key in seen:
+            continue
+        try:
+            relevant = applies(game)
+        except (AttributeError, IndexError, ValueError):
+            relevant = False
+        if relevant:
+            seen.add(key)
+            fresh.append(text(game))
+            break  # one tip at a time is plenty
+    return fresh

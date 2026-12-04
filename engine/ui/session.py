@@ -61,8 +61,16 @@ class Session:
         return options
 
     # --- starting ---
-    def new_game(self, mode: str) -> Game:
-        game = Game(self.content, seed=self.seed, frontend=self.frontend, mode=mode)
+    def difficulty_menu(self) -> list[MenuOption]:
+        presets = self.content.balance.difficulties
+        default = self.content.balance.default_difficulty
+        return [
+            MenuOption(p.id, p.name + ("  (recommended)" if p is default and len(presets) > 1 else ""), p.description)
+            for p in presets
+        ]
+
+    def new_game(self, mode: str, difficulty: str | None = None) -> Game:
+        game = Game(self.content, seed=self.seed, frontend=self.frontend, mode=mode, difficulty=difficulty)
         if mode == HARDCORE:
             # A new hardcore run replaces any old one; there is only ever one life.
             save.delete_save("hardcore")

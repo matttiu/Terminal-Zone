@@ -420,7 +420,7 @@ def command_talk(game: "Game", argument: str) -> None:
 def command_trade(game: "Game", argument: str) -> None:
     trader = game.trader_here()
     game.trading_with = trader
-    game.show(lambda w, h: game.render.trade(trader, game.player, w), "trade")
+    game.show(lambda w, h: game.render.trade(trader, game.player, w, game.engine.buy_price), "trade")
 
 
 def _split_quantity(argument: str) -> tuple[str, int]:
@@ -460,7 +460,7 @@ def command_buy(game: "Game", argument: str) -> None:
     item = batch[0]
 
     quantity = min(wanted, item.count) if item.definition.stackable else 1
-    price = economy.buy_price(item.definition.value) * quantity
+    price = game.engine.buy_price(item.definition.value) * quantity
     if game.player.money < price:
         raise CommandError(f"That costs {price} {economy.currency_name}; you have {game.player.money}.")
 
@@ -723,6 +723,17 @@ def command_abandon(game: "Game", argument: str) -> None:
     game.say(f"You give up on {job.title}.")
 
 
+def command_hints(game: "Game", argument: str) -> None:
+    from .. import settings
+
+    choice = argument.strip().lower()
+    if choice not in ("on", "off"):
+        state = "on" if settings.get("hints") else "off"
+        raise CommandError(f"Hints are {state}. 'hints on' or 'hints off'.")
+    settings.put("hints", choice == "on")
+    game.say(f"Hints {choice}.")
+
+
 def command_save(game: "Game", argument: str) -> None:
     from .. import save
 
@@ -798,5 +809,6 @@ def build_commands() -> list["Command"]:
 
         C(("help", "?", "h"), "", "This list.", command_help, "system"),
         C(("save",), "[slot]", "Save the game (standard mode).", command_save, "system"),
+        C(("hints",), "on|off", "Turn the one-time tips on or off.", command_hints, "system"),
         C(("quit", "exit", "q"), "", "Leave the Zone.", command_quit, "system"),
     ]

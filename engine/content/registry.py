@@ -53,6 +53,8 @@ class Content:
     source: str = ""
     warnings: tuple[str, ...] = field(default_factory=tuple)
     jobs: Mapping[str, JobTemplate] = field(default_factory=dict)
+    name: str = ""
+    description: str = ""
 
     # --- items ---
     def item_def(self, item_id: str) -> ItemDef:

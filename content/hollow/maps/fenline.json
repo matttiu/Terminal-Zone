@@ -5,7 +5,7 @@
   "population": {
     "quotas": {
       "runner_scav": 6,
-      "jackal_thug": 4,
+      "jackal_thug": 3,
       "corps_trooper": 2
     },
     "spawn_tags": [

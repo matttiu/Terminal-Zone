@@ -84,6 +84,10 @@ class _RawPack:
         self.jobs: list = []
         self.start: dict = {}
         self.pack_ids: list[str] = []
+        # The name and description of the pack the player asked for (the last
+        # one absorbed, since dependencies load first).
+        self.name = ""
+        self.description = ""
 
 
 def _resolve_files(pack_dir: Path, patterns: Iterable[str], section: str) -> list[Path]:
@@ -183,6 +187,8 @@ def _absorb_pack(pack_dir: Path, raw: _RawPack, seen: set[str], root: Path) -> N
     if "start" in manifest:
         raw.start = _deep_merge(dict(raw.start), s.get_dict(manifest, "start", str(manifest_path)))
     raw.pack_ids.append(pack_id)
+    raw.name = s.get_str(manifest, "name", str(manifest_path), pack_id)
+    raw.description = s.get_str(manifest, "description", str(manifest_path), "")
 
 
 def _parse_start(raw: Mapping, content_path: str) -> StartConfig:
@@ -497,6 +503,8 @@ def load(pack_path: str | Path, root: str | Path | None = None) -> Content:
         start=_parse_start(raw.start, f"{source}/manifest.json"),
         source=source,
         jobs=parse_jobs({"jobs": raw.jobs}, f"{source}/jobs.json"),
+        name=raw.name,
+        description=raw.description,
     )
     content.warnings = tuple(_cross_validate(content))
     return content

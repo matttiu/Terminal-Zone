@@ -120,21 +120,21 @@ def apply_bleeding(actor: Actor, rules: SurvivalRules, rng: Rng, report: Environ
         report.bleed_stopped = True
 
 
-def apply_needs(actor: Actor, rules: SurvivalRules, report: EnvironmentReport) -> None:
+def apply_needs(actor: Actor, rules: SurvivalRules, report: EnvironmentReport, scale: float = 1.0) -> None:
     """Hunger and fatigue. Only applied to the player; NPCs are not simulated eating."""
     if rules.hunger_per_turn > 0:
-        actor.hunger = min(100.0, actor.hunger + rules.hunger_per_turn)
+        actor.hunger = min(100.0, actor.hunger + rules.hunger_per_turn * scale)
         if actor.hunger >= rules.starving_at:
             report.hungry = True
             actor.health -= rules.starvation_damage
             report.starvation_damage = rules.starvation_damage
     if rules.fatigue_per_turn > 0:
-        actor.fatigue = min(100.0, actor.fatigue + rules.fatigue_per_turn)
+        actor.fatigue = min(100.0, actor.fatigue + rules.fatigue_per_turn * scale)
         report.exhausted = actor.fatigue >= rules.exhausted_at
 
 
 def step_environment(
-    actor: Actor, rules: SurvivalRules, rng: Rng, needs: bool = False
+    actor: Actor, rules: SurvivalRules, rng: Rng, needs: bool = False, needs_scale: float = 1.0
 ) -> EnvironmentReport:
     """Full per-turn environmental pass for one actor."""
     report = apply_radiation(actor, rules)
@@ -144,5 +144,5 @@ def step_environment(
     report.anomaly_avoided = anomaly.anomaly_avoided
     apply_bleeding(actor, rules, rng, report)
     if needs:
-        apply_needs(actor, rules, report)
+        apply_needs(actor, rules, report, needs_scale)
     return report

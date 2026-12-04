@@ -46,4 +46,9 @@ python -m pytest                           the suite, including the crash bot
 python main.py --validate                  content still resolves
 python main.py --simulate 500 --seed 1     A-Life is stable over time
 python main.py --content content/dark_valley --validate   layering still works
+python -m tools.survivor --games 20        balance: a careful bot should mostly live
 ```
+
+The default world is `content/hollow`; `content/core` is the small classic
+prototype. New systems must default to off so older packs play unchanged.
+Player, modding and engine docs live in `docs/`; update them with the change.

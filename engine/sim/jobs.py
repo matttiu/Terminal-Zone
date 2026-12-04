@@ -125,7 +125,7 @@ class JobBoard:
             giver_name=giver.name,
             giver_faction=giver.faction,
             map_id=giver.map_id,
-            reward=rng.randint(*template.reward),
+            reward=round(rng.randint(*template.reward) * engine.difficulty.rewards),
             title=template.title,
             text=template.text,
         )

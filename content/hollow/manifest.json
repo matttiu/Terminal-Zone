@@ -29,7 +29,8 @@
       {"item": "pistol_ammo", "count": 30},
       {"item": "respirator"},
       {"item": "work_jacket"},
-      {"item": "field_dressing", "count": 2},
+      {"item": "field_dressing", "count": 3},
+      {"item": "trauma_kit"},
       {"item": "hardtack", "count": 2},
       {"item": "tick_counter"}
     ]

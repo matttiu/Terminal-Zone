@@ -42,8 +42,10 @@ class TickReport:
 class SimulationEngine:
     """Owns the world state and advances it."""
 
-    def __init__(self, content: Content, seed: int | None = None) -> None:
+    def __init__(self, content: Content, seed: int | None = None, difficulty: str | None = None) -> None:
         self.content = content
+        # Which balance.difficulties preset this run uses; kept in saves.
+        self.difficulty_id = difficulty
         self.rng = Rng(seed)
         self.balance = content.balance
         self.log = get_log()
@@ -291,15 +293,33 @@ class SimulationEngine:
         if isinstance(killer, Player):
             killer.kills += 1
 
+    def buy_price(self, value: int) -> int:
+        """What a trader charges the player, after the difficulty preset."""
+        return max(1, round(self.balance.economy.buy_price(value) * self.difficulty.prices)) if value > 0 else 0
+
+    @property
+    def difficulty(self):
+        return self.balance.difficulty(getattr(self, "difficulty_id", None))
+
     def attack(self, attacker: Actor, defender: Actor) -> AttackResult:
         """The one way anybody attacks anybody: darkness, fatigue, wounds, armour."""
         rules = self.balance
         modifier = 0.0
+        against_player = defender is self.player
+        if against_player:
+            modifier += self.difficulty.enemy_accuracy
+            health_before = defender.health
         if self.is_night:
             modifier -= rules.combat.night_accuracy_penalty
         if rules.survival.fatigue_per_turn > 0 and attacker.fatigue >= rules.survival.exhausted_at:
             modifier -= rules.survival.exhausted_accuracy_penalty
         result = resolve_attack(attacker, defender, rules.combat, self.rng, modifier)
+        scale = self.difficulty.damage_taken
+        if against_player and result.damage and scale != 1.0:
+            scaled = max(1, round(result.damage * scale))
+            defender.health = health_before - scaled
+            result.damage = scaled
+            result.killed = not defender.alive
         if (
             result.landed and defender.alive
             and rules.survival.bleed_chance > 0
@@ -392,7 +412,7 @@ class SimulationEngine:
         if self.player is not None:
             self.player.turns_survived += 1
             report.player_environment = environment.step_environment(
-                self.player, rules.survival, self.rng, needs=True
+                self.player, rules.survival, self.rng, needs=True, needs_scale=self.difficulty.needs
             )
             self._apply_belt(report)
             if self.storm_phase == ACTIVE and not self.player.location.storm_proof:

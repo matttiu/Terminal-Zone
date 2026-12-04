@@ -445,6 +445,8 @@ class Renderer:
             nxt = f"  (next: {upcoming.name} at {upcoming.renown})" if upcoming else ""
             rows.add_row("rank", Text(f"{rank.name}{nxt}"))
         rows.add_row("renown", Text(str(player.renown)))
+        if len(self.content.balance.difficulties) > 1:
+            rows.add_row("difficulty", Text(engine.difficulty.name))
         rows.add_row("kills", Text(str(player.kills)))
         rows.add_row("survived", Text(f"{player.turns_survived} turns"))
         visited = len(player.visited)
@@ -495,7 +497,8 @@ class Renderer:
             return Group(head, Text(""), p.faint("Static. Nothing on this frequency."))
         return Group(head, Text(""), body)
 
-    def trade(self, trader: Npc, player: Player, width: int = 100) -> RenderableType:
+    def trade(self, trader: Npc, player: Player, width: int = 100, buy_price=None) -> RenderableType:
+        buy_price = buy_price or self.economy.buy_price
         p = self.palette
         currency = self.economy.currency_name
         head = join(
@@ -509,7 +512,7 @@ class Renderer:
         stock.add_column("qty", justify="right", style="dim")
         for index, batch in enumerate(group_items(trader.stock), start=1):
             first = batch[0]
-            price = self.economy.buy_price(first.definition.value)
+            price = buy_price(first.definition.value)
             qty = sum(item.count for item in batch)
             style = "" if player.money >= price else "dim"
             stock.add_row(str(index), Text(first.name, style=style), Text(f"{price}", style=style), str(qty))

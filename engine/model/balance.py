@@ -179,6 +179,23 @@ class Rank:
 
 
 @dataclass(frozen=True)
+class Difficulty:
+    """A preset the player picks at new game. Everything is relative to 1.0."""
+
+    id: str = "normal"
+    name: str = "Normal"
+    description: str = ""
+    damage_taken: float = 1.0     # multiplies damage the player takes from attacks
+    enemy_accuracy: float = 0.0   # added to the chance of hitting the player
+    needs: float = 1.0            # multiplies hunger and fatigue gain
+    prices: float = 1.0           # multiplies what traders charge
+    rewards: float = 1.0          # multiplies job rewards
+
+
+NORMAL = Difficulty()
+
+
+@dataclass(frozen=True)
 class ProgressionRules:
     ranks: tuple[Rank, ...] = ()
 
@@ -209,6 +226,17 @@ class Balance:
     ui: UiRules = field(default_factory=UiRules)
     storms: StormRules = field(default_factory=StormRules)
     progression: ProgressionRules = field(default_factory=ProgressionRules)
+    difficulties: tuple[Difficulty, ...] = (NORMAL,)
+
+    def difficulty(self, difficulty_id: str | None) -> Difficulty:
+        for preset in self.difficulties:
+            if preset.id == difficulty_id:
+                return preset
+        return self.default_difficulty
+
+    @property
+    def default_difficulty(self) -> Difficulty:
+        return next((d for d in self.difficulties if d.id == "normal"), self.difficulties[0])
 
     @property
     def has_clock(self) -> bool:
@@ -366,6 +394,22 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         ))
     progression = ProgressionRules(ranks=tuple(sorted(ranks, key=lambda r: r.renown)))
 
+    difficulties = []
+    for index, entry in enumerate(s.get_list(raw, "difficulties", path)):
+        preset_path = s.sub(s.sub(path, "difficulties"), index)
+        entry = s.obj(entry, preset_path)
+        preset_id = s.get_id(entry, "id", preset_path)
+        difficulties.append(Difficulty(
+            id=preset_id,
+            name=s.get_str(entry, "name", preset_path, preset_id.title()),
+            description=s.get_str(entry, "description", preset_path, ""),
+            damage_taken=s.get_number(entry, "damage_taken", preset_path, 1.0),
+            enemy_accuracy=s.get_number(entry, "enemy_accuracy", preset_path, 0.0),
+            needs=s.get_number(entry, "needs", preset_path, 1.0),
+            prices=s.get_number(entry, "prices", preset_path, 1.0),
+            rewards=s.get_number(entry, "rewards", preset_path, 1.0),
+        ))
+
     return Balance(
         storms=storms,
         progression=progression,
@@ -376,4 +420,5 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         population=population,
         pda=pda,
         ui=ui,
+        difficulties=tuple(difficulties) or (NORMAL,),
     )

@@ -69,16 +69,24 @@ class SessionFrontend(Frontend):
         title = session.content.balance.ui.title
         while not self.quitting:
             options = session.main_menu()
-            choice = self.choose(self.render.title(title, session.content.describe(), self.console.width), options)
+            content = session.content
+            subtitle = content.name + (f" - {content.description}" if content.description else "")
+            choice = self.choose(self.render.title(title, subtitle or content.describe(), self.console.width), options)
             if choice is None or choice.key == "quit":
                 break
             game = None
             if choice.key == "continue":
                 game = session.continue_game()
-            elif choice.key == "new_standard":
-                game = session.new_game("standard")
-            elif choice.key == "new_hardcore":
-                game = session.new_game("hardcore")
+            elif choice.key in ("new_standard", "new_hardcore"):
+                mode = "hardcore" if choice.key == "new_hardcore" else "standard"
+                presets = session.difficulty_menu()
+                difficulty = None
+                if len(presets) > 1:
+                    picked = self.choose(Text("DIFFICULTY", style="bold"), presets + [_BACK])
+                    if picked is None or picked is _BACK:
+                        continue
+                    difficulty = picked.key
+                game = session.new_game(mode, difficulty)
             elif choice.key == "load":
                 entries = session.load_menu()
                 picked = self.choose(Text("LOAD", style="bold"), [option for option, _ in entries] + [_BACK])

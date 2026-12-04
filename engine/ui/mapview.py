@@ -113,6 +113,13 @@ class _Canvas:
             if style:
                 self.mask_style[row][col] = style
 
+    def blank(self, row: int, first: int, last: int) -> None:
+        """Clear a stretch of a row: no box text and no track."""
+        for c in range(max(0, first), min(self.width, last + 1)):
+            if 0 <= row < self.height:
+                self.cells[row][c] = (" ", "")
+                self.masks[row][c] = 0
+
     def put(self, row: int, col: int, text: str, style: str) -> None:
         for offset, char in enumerate(text):
             c = col + offset
@@ -195,7 +202,25 @@ class MapView:
             top = -((height - canvas.height) // 2)
         if canvas.width <= width:
             left = -((width - canvas.width) // 2)
+        else:
+            self._trim_edges(canvas, boxes, left, width)
         return canvas.to_text(self.glyphs, top, left, height, width)
+
+    def _trim_edges(self, canvas: "_Canvas", boxes: dict, left: int, width: int) -> None:
+        """Replace boxes the window would cut in half with an arrow at the edge.
+
+        Half a name ("[Old Highw") reads as a glitch; an arrow reads as "the
+        map goes on this way".
+        """
+        right = left + width - 1
+        more_left, more_right = ("‹", "›") if self.glyphs is UNICODE else ("<", ">")
+        for box in boxes.values():
+            if box.left < left <= box.right:
+                canvas.blank(box.row, box.left, box.right)
+                canvas.put(box.row, left, more_left, "grey50")
+            elif box.left <= right < box.right:
+                canvas.blank(box.row, box.left, box.right)
+                canvas.put(box.row, right, more_right, "grey50")
 
     def size(self, zone: ZoneMap, known: set[str], label_width: int = 16) -> tuple[int, int]:
         """Width and height of the fully drawn map, for sizing a full-screen view."""

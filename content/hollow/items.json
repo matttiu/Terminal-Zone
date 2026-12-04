@@ -74,7 +74,7 @@
       "value": 220,
       "description": "Two barrels, sawn short. Wonderful in a doorway, useless across a field.",
       "weapon": {
-        "damage": 38,
+        "damage": 32,
         "ammo": "shells",
         "magazine": 2,
         "loaded": 2,
@@ -89,7 +89,7 @@
       "value": 420,
       "description": "Farm gun turned war gun. Six shells and a sound everyone recognises.",
       "weapon": {
-        "damage": 34,
+        "damage": 29,
         "ammo": "shells",
         "magazine": 6,
         "loaded": 6,
