@@ -78,7 +78,10 @@ class Brain:
             npc.retreat_ticks = survival.retreat_ticks
             npc.clear_goal()
 
-        if view.storm_alert and role.can_move and not npc.location.shelter:
+        if (
+            view.storm_alert and role.can_move and not npc.location.storm_proof
+            and not npc.template.hazard_immune
+        ):
             if self._step_to_shelter(npc, view):
                 return "running from the storm"
 
@@ -235,9 +238,11 @@ class Brain:
         if not role.trade.sells_at_market:
             return None
 
+        factions = view.content.factions
         traders = [
             other for other in view.occupants(npc.location)
             if other.is_trader and other.alive and other is not npc
+            and not factions.is_hostile(other.faction, npc.faction)
         ]
         if not traders:
             return None
@@ -582,8 +587,15 @@ class Brain:
             return self._move(npc, view.rng.choice(detours))
         return self._move(npc, step)
 
+    @staticmethod
+    def _welcome(npc: Npc, location: Location, view: WorldView) -> bool:
+        """Whether this node is held by people who would not shoot the NPC."""
+        owner = location.owner
+        return not (owner and view.content.factions.is_hostile(owner, npc.faction))
+
     def _step_toward_tags(self, npc: Npc, view: WorldView, tags: Iterable[str]) -> bool:
-        candidates = view.zone.with_any_tag(tags)
+        # Nobody hauls their loot into the house of their enemies.
+        candidates = [loc for loc in view.zone.with_any_tag(tags) if self._welcome(npc, loc, view)]
         if not candidates:
             return False
         nearest = view.zone.nearest(npc.location_id, candidates)
@@ -596,9 +608,10 @@ class Brain:
         if npc.location.shelter:
             return False
         for neighbor in npc.location.neighbor_list():
-            if neighbor.shelter:
+            if neighbor.shelter and self._welcome(npc, neighbor, view):
                 return self._move(npc, neighbor)
-        nearest = view.zone.nearest(npc.location_id, view.zone.shelters())
+        shelters = [loc for loc in view.zone.shelters() if self._welcome(npc, loc, view)]
+        nearest = view.zone.nearest(npc.location_id, shelters)
         if nearest is None or nearest.id == npc.location_id:
             return False
         return self._step_toward(npc, view, nearest.id)

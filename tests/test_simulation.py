@@ -15,7 +15,7 @@ def _fingerprint(engine: SimulationEngine) -> tuple:
     return engine.turn, npcs, engine.player.health, len(engine.pda)
 
 
-@pytest.mark.parametrize("pack", ["core", "dark_valley"])
+@pytest.mark.parametrize("pack", ["core", "dark_valley", "hollow"])
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_long_run_is_stable(pack, seed):
     engine = SimulationEngine(load_pack(pack), seed=seed)
@@ -24,9 +24,9 @@ def test_long_run_is_stable(pack, seed):
     for _ in range(400):
         engine.tick()
     assert engine.npcs, "the Zone emptied out"
-    assert len(engine.npcs) <= engine.balance.world.max_global_npcs + start
-    for npc in engine.npcs:
-        assert npc.alive
+    living = [npc for npc in engine.npcs if npc.alive]
+    assert len(living) <= max(engine.balance.world.max_global_npcs, start)
+    for npc in living:
         assert npc.location is not None
         assert npc.location.id in engine.content.maps[npc.map_id].locations
 

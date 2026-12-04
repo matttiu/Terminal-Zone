@@ -1,0 +1,363 @@
+{
+  "id": "meridian",
+  "name": "Meridian Station",
+  "description": "The research station where the Lantern was lit. Cooling towers, laboratories, and somewhere under the reactor hall, the Heart.",
+  "population": {
+    "quotas": {
+      "meridian_operative": 3,
+      "choir_zealot": 2
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den",
+        "anomalous"
+      ],
+      "templates": [
+        {
+          "template": "husk",
+          "weight": 0.6
+        },
+        {
+          "template": "pale",
+          "weight": 0.4
+        }
+      ],
+      "chance": 0.06,
+      "count": [
+        1,
+        2
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "lift_shaft",
+      "pos": [
+        2,
+        0
+      ],
+      "name": "Deep Lift",
+      "description": "A freight lift dropping into the bedrock under the reactor. The cage is waiting at the top. The call button is warm.",
+      "tags": [
+        "gateway"
+      ],
+      "radiation": 2.5,
+      "transition": {
+        "map": "deep",
+        "entry": "lift_bottom"
+      },
+      "links": [
+        "containment_ring"
+      ]
+    },
+    {
+      "id": "containment_ring",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Containment Ring",
+      "description": "A circular corridor of magnets and shielding around the reactor core, twisted like wet paper. The field here bends light.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 3.0,
+      "anomaly_risk": 0.35,
+      "resources": 1,
+      "loot_table": "scavenge_lab",
+      "artifact_table": "relics_high",
+      "artifact_cap": 1,
+      "map_label": "Containment",
+      "links": [
+        "reactor_hall",
+        "labs_east"
+      ]
+    },
+    {
+      "id": "archive",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Archive",
+      "description": "Shelves of paper records, half of them charred. Somebody has been reading here: a cleared table, a lamp, a stack sorted by date.",
+      "tags": [
+        "landmark",
+        "stash_spot"
+      ],
+      "radiation": 1.0,
+      "resources": 2,
+      "loot_table": "scavenge_lab",
+      "cover": 0.35,
+      "links": [
+        "reactor_hall",
+        "admin_block"
+      ]
+    },
+    {
+      "id": "reactor_hall",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Reactor Hall",
+      "description": "The hall where the Lantern was lit. The reactor is a crater ringed by melted machinery, and the floor hums so loudly you feel it in your chest.",
+      "tags": [
+        "landmark",
+        "anomalous"
+      ],
+      "radiation": 3.5,
+      "anomaly_risk": 0.3,
+      "resources": 1,
+      "loot_table": "scavenge_lab",
+      "artifact_table": "relics_high",
+      "artifact_cap": 2,
+      "map_label": "Reactor Hall",
+      "art": [
+        "    _____________",
+        "   /  ( (   ) )  \\",
+        "  |  ( (  O  ) )  |",
+        "  |   ( (   ) )   |",
+        "   \\_____________/",
+        "  ///////|\\\\\\\\\\\\\\"
+      ],
+      "links": [
+        "atrium",
+        "labs_east"
+      ]
+    },
+    {
+      "id": "labs_east",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "East Labs",
+      "description": "Laboratories behind blast doors, most of them blown open. Benches of equipment fused into abstract sculpture.",
+      "tags": [
+        "hotspot"
+      ],
+      "radiation": 1.8,
+      "anomaly_risk": 0.1,
+      "resources": 3,
+      "loot_table": "scavenge_lab",
+      "cover": 0.35,
+      "links": [
+        "cooling_towers"
+      ]
+    },
+    {
+      "id": "dormitories",
+      "pos": [
+        0,
+        3
+      ],
+      "name": "Staff Dormitories",
+      "description": "Rows of identical rooms, beds made, alarm clocks stopped at 3:12. The husks here still wear Meridian lanyards.",
+      "tags": [
+        "mutant_den"
+      ],
+      "radiation": 1.2,
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "map_label": "Dormitories",
+      "links": [
+        "admin_block"
+      ]
+    },
+    {
+      "id": "admin_block",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Admin Block",
+      "description": "Offices, a canteen, a lobby with a model of the station under a dust sheet. The director's office is on the top floor; his chair faces the window.",
+      "tags": [
+        "hotspot"
+      ],
+      "radiation": 0.9,
+      "resources": 3,
+      "loot_table": "scavenge_lab",
+      "cover": 0.35,
+      "map_label": "Admin",
+      "links": [
+        "atrium",
+        "car_park"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "atrium",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "The Atrium",
+      "description": "A glass atrium under a dome that shattered and never fell: every shard hangs in the air where it broke. Choir pilgrims come here to listen. Light moves in the hanging glass like it's breathing.",
+      "tags": [
+        "landmark",
+        "anomalous"
+      ],
+      "radiation": 1.5,
+      "anomaly_risk": 0.2,
+      "resources": 1,
+      "artifact_table": "relics_mid",
+      "artifact_cap": 1,
+      "art": [
+        "     . ' . ' .",
+        "   '  .  '  .  '",
+        "  .  ( ATRIUM )  .",
+        "   '  .  '  .  '",
+        "  ___'___.___'___"
+      ],
+      "links": [
+        "cooling_towers",
+        "security_post"
+      ]
+    },
+    {
+      "id": "cooling_towers",
+      "pos": [
+        3,
+        3
+      ],
+      "name": "Cooling Towers",
+      "description": "Two cooling towers, one cracked from top to bottom. Steam still rises from it, and the counter never stops screaming.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 3.0,
+      "anomaly_risk": 0.2,
+      "resources": 1,
+      "artifact_table": "relics_high",
+      "artifact_cap": 1,
+      "map_label": "Cooling Twrs",
+      "links": [
+        "generator_hall"
+      ]
+    },
+    {
+      "id": "car_park",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "Car Park",
+      "description": "The staff car park, cars glazed by the Lantern into glass shells. You can see the keys still in the ignitions.",
+      "tags": [
+        "hotspot"
+      ],
+      "radiation": 0.8,
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "cover": 0.3,
+      "links": [
+        "security_post"
+      ]
+    },
+    {
+      "id": "security_post",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "Security Post",
+      "description": "Meridian's inner security post, re-manned by the company. A board on the wall lists everyone who has gone below. Most names are crossed out.",
+      "owner": "meridian",
+      "tags": [
+        "home"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "cover": 0.45,
+      "entities": [
+        {
+          "template": "meridian_guard",
+          "respawn_turns": 45
+        }
+      ],
+      "map_label": "Security",
+      "links": [
+        "main_gate",
+        "generator_hall"
+      ]
+    },
+    {
+      "id": "generator_hall",
+      "pos": [
+        3,
+        4
+      ],
+      "name": "Generator Hall",
+      "description": "Backup generators the size of trucks, all dead. A service tunnel opens off the back wall.",
+      "tags": [
+        "hotspot"
+      ],
+      "radiation": 1.0,
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "map_label": "Generators",
+      "links": [
+        "service_tunnel"
+      ]
+    },
+    {
+      "id": "service_tunnel",
+      "pos": [
+        4,
+        4
+      ],
+      "name": "Service Tunnel",
+      "description": "A low tunnel running south under the plain toward Hollowtown. The crawlway at the far end comes up in the Underworks.",
+      "tags": [
+        "gateway"
+      ],
+      "radiation": 1.0,
+      "map_label": "Svc. Tunnel",
+      "transition": {
+        "map": "underworks",
+        "entry": "collapsed_tunnel"
+      },
+      "links": []
+    },
+    {
+      "id": "main_gate",
+      "pos": [
+        2,
+        5
+      ],
+      "name": "Main Gate",
+      "description": "The station's main gate: a checkpoint of concrete and steel, re-manned by Meridian security who check every face against a list.",
+      "owner": "meridian",
+      "restricted": true,
+      "tags": [
+        "gateway",
+        "home"
+      ],
+      "radiation": 0.6,
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "entities": [
+        {
+          "template": "meridian_guard",
+          "respawn_turns": 45,
+          "count": 2
+        }
+      ],
+      "transition": {
+        "map": "spillway",
+        "entry": "station_road"
+      },
+      "links": []
+    }
+  ]
+}

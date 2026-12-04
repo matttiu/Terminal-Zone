@@ -1,0 +1,400 @@
+{
+  "id": "hollowtown",
+  "name": "Hollowtown",
+  "description": "Meridian's company town, evacuated in a night and never reclaimed. The Exchange, the Corps and Meridian all keep an office here. Everybody watches everybody.",
+  "population": {
+    "quotas": {
+      "runner_scav": 4,
+      "runner_veteran": 2,
+      "corps_trooper": 3,
+      "meridian_operative": 2,
+      "jackal_gunman": 2,
+      "choir_acolyte": 1
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den"
+      ],
+      "templates": [
+        {
+          "template": "husk",
+          "weight": 0.6
+        },
+        {
+          "template": "gutterhound",
+          "weight": 0.4
+        }
+      ],
+      "chance": 0.06,
+      "count": [
+        1,
+        2
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "north_gate",
+      "pos": [
+        2,
+        0
+      ],
+      "name": "North Gate",
+      "description": "The town's north gate, a concrete arch with MERIDIAN - A BRIGHTER TOMORROW still legible across it. Beyond, the Glasslands glitter.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "glasslands",
+        "entry": "town_road"
+      },
+      "links": [
+        "apartment_blocks"
+      ]
+    },
+    {
+      "id": "water_works",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "Water Works",
+      "description": "The town water works, its tanks cracked. A storm drain in the floor drops straight into the Underworks.",
+      "tags": [
+        "gateway"
+      ],
+      "resources": 1,
+      "map_label": "Water Works",
+      "transition": {
+        "map": "underworks",
+        "entry": "drain_outfall"
+      },
+      "links": [
+        "town_hall",
+        "apartment_blocks"
+      ]
+    },
+    {
+      "id": "apartment_blocks",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Apartment Blocks",
+      "description": "Five-storey blocks with their curtains still drawn. Somebody's laundry has hung on a balcony for twelve years.",
+      "tags": [
+        "hotspot"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_town",
+      "cover": 0.4,
+      "map_label": "Apartments",
+      "links": [
+        "plaza",
+        "cinema"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "cinema",
+      "pos": [
+        3,
+        1
+      ],
+      "name": "Lantern Cinema",
+      "description": "The Lantern Cinema. The marquee still advertises the last film; nobody remembers seeing it. Runners swear the projector sometimes starts on its own.",
+      "tags": [
+        "landmark",
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "map_label": "Cinema",
+      "links": [
+        "meridian_annex"
+      ]
+    },
+    {
+      "id": "school",
+      "pos": [
+        0,
+        2
+      ],
+      "name": "School No. 2",
+      "description": "A school with a mural of smiling children holding up the sun. The classrooms are full of small coats on hooks.",
+      "tags": [
+        "hotspot",
+        "mutant_den"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "map_label": "School",
+      "links": [
+        "town_hall",
+        "west_gate"
+      ]
+    },
+    {
+      "id": "town_hall",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Town Hall",
+      "description": "The town hall clock stopped at 3:12, the moment of the Lantern. The council chamber is the best-preserved room in the valley.",
+      "tags": [
+        "landmark",
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "cover": 0.35,
+      "links": [
+        "plaza",
+        "hospital"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "plaza",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Founders' Plaza",
+      "description": "A paved square around a statue of Meridian's founder, arms outstretched toward the Station. Somebody has hung a Corps helmet on his head.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "map_label": "Plaza",
+      "links": [
+        "meridian_annex",
+        "exchange"
+      ]
+    },
+    {
+      "id": "meridian_annex",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "Meridian Annex",
+      "description": "Meridian's town office, re-occupied by the company that caused all of this. Clean, lit, and guarded by men who don't smile. Dr. Brandt works on the second floor.",
+      "owner": "meridian",
+      "shelter": true,
+      "tags": [
+        "home",
+        "market"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_lab",
+      "entities": [
+        {
+          "template": "brandt",
+          "respawn_turns": 100
+        },
+        {
+          "template": "meridian_guard",
+          "respawn_turns": 45,
+          "count": 3
+        }
+      ],
+      "map_label": "Meridian",
+      "links": [
+        "metro_station"
+      ]
+    },
+    {
+      "id": "west_gate",
+      "pos": [
+        0,
+        3
+      ],
+      "name": "West Gate",
+      "description": "Where the forest road enters town, past a burnt-out police barricade.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "ashwood",
+        "entry": "east_road"
+      },
+      "links": [
+        "hospital"
+      ]
+    },
+    {
+      "id": "hospital",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Hospital",
+      "description": "Hollowtown General. The upper floors are hot; the basement is worse. The pharmacy was cleaned out years ago, but runners keep checking.",
+      "tags": [
+        "hotspot"
+      ],
+      "radiation": 0.4,
+      "resources": 3,
+      "loot_table": "scavenge_lab",
+      "cover": 0.3,
+      "links": [
+        "exchange",
+        "garages"
+      ]
+    },
+    {
+      "id": "exchange",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "The Exchange",
+      "description": "The old savings bank, now the Ledger's grandest house. Quill runs it from behind bulletproof glass, and every runner in the north comes through here sooner or later.",
+      "owner": "ledger",
+      "shelter": true,
+      "tags": [
+        "market",
+        "home",
+        "safe",
+        "landmark"
+      ],
+      "resources": 2,
+      "entities": [
+        {
+          "template": "quill",
+          "respawn_turns": 80
+        },
+        {
+          "template": "ledger_guard",
+          "respawn_turns": 40,
+          "count": 2
+        }
+      ],
+      "art": [
+        "   _________________",
+        "  | E X C H A N G E |",
+        "  |=================|",
+        "  | | | | [$] | | | |",
+        "  |_|_|_|_____|_|_|_|"
+      ],
+      "links": [
+        "metro_station",
+        "main_street"
+      ]
+    },
+    {
+      "id": "metro_station",
+      "pos": [
+        3,
+        3
+      ],
+      "name": "Metro Station",
+      "description": "Hollowtown's one metro station, built for a line that only ever had one stop. The escalators run down into the dark.",
+      "tags": [
+        "gateway"
+      ],
+      "resources": 1,
+      "map_label": "Metro",
+      "transition": {
+        "map": "underworks",
+        "entry": "platform"
+      },
+      "links": [
+        "corps_blockhouse"
+      ]
+    },
+    {
+      "id": "garages",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "Garages",
+      "description": "A row of lock-up garages, most of them jemmied open. One still has a padlock. Runners bet on what's inside.",
+      "tags": [
+        "stash_spot",
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "links": [
+        "main_street"
+      ]
+    },
+    {
+      "id": "main_street",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "Main Street",
+      "description": "Shopfronts with their shutters down. A Corps patrol walks it twice a day, and the Jackals walk it the rest of the time.",
+      "tags": [
+        "crossroads",
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "links": [
+        "corps_blockhouse",
+        "south_gate"
+      ]
+    },
+    {
+      "id": "corps_blockhouse",
+      "pos": [
+        3,
+        4
+      ],
+      "name": "Corps Blockhouse",
+      "description": "A concrete police station that the Corps have turned into a fortress. Colonel Varga runs the northern quarantine from a desk in the cells.",
+      "owner": "corps",
+      "shelter": true,
+      "tags": [
+        "home"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "entities": [
+        {
+          "template": "varga",
+          "respawn_turns": 120
+        },
+        {
+          "template": "corps_sentry",
+          "respawn_turns": 40,
+          "count": 2
+        }
+      ],
+      "map_label": "Blockhouse",
+      "links": []
+    },
+    {
+      "id": "south_gate",
+      "pos": [
+        2,
+        5
+      ],
+      "name": "South Gate",
+      "description": "The road south to the Yards, past a sign that says WELCOME TO HOLLOWTOWN - POP. 6,200.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "yards",
+        "entry": "hollowtown_road"
+      },
+      "links": []
+    }
+  ]
+}

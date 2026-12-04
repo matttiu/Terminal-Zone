@@ -54,9 +54,15 @@ class Population:
         self._setpiece_due: dict[tuple[str, str, str], int] = {}
 
     # --- initial placement ---
-    def seed(self, zone: ZoneMap) -> list[Npc]:
-        """Place a map's named residents, fill its quotas, and add its wildlife."""
+    def seed(self, zone: ZoneMap, keep_clear=None) -> list[Npc]:
+        """Place a map's named residents, fill its quotas, and add its wildlife.
+
+        ``keep_clear`` is a predicate ``(location, template) -> bool``: where it
+        holds, that template is not seeded. The engine uses it to give the
+        player a quiet first step.
+        """
         created: list[Npc] = []
+        self._keep_clear = keep_clear
         for location in zone:
             for directive in location.spawns:
                 for _ in range(self.rng.randint(*directive.count)):
@@ -70,6 +76,7 @@ class Population:
                 created.append(self.spawner.create(template_id, spawn_point, zone))
 
         created.extend(self._ambient(zone, created, force=True))
+        self._keep_clear = None
         return created
 
     # --- per-turn upkeep ---
@@ -115,9 +122,11 @@ class Population:
                         self._pick_despawns(here, template_id, excess, protect)
                     )
 
+        # Named residents always come back; wildlife only fills what room the
+        # global cap leaves.
         change.spawned.extend(self._respawn_setpieces(zone, here, turn))
         change.spawned.extend(
-            self._ambient(zone, here + change.spawned, protect=protect, scale=ambient_scale)
+            self._ambient(zone, here + change.spawned, protect=protect, scale=ambient_scale, room=room)
         )
         return change
 
@@ -158,6 +167,7 @@ class Population:
         force: bool = False,
         protect: Location | None = None,
         scale: float = 1.0,
+        room: int | None = None,
     ) -> list[Npc]:
         """Roll each map's ambient spawn rules over the nodes they apply to.
 
@@ -166,8 +176,13 @@ class Population:
         """
         created: list[Npc] = []
         for rule in zone.ambient_spawns:
+            keep_clear = getattr(self, "_keep_clear", None) if force else None
             for location in zone.with_any_tag(rule.tags):
                 if protect is not None and location.id == protect.id:
+                    continue
+                if keep_clear is not None and any(
+                    keep_clear(location, self.content.template(t)) for t, _w in rule.templates
+                ):
                     continue
                 present = sum(
                     1 for npc in existing
@@ -180,6 +195,8 @@ class Population:
                     continue
                 wanted = self.rng.randint(*rule.count)
                 for _ in range(min(wanted, rule.max_per_node - present)):
+                    if room is not None and len(created) >= room:
+                        return created
                     template_id = self.rng.weighted(list(rule.templates))
                     if template_id is None:
                         continue
@@ -252,12 +269,14 @@ class Population:
         """
         template = self.content.template(template_id)
         factions = self.content.factions
-        welcome = [loc for loc in zone if self._welcome(loc, template.faction)]
+        keep_clear = getattr(self, "_keep_clear", None)
+        candidates = [loc for loc in zone if not (keep_clear and keep_clear(loc, template))] or list(zone)
+        welcome = [loc for loc in candidates if self._welcome(loc, template.faction)]
         tolerable = [
-            location for location in zone
+            location for location in candidates
             if not location.owner or not factions.is_hostile(location.owner, template.faction)
         ]
-        return self.rng.choice(welcome or tolerable or list(zone))
+        return self.rng.choice(welcome or tolerable or candidates)
 
     def _welcome(self, location: Location, faction: str) -> bool:
         """Unclaimed ground, or ground held by this faction or its allies.

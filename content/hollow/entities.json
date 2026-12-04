@@ -1,0 +1,1503 @@
+{
+  "name_generators": {
+    "runner": {
+      "format": "{first} '{nick}'",
+      "parts": {
+        "first": [
+          "Anya",
+          "Teo",
+          "Marek",
+          "Ilse",
+          "Jonah",
+          "Rosa",
+          "Viktor",
+          "Nell",
+          "Dario",
+          "Hanne",
+          "Sami",
+          "Oskar",
+          "Lena",
+          "Pim",
+          "Greta",
+          "Tomas",
+          "Yusuf",
+          "Bea",
+          "Kasimir",
+          "Edda",
+          "Lukas",
+          "Mira",
+          "Fen",
+          "Ada"
+        ],
+        "nick": [
+          "Magpie",
+          "Lantern",
+          "Tallow",
+          "Gauze",
+          "Pike",
+          "Thimble",
+          "Sparrow",
+          "Ditch",
+          "Cinder",
+          "Hob",
+          "Stilts",
+          "Ledger",
+          "Fathom",
+          "Quiet",
+          "Rust",
+          "Wick",
+          "Brine",
+          "Slate",
+          "Moth",
+          "Clatter"
+        ]
+      }
+    },
+    "jackal": {
+      "format": "{first} the {epithet}",
+      "parts": {
+        "first": [
+          "Kurt",
+          "Bram",
+          "Sly",
+          "Doss",
+          "Rook",
+          "Vane",
+          "Jory",
+          "Tesh",
+          "Cobb",
+          "Nix",
+          "Hask",
+          "Brine"
+        ],
+        "epithet": [
+          "Grin",
+          "Cutter",
+          "Tooth",
+          "Mule",
+          "Snake",
+          "Knuckle",
+          "Crow",
+          "Hook",
+          "Ratchet",
+          "Ear"
+        ]
+      }
+    },
+    "corps": {
+      "format": "{rank} {surname}",
+      "parts": {
+        "rank": [
+          "Pvt.",
+          "Pvt.",
+          "Pvt.",
+          "Cpl.",
+          "Sgt."
+        ],
+        "surname": [
+          "Holm",
+          "Draver",
+          "Okafor",
+          "Lindqvist",
+          "Marsh",
+          "Petrov",
+          "Achterberg",
+          "Sallis",
+          "Kowal",
+          "Bendt",
+          "Reyes",
+          "Tamsin",
+          "Voss",
+          "Halloran",
+          "Mbeki"
+        ]
+      }
+    },
+    "meridian": {
+      "format": "{first} {surname}",
+      "parts": {
+        "first": [
+          "Agent",
+          "Contractor",
+          "Officer",
+          "Specialist"
+        ],
+        "surname": [
+          "Gray",
+          "Kade",
+          "North",
+          "Sorensen",
+          "Wylde",
+          "Laine",
+          "Ostrow",
+          "Fairbairn",
+          "Mott",
+          "Quist"
+        ]
+      }
+    },
+    "choir": {
+      "format": "{title} {name}",
+      "parts": {
+        "title": [
+          "Brother",
+          "Sister",
+          "Brother",
+          "Sister",
+          "Elder"
+        ],
+        "name": [
+          "Ash",
+          "Ember",
+          "Hollow",
+          "Pale",
+          "Lumen",
+          "Still",
+          "Wane",
+          "Glass",
+          "Morrow",
+          "Vesper",
+          "Kindle"
+        ]
+      }
+    },
+    "beast": {
+      "format": "{adjective} {noun}",
+      "parts": {
+        "adjective": [
+          "Mangy",
+          "Scarred",
+          "Gaunt",
+          "Weeping",
+          "Blistered",
+          "Hollow-eyed",
+          "Limping",
+          "Patchwork"
+        ],
+        "noun": [
+          "Stray",
+          "Runt",
+          "Hunter",
+          "Matriarch",
+          "Brute",
+          "Thing"
+        ]
+      }
+    }
+  },
+  "roles": {
+    "stalker": {
+      "mobile": true,
+      "loots_corpses": true,
+      "avoid_hostile_owned_nodes": true,
+      "avoid_hostile_crowd_size": 2,
+      "tether": {
+        "max_distance": 2,
+        "return_chance_at_edge": 0.4
+      },
+      "survival": {
+        "retreat_below_health": 30,
+        "retreat_ticks": 3,
+        "seek_shelter_below_health": 50,
+        "seek_shelter_above_rads": 2.0,
+        "seek_shelter_chance": 0.9,
+        "use_healing_below_health": 70,
+        "use_rad_cure_above_rads": 2.0
+      },
+      "trade": {
+        "offload_above_weight_ratio": 0.5,
+        "offload_above_value": 120,
+        "target_tags": [
+          "market"
+        ],
+        "sells_at_market": true,
+        "restock_ammo": true
+      },
+      "migration": {
+        "chance": 0.015,
+        "min_health": 60
+      },
+      "squad": {
+        "chance": 0.35,
+        "max_size": 4
+      },
+      "goals": {
+        "scavenge": {
+          "commit_ticks": 5,
+          "target_tags": [
+            "hotspot",
+            "anomalous"
+          ],
+          "allow_current_node": true
+        },
+        "wander": {
+          "commit_ticks": 0
+        },
+        "idle": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "scavenge": 0.5,
+          "idle": 0.2,
+          "wander": 0.3
+        },
+        "in_shelter": {
+          "scavenge": 0.6,
+          "idle": 0.2,
+          "wander": 0.2
+        },
+        "at_home": {
+          "scavenge": 0.4,
+          "idle": 0.3,
+          "wander": 0.3
+        }
+      }
+    },
+    "guard": {
+      "mobile": true,
+      "avoid_hostile_owned_nodes": true,
+      "avoid_hostile_crowd_size": 3,
+      "tether": {
+        "max_distance": 0,
+        "return_chance_at_edge": 1.0,
+        "strict": true
+      },
+      "survival": {
+        "retreat_below_health": 20,
+        "retreat_ticks": 2,
+        "seek_shelter_below_health": 25,
+        "seek_shelter_above_rads": 3.0,
+        "seek_shelter_chance": 0.6,
+        "use_healing_below_health": 60,
+        "use_rad_cure_above_rads": 3.0
+      },
+      "goals": {
+        "idle": {
+          "commit_ticks": 0
+        },
+        "wander": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "idle": 0.1,
+          "wander": 0.9
+        },
+        "at_home": {
+          "idle": 0.9,
+          "wander": 0.1
+        }
+      }
+    },
+    "patrol": {
+      "mobile": true,
+      "loots_corpses": true,
+      "avoid_hostile_owned_nodes": false,
+      "avoid_hostile_crowd_size": 4,
+      "tether": {
+        "max_distance": 4,
+        "return_chance_at_edge": 0.2
+      },
+      "patrol": {
+        "target_tags": [
+          "gateway",
+          "crossroads"
+        ],
+        "max_stops": 4
+      },
+      "migration": {
+        "chance": 0.008,
+        "min_health": 70
+      },
+      "squad": {
+        "chance": 0.45,
+        "max_size": 3
+      },
+      "survival": {
+        "retreat_below_health": 25,
+        "retreat_ticks": 3,
+        "seek_shelter_below_health": 35,
+        "seek_shelter_above_rads": 2.5,
+        "seek_shelter_chance": 0.7,
+        "use_healing_below_health": 65,
+        "use_rad_cure_above_rads": 2.5
+      },
+      "goals": {
+        "patrol": {
+          "commit_ticks": 0
+        },
+        "idle": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "patrol": 0.85,
+          "idle": 0.15
+        }
+      }
+    },
+    "trader": {
+      "mobile": false,
+      "stationary": true,
+      "survival": {
+        "use_healing_below_health": 50
+      },
+      "goals": {
+        "idle": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "idle": 1.0
+        }
+      }
+    },
+    "beast": {
+      "mobile": true,
+      "hostile_to_player_on_sight": true,
+      "avoid_hostile_owned_nodes": false,
+      "avoid_hostile_crowd_size": 0,
+      "can_trade": false,
+      "can_use_items": false,
+      "tether": {
+        "max_distance": 3,
+        "return_chance_at_edge": 0.3
+      },
+      "survival": {
+        "retreat_below_health": 15,
+        "retreat_ticks": 2,
+        "seek_shelter_below_health": 0,
+        "seek_shelter_above_rads": 99.0,
+        "seek_shelter_chance": 0.0
+      },
+      "goals": {
+        "hunt": {
+          "commit_ticks": 4,
+          "target_tags": [
+            "mutant_den",
+            "hotspot"
+          ]
+        },
+        "wander": {
+          "commit_ticks": 0
+        },
+        "idle": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "hunt": 0.45,
+          "wander": 0.4,
+          "idle": 0.15
+        },
+        "at_home": {
+          "hunt": 0.3,
+          "wander": 0.35,
+          "idle": 0.35
+        }
+      }
+    },
+    "fixture": {
+      "mobile": false,
+      "stationary": true,
+      "survival": {
+        "use_healing_below_health": 50
+      },
+      "goals": {
+        "idle": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "idle": 1.0
+        }
+      }
+    },
+    "lurker": {
+      "mobile": true,
+      "hostile_to_player_on_sight": true,
+      "avoid_hostile_owned_nodes": false,
+      "avoid_hostile_crowd_size": 0,
+      "can_trade": false,
+      "can_use_items": false,
+      "tether": {
+        "max_distance": 1,
+        "return_chance_at_edge": 0.8
+      },
+      "survival": {
+        "retreat_below_health": 15,
+        "retreat_ticks": 2,
+        "seek_shelter_below_health": 0,
+        "seek_shelter_above_rads": 99.0,
+        "seek_shelter_chance": 0.0
+      },
+      "goals": {
+        "hunt": {
+          "commit_ticks": 4,
+          "target_tags": [
+            "mutant_den",
+            "hotspot"
+          ]
+        },
+        "wander": {
+          "commit_ticks": 0
+        },
+        "idle": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "hunt": 0.2,
+          "wander": 0.2,
+          "idle": 0.6
+        },
+        "at_home": {
+          "hunt": 0.1,
+          "wander": 0.1,
+          "idle": 0.8
+        }
+      }
+    },
+    "guardian": {
+      "mobile": false,
+      "hostile_to_player_on_sight": true,
+      "avoid_hostile_owned_nodes": false,
+      "avoid_hostile_crowd_size": 0,
+      "can_trade": false,
+      "can_use_items": false,
+      "tether": {
+        "max_distance": 0,
+        "return_chance_at_edge": 1.0,
+        "strict": true
+      },
+      "survival": {
+        "retreat_below_health": 0,
+        "retreat_ticks": 0,
+        "seek_shelter_below_health": 0,
+        "seek_shelter_above_rads": 99.0,
+        "seek_shelter_chance": 0.0
+      },
+      "goals": {
+        "idle": {
+          "commit_ticks": 0
+        }
+      },
+      "weights": {
+        "default": {
+          "idle": 1.0
+        }
+      },
+      "stationary": true
+    }
+  },
+  "templates": [
+    {
+      "id": "mother_hask",
+      "name": "Mother Hask",
+      "display_type": "camp elder",
+      "faction": "runner",
+      "role": "fixture",
+      "unique": true,
+      "health": 140,
+      "dialogue": "hask_talk",
+      "loadout": [
+        {
+          "item": "coach_gun"
+        },
+        {
+          "item": "shells",
+          "count": 12
+        }
+      ],
+      "jobs": [
+        "s1_relay",
+        "s2_teodor",
+        "s3_hollowtown",
+        "fen_bounty_jackal",
+        "fen_hounds",
+        "fen_fetch_food",
+        "fen_scout_marsh"
+      ]
+    },
+    {
+      "id": "pell",
+      "name": "Old Pell",
+      "faction": "ledger",
+      "role": "trader",
+      "unique": true,
+      "health": 120,
+      "dialogue": "ledger_trader",
+      "loadout": [
+        {
+          "item": "coach_gun"
+        },
+        {
+          "item": "shells",
+          "count": 12
+        }
+      ],
+      "jobs": [
+        "fen_parcel",
+        "fen_fetch_scrap",
+        "fen_stash"
+      ],
+      "trade": {
+        "stock": [
+          "field_dressing",
+          "hardtack",
+          "rotgut",
+          "iodine_tabs",
+          "respirator",
+          "coach_gun",
+          "chicory",
+          {
+            "item": "pistol_ammo",
+            "count": 60
+          },
+          {
+            "item": "shells",
+            "count": 20
+          }
+        ],
+        "purse": 1200,
+        "restock_turns": 50,
+        "max_stock": 16
+      }
+    },
+    {
+      "id": "mags",
+      "name": "Mags",
+      "display_type": "Ledger factor",
+      "faction": "ledger",
+      "role": "trader",
+      "unique": true,
+      "health": 130,
+      "dialogue": "ledger_trader",
+      "loadout": [
+        {
+          "item": "pump_shotgun"
+        },
+        {
+          "item": "shells",
+          "count": 18
+        }
+      ],
+      "jobs": [
+        "yard_parcel",
+        "yard_fetch_batteries",
+        "yard_bounty_jackal",
+        "yard_stash"
+      ],
+      "trade": {
+        "stock": [
+          "trauma_kit",
+          "field_dressing",
+          "canned_stew",
+          "padded_coat",
+          "pump_shotgun",
+          "scav_carbine",
+          "pipe_bomb",
+          "echo_detector",
+          "filter_mask",
+          {
+            "item": "rifle_ammo",
+            "count": 60
+          },
+          {
+            "item": "shells",
+            "count": 30
+          },
+          {
+            "item": "pistol_ammo",
+            "count": 60
+          }
+        ],
+        "purse": 2500,
+        "restock_turns": 50,
+        "max_stock": 18
+      }
+    },
+    {
+      "id": "quill",
+      "name": "Quill",
+      "display_type": "Exchange master",
+      "faction": "ledger",
+      "role": "trader",
+      "unique": true,
+      "health": 130,
+      "dialogue": "ledger_trader",
+      "loadout": [
+        {
+          "item": "revolver"
+        },
+        {
+          "item": "pistol_ammo",
+          "count": 24
+        }
+      ],
+      "jobs": [
+        "town_parcel",
+        "town_relic_order",
+        "town_bounty_fauna",
+        "town_scout_glass",
+        "town_stash"
+      ],
+      "trade": {
+        "stock": [
+          "trauma_kit",
+          "stimpak",
+          "rad_flush",
+          "iodine_tabs",
+          "canned_stew",
+          "chicory",
+          "filter_mask",
+          "hazmat_suit",
+          "corps_rifle",
+          "revolver",
+          "echo_detector",
+          "frag_grenade",
+          {
+            "item": "rifle_ammo",
+            "count": 80
+          },
+          {
+            "item": "heavy_ammo",
+            "count": 30
+          },
+          {
+            "item": "pistol_ammo",
+            "count": 60
+          }
+        ],
+        "purse": 4000,
+        "restock_turns": 45,
+        "max_stock": 20
+      }
+    },
+    {
+      "id": "dunn",
+      "name": "Quartermaster Dunn",
+      "display_type": "quartermaster",
+      "faction": "corps",
+      "role": "trader",
+      "unique": true,
+      "health": 150,
+      "dialogue": "ledger_trader",
+      "loadout": [
+        {
+          "item": "corps_rifle"
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 30
+        }
+      ],
+      "jobs": [
+        "spill_tags",
+        "spill_bounty_fauna"
+      ],
+      "trade": {
+        "stock": [
+          "corps_vest",
+          "corps_helmet",
+          "corps_rifle",
+          "frag_grenade",
+          "stimpak",
+          "trauma_kit",
+          "hardtack",
+          {
+            "item": "rifle_ammo",
+            "count": 120
+          }
+        ],
+        "purse": 3500,
+        "restock_turns": 60,
+        "max_stock": 14
+      }
+    },
+    {
+      "id": "varga",
+      "name": "Colonel Varga",
+      "display_type": "Corps commander",
+      "faction": "corps",
+      "role": "fixture",
+      "unique": true,
+      "health": 180,
+      "dialogue": "varga_talk",
+      "loadout": [
+        {
+          "item": "corps_rifle"
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 60
+        },
+        {
+          "item": "corps_vest"
+        }
+      ],
+      "jobs": [
+        "corps1_dispatch",
+        "corps2_purge",
+        "corps3_charge",
+        "corps_end_seal"
+      ]
+    },
+    {
+      "id": "brandt",
+      "name": "Dr. Ilse Brandt",
+      "display_type": "Meridian lead",
+      "faction": "meridian",
+      "role": "trader",
+      "unique": true,
+      "health": 120,
+      "dialogue": "brandt_talk",
+      "loadout": [
+        {
+          "item": "revolver"
+        },
+        {
+          "item": "pistol_ammo",
+          "count": 18
+        }
+      ],
+      "jobs": [
+        "mer1_sensor",
+        "mer2_samples",
+        "mer3_vault",
+        "mer_end_extract",
+        "mer_relic_buy"
+      ],
+      "trade": {
+        "stock": [
+          "rad_flush",
+          "hazmat_suit",
+          "meridian_lens",
+          "meridian_rig",
+          "battle_rifle",
+          {
+            "item": "heavy_ammo",
+            "count": 60
+          },
+          "stimpak",
+          "filter_mask"
+        ],
+        "purse": 6000,
+        "restock_turns": 60,
+        "max_stock": 12
+      }
+    },
+    {
+      "id": "cantor",
+      "name": "The Cantor",
+      "display_type": "Choir voice",
+      "faction": "choir",
+      "role": "trader",
+      "unique": true,
+      "health": 160,
+      "dialogue": "cantor_talk",
+      "loadout": [
+        {
+          "item": "revolver"
+        },
+        {
+          "item": "pistol_ammo",
+          "count": 18
+        },
+        {
+          "item": "choir_vestments"
+        }
+      ],
+      "jobs": [
+        "choir1_offering",
+        "choir2_silence",
+        "choir3_pilgrim",
+        "choir_end_join",
+        "choir_relics"
+      ],
+      "trade": {
+        "stock": [
+          "choir_vestments",
+          "rotgut",
+          "iodine_tabs",
+          "smoked_meat",
+          "relic_mothersalt",
+          "relic_thrum"
+        ],
+        "purse": 2000,
+        "restock_turns": 70,
+        "max_stock": 10
+      }
+    },
+    {
+      "id": "kesh",
+      "name": "Kesh",
+      "display_type": "Jackal boss",
+      "faction": "jackal",
+      "role": "guard",
+      "unique": true,
+      "health": 200,
+      "dialogue": "jackal_shakedown",
+      "loadout": [
+        {
+          "item": "pump_shotgun"
+        },
+        {
+          "item": "shells",
+          "count": 24
+        },
+        {
+          "item": "padded_coat"
+        },
+        {
+          "item": "trauma_kit"
+        },
+        {
+          "item": "pipe_bomb",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "old_meeker",
+      "name": "Old Meeker",
+      "display_type": "hermit",
+      "faction": "runner",
+      "role": "trader",
+      "unique": true,
+      "health": 90,
+      "dialogue": "meeker_talk",
+      "loadout": [
+        {
+          "item": "coach_gun"
+        },
+        {
+          "item": "shells",
+          "count": 10
+        }
+      ],
+      "jobs": [
+        "marsh_fetch_meat",
+        "marsh_bounty_lopers"
+      ],
+      "trade": {
+        "stock": [
+          "smoked_meat",
+          "rotgut",
+          "shells",
+          "field_dressing",
+          "relic_coldstone"
+        ],
+        "purse": 700,
+        "restock_turns": 80,
+        "max_stock": 8
+      }
+    },
+    {
+      "id": "runner_scav",
+      "name_generator": "runner",
+      "faction": "runner",
+      "role": "stalker",
+      "health": 100,
+      "dialogue": "runner_talk",
+      "loadout": [
+        {
+          "item": "service_pistol",
+          "chance": 0.7
+        },
+        {
+          "item": "coach_gun",
+          "chance": 0.3
+        },
+        {
+          "item": "pistol_ammo",
+          "count": 18
+        },
+        {
+          "item": "shells",
+          "count": 8
+        },
+        {
+          "item": "work_jacket",
+          "chance": 0.6
+        },
+        {
+          "item": "respirator",
+          "chance": 0.4
+        },
+        {
+          "item": "field_dressing",
+          "chance": 0.5
+        },
+        {
+          "item": "hardtack",
+          "chance": 0.5
+        },
+        {
+          "item": "rotgut",
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "id": "runner_guard",
+      "name_generator": "runner",
+      "display_type": "camp guard",
+      "faction": "runner",
+      "role": "guard",
+      "health": 115,
+      "dialogue": "runner_talk",
+      "loadout": [
+        {
+          "item": "pump_shotgun",
+          "chance": 0.5
+        },
+        {
+          "item": "scav_carbine",
+          "chance": 0.5
+        },
+        {
+          "item": "shells",
+          "count": 18
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 30
+        },
+        {
+          "item": "padded_coat",
+          "chance": 0.6
+        },
+        {
+          "item": "trauma_kit",
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "id": "runner_veteran",
+      "name_generator": "runner",
+      "display_type": "veteran",
+      "faction": "runner",
+      "role": "stalker",
+      "health": 120,
+      "dialogue": "runner_talk",
+      "loadout": [
+        {
+          "item": "scav_carbine",
+          "chance": 0.6
+        },
+        {
+          "item": "corps_rifle",
+          "chance": 0.4
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 40
+        },
+        {
+          "item": "padded_coat"
+        },
+        {
+          "item": "filter_mask",
+          "chance": 0.6
+        },
+        {
+          "item": "trauma_kit",
+          "chance": 0.6
+        },
+        {
+          "item": "canned_stew",
+          "chance": 0.5
+        },
+        {
+          "item": "echo_detector",
+          "chance": 0.2
+        }
+      ]
+    },
+    {
+      "id": "jackal_thug",
+      "name_generator": "jackal",
+      "faction": "jackal",
+      "role": "stalker",
+      "health": 90,
+      "dialogue": "jackal_shakedown",
+      "loadout": [
+        {
+          "item": "service_pistol",
+          "chance": 0.6
+        },
+        {
+          "item": "coach_gun",
+          "chance": 0.4
+        },
+        {
+          "item": "pistol_ammo",
+          "count": 14
+        },
+        {
+          "item": "shells",
+          "count": 8
+        },
+        {
+          "item": "work_jacket",
+          "chance": 0.5
+        },
+        {
+          "item": "rotgut",
+          "chance": 0.6
+        },
+        {
+          "item": "pipe_bomb",
+          "chance": 0.15
+        }
+      ]
+    },
+    {
+      "id": "ledger_guard",
+      "name_generator": "runner",
+      "display_type": "Ledger guard",
+      "faction": "ledger",
+      "role": "guard",
+      "health": 120,
+      "dialogue": "runner_talk",
+      "loadout": [
+        {
+          "item": "pump_shotgun"
+        },
+        {
+          "item": "shells",
+          "count": 24
+        },
+        {
+          "item": "padded_coat"
+        },
+        {
+          "item": "trauma_kit",
+          "chance": 0.5
+        }
+      ]
+    },
+    {
+      "id": "jackal_gunman",
+      "name_generator": "jackal",
+      "display_type": "gunman",
+      "faction": "jackal",
+      "role": "stalker",
+      "health": 105,
+      "dialogue": "jackal_shakedown",
+      "loadout": [
+        {
+          "item": "scav_carbine",
+          "chance": 0.6
+        },
+        {
+          "item": "pump_shotgun",
+          "chance": 0.4
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 25
+        },
+        {
+          "item": "shells",
+          "count": 12
+        },
+        {
+          "item": "padded_coat",
+          "chance": 0.5
+        },
+        {
+          "item": "field_dressing",
+          "chance": 0.5
+        },
+        {
+          "item": "pipe_bomb",
+          "chance": 0.3
+        }
+      ]
+    },
+    {
+      "id": "jackal_lookout",
+      "name_generator": "jackal",
+      "display_type": "lookout",
+      "faction": "jackal",
+      "role": "guard",
+      "health": 95,
+      "dialogue": "jackal_shakedown",
+      "loadout": [
+        {
+          "item": "scav_carbine"
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 25
+        },
+        {
+          "item": "work_jacket",
+          "chance": 0.6
+        }
+      ]
+    },
+    {
+      "id": "corps_trooper",
+      "name_generator": "corps",
+      "display_type": "trooper",
+      "faction": "corps",
+      "role": "patrol",
+      "health": 115,
+      "dialogue": "corps_checkpoint",
+      "loadout": [
+        {
+          "item": "corps_rifle"
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 40
+        },
+        {
+          "item": "corps_helmet",
+          "chance": 0.6
+        },
+        {
+          "item": "corps_vest",
+          "chance": 0.25
+        },
+        {
+          "item": "stimpak",
+          "chance": 0.4
+        },
+        {
+          "item": "hardtack",
+          "chance": 0.5
+        },
+        {
+          "item": "frag_grenade",
+          "chance": 0.15
+        }
+      ]
+    },
+    {
+      "id": "corps_sentry",
+      "name_generator": "corps",
+      "display_type": "sentry",
+      "faction": "corps",
+      "role": "guard",
+      "health": 120,
+      "dialogue": "corps_checkpoint",
+      "loadout": [
+        {
+          "item": "corps_rifle"
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 40
+        },
+        {
+          "item": "corps_helmet"
+        },
+        {
+          "item": "padded_coat",
+          "chance": 0.5
+        },
+        {
+          "item": "trauma_kit",
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "id": "corps_heavy",
+      "name_generator": "corps",
+      "display_type": "heavy trooper",
+      "faction": "corps",
+      "role": "patrol",
+      "health": 150,
+      "dialogue": "corps_checkpoint",
+      "loadout": [
+        {
+          "item": "corps_rifle"
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 60
+        },
+        {
+          "item": "corps_helmet"
+        },
+        {
+          "item": "corps_vest"
+        },
+        {
+          "item": "frag_grenade",
+          "count": 1
+        },
+        {
+          "item": "trauma_kit"
+        }
+      ]
+    },
+    {
+      "id": "meridian_guard",
+      "name_generator": "meridian",
+      "display_type": "security",
+      "faction": "meridian",
+      "role": "guard",
+      "health": 125,
+      "dialogue": "meridian_talk",
+      "loadout": [
+        {
+          "item": "battle_rifle",
+          "chance": 0.5
+        },
+        {
+          "item": "corps_rifle",
+          "chance": 0.5
+        },
+        {
+          "item": "heavy_ammo",
+          "count": 30
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 30
+        },
+        {
+          "item": "filter_mask"
+        },
+        {
+          "item": "padded_coat",
+          "chance": 0.6
+        },
+        {
+          "item": "rad_flush",
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "id": "meridian_operative",
+      "name_generator": "meridian",
+      "display_type": "operative",
+      "faction": "meridian",
+      "role": "patrol",
+      "health": 130,
+      "dialogue": "meridian_talk",
+      "loadout": [
+        {
+          "item": "battle_rifle"
+        },
+        {
+          "item": "heavy_ammo",
+          "count": 40
+        },
+        {
+          "item": "meridian_rig",
+          "chance": 0.2
+        },
+        {
+          "item": "filter_mask"
+        },
+        {
+          "item": "stimpak",
+          "chance": 0.5
+        },
+        {
+          "item": "echo_detector",
+          "chance": 0.3
+        }
+      ]
+    },
+    {
+      "id": "choir_acolyte",
+      "name_generator": "choir",
+      "display_type": "acolyte",
+      "faction": "choir",
+      "role": "stalker",
+      "health": 95,
+      "dialogue": "choir_talk",
+      "loadout": [
+        {
+          "item": "service_pistol",
+          "chance": 0.5
+        },
+        {
+          "item": "coach_gun",
+          "chance": 0.5
+        },
+        {
+          "item": "pistol_ammo",
+          "count": 14
+        },
+        {
+          "item": "shells",
+          "count": 8
+        },
+        {
+          "item": "choir_vestments",
+          "chance": 0.5
+        },
+        {
+          "item": "choir_token",
+          "count": 2
+        },
+        {
+          "item": "rotgut",
+          "chance": 0.5
+        }
+      ]
+    },
+    {
+      "id": "choir_zealot",
+      "name_generator": "choir",
+      "display_type": "zealot",
+      "faction": "choir",
+      "role": "patrol",
+      "health": 120,
+      "dialogue": "choir_talk",
+      "loadout": [
+        {
+          "item": "pump_shotgun",
+          "chance": 0.5
+        },
+        {
+          "item": "scav_carbine",
+          "chance": 0.5
+        },
+        {
+          "item": "shells",
+          "count": 16
+        },
+        {
+          "item": "rifle_ammo",
+          "count": 25
+        },
+        {
+          "item": "choir_vestments"
+        },
+        {
+          "item": "choir_token",
+          "count": 3
+        },
+        {
+          "item": "trauma_kit",
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "id": "gutterhound",
+      "name_generator": "beast",
+      "display_type": "Gutterhound",
+      "faction": "fauna",
+      "role": "beast",
+      "health": 45,
+      "natural_weapon": {
+        "damage": 8
+      },
+      "dialogue": "beast_snarl",
+      "hazard_immune": true
+    },
+    {
+      "id": "hound_matriarch",
+      "name_generator": "beast",
+      "display_type": "Hound Matriarch",
+      "faction": "fauna",
+      "role": "beast",
+      "health": 90,
+      "natural_weapon": {
+        "damage": 15
+      },
+      "dialogue": "beast_snarl",
+      "hazard_immune": true
+    },
+    {
+      "id": "tusker",
+      "name_generator": "beast",
+      "display_type": "Tusker",
+      "faction": "fauna",
+      "role": "beast",
+      "health": 95,
+      "natural_weapon": {
+        "damage": 18
+      },
+      "dialogue": "beast_snarl",
+      "hazard_immune": true
+    },
+    {
+      "id": "skitter",
+      "name_generator": "beast",
+      "display_type": "Skitter Swarm",
+      "faction": "fauna",
+      "role": "beast",
+      "health": 30,
+      "natural_weapon": {
+        "damage": 6
+      },
+      "dialogue": "beast_buzz",
+      "hazard_immune": true
+    },
+    {
+      "id": "husk",
+      "name_generator": "beast",
+      "display_type": "Husk",
+      "faction": "fauna",
+      "role": "lurker",
+      "health": 70,
+      "natural_weapon": {
+        "damage": 12
+      },
+      "dialogue": "husk_moan",
+      "hazard_immune": true
+    },
+    {
+      "id": "loper",
+      "name_generator": "beast",
+      "display_type": "Loper",
+      "faction": "fauna",
+      "role": "beast",
+      "health": 115,
+      "natural_weapon": {
+        "damage": 22
+      },
+      "dialogue": "beast_snarl",
+      "hazard_immune": true
+    },
+    {
+      "id": "pale",
+      "name_generator": "beast",
+      "display_type": "Pale",
+      "faction": "fauna",
+      "role": "lurker",
+      "health": 150,
+      "natural_weapon": {
+        "damage": 28
+      },
+      "dialogue": "pale_silence",
+      "hazard_immune": true
+    },
+    {
+      "id": "the_warden",
+      "name": "The Warden",
+      "display_type": "something old",
+      "faction": "fauna",
+      "role": "guardian",
+      "unique": true,
+      "health": 420,
+      "natural_weapon": {
+        "damage": 34
+      },
+      "dialogue": "pale_silence",
+      "hazard_immune": true
+    }
+  ]
+}

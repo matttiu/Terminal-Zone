@@ -1,0 +1,360 @@
+{
+  "id": "ashwood",
+  "name": "Ashwood",
+  "description": "A pine forest burned black the night of the Lantern and never grew back. The Choir keep a chapel here; the tuskers keep everything else.",
+  "population": {
+    "quotas": {
+      "runner_scav": 3,
+      "runner_veteran": 1,
+      "choir_acolyte": 4,
+      "choir_zealot": 2,
+      "jackal_thug": 2
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den"
+      ],
+      "templates": [
+        {
+          "template": "tusker",
+          "weight": 0.35
+        },
+        {
+          "template": "gutterhound",
+          "weight": 0.35
+        },
+        {
+          "template": "hound_matriarch",
+          "weight": 0.15
+        },
+        {
+          "template": "pale",
+          "weight": 0.05
+        },
+        {
+          "template": "husk",
+          "weight": 0.1
+        }
+      ],
+      "chance": 0.072,
+      "count": [
+        1,
+        2
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "north_ridge",
+      "pos": [
+        1,
+        0
+      ],
+      "name": "North Ridge",
+      "description": "A bare ridge above the forest. To the north, the Glasslands catch the light like a sea of broken bottles.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "glasslands",
+        "entry": "ash_pass"
+      },
+      "links": [
+        "ash_meadow"
+      ]
+    },
+    {
+      "id": "sinkhole_caves",
+      "pos": [
+        0,
+        1
+      ],
+      "name": "Sinkhole Caves",
+      "description": "A limestone cave mouth breathing cold air. Runners don't go in. The ones who do don't come out to explain why.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_forest",
+      "map_label": "Caves",
+      "links": [
+        "hollow_oak"
+      ]
+    },
+    {
+      "id": "sawmill",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Sawmill",
+      "description": "A sawmill with a blade three metres across, stopped mid-cut through a trunk that is still, somehow, green inside.",
+      "tags": [
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "links": [
+        "tusker_wallow",
+        "east_road"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "hollow_oak",
+      "pos": [
+        0,
+        2
+      ],
+      "name": "Hollow Oak",
+      "description": "The only living tree in Ashwood: an oak so old it's hollow, with a doorway-sized split in its trunk. Inside, the air hums.",
+      "tags": [
+        "anomalous",
+        "landmark"
+      ],
+      "anomaly_risk": 0.2,
+      "radiation": 0.6,
+      "resources": 1,
+      "artifact_table": "relics_mid",
+      "artifact_cap": 1,
+      "links": [
+        "ash_meadow",
+        "fire_tower"
+      ]
+    },
+    {
+      "id": "ash_meadow",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Ash Meadow",
+      "description": "A clearing where the ash lies ankle deep and silent. Every path through Ashwood crosses it, and every predator knows that.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "links": [
+        "tusker_wallow",
+        "chapel_of_glass"
+      ]
+    },
+    {
+      "id": "tusker_wallow",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Tusker Wallow",
+      "description": "A churned mud hollow reeking of musk. Bones in the mud. Big bones.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_forest",
+      "links": [
+        "east_road",
+        "logging_camp"
+      ]
+    },
+    {
+      "id": "east_road",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "East Road",
+      "description": "The forest road east to Hollowtown. Burnt-out cars line it, every one facing away from the Station.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "hollowtown",
+        "entry": "west_gate"
+      },
+      "links": [
+        "burnt_village"
+      ]
+    },
+    {
+      "id": "fire_tower",
+      "pos": [
+        0,
+        3
+      ],
+      "name": "Fire Tower",
+      "description": "A forestry fire tower. Its windows melted in the Lantern and set like glass icicles. There's a cache in the cab, if you trust the stairs.",
+      "tags": [
+        "landmark",
+        "stash_spot"
+      ],
+      "resources": 1,
+      "cover": 0.3,
+      "links": [
+        "hunters_blind",
+        "chapel_of_glass"
+      ]
+    },
+    {
+      "id": "chapel_of_glass",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Chapel of Glass",
+      "description": "A wooden chapel that should have burned and didn't. Its windows fused into sheets of coloured glass that sing when the wind blows. The Choir gather here to listen, and the Cantor leads them.",
+      "owner": "choir",
+      "shelter": true,
+      "tags": [
+        "home",
+        "market",
+        "safe"
+      ],
+      "resources": 1,
+      "entities": [
+        {
+          "template": "cantor",
+          "respawn_turns": 100
+        },
+        {
+          "template": "choir_zealot",
+          "respawn_turns": 45,
+          "count": 2
+        }
+      ],
+      "map_label": "Chapel",
+      "art": [
+        "        +",
+        "       /^\\",
+        "      / | \\",
+        "     /  o  \\",
+        "    |  /|\\  |",
+        "    |_|_|_|_|"
+      ],
+      "links": [
+        "logging_camp",
+        "charred_pines"
+      ]
+    },
+    {
+      "id": "logging_camp",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "Logging Camp",
+      "description": "A clearing of portable cabins and rusted machinery. Jackals pass through on the way to somewhere worse.",
+      "tags": [
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_forest",
+      "cover": 0.3,
+      "links": [
+        "burnt_village",
+        "ranger_station"
+      ]
+    },
+    {
+      "id": "burnt_village",
+      "pos": [
+        3,
+        3
+      ],
+      "name": "Burnt Village",
+      "description": "Chimneys standing alone in rows where houses were. The Choir say the people here were carried. The bones say otherwise.",
+      "tags": [
+        "hotspot",
+        "landmark"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_town",
+      "links": []
+    },
+    {
+      "id": "hunters_blind",
+      "pos": [
+        0,
+        4
+      ],
+      "name": "Hunter's Blind",
+      "description": "A camouflaged hide built into a fallen trunk. Somebody has lived here recently: a bedroll, ration tins, a carved T on the doorframe.",
+      "tags": [
+        "stash_spot"
+      ],
+      "resources": 1,
+      "cover": 0.5,
+      "map_label": "Hunter's Blind",
+      "links": [
+        "charred_pines"
+      ]
+    },
+    {
+      "id": "charred_pines",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "Charred Pines",
+      "description": "Black trunks as far as you can see, standing like spent matches. Gutterhounds lope between them.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_forest",
+      "links": [
+        "ranger_station",
+        "south_trail"
+      ]
+    },
+    {
+      "id": "ranger_station",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "Ranger Station",
+      "description": "A stone ranger station with a red roof. Runners have patched it up as a waystation. There's a stove, a bunk and a guard who doesn't sleep.",
+      "owner": "runner",
+      "shelter": true,
+      "tags": [
+        "home",
+        "safe"
+      ],
+      "resources": 1,
+      "entities": [
+        {
+          "template": "runner_guard",
+          "respawn_turns": 45
+        }
+      ],
+      "map_label": "Ranger Stn.",
+      "links": []
+    },
+    {
+      "id": "south_trail",
+      "pos": [
+        1,
+        5
+      ],
+      "name": "South Trail",
+      "description": "A muddy trail down out of the forest, toward the marsh. Bootprints going both ways, more of them going north.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "saltmarsh",
+        "entry": "ashwood_track"
+      },
+      "links": []
+    }
+  ]
+}

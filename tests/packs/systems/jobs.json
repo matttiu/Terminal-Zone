@@ -8,7 +8,7 @@
   {"id": "test_visit", "kind": "visit", "title": "Look at {place}", "text": "Go and look at {place}.",
    "to": {"map": "cordon", "location": "riverside"}, "reward": [20, 20]},
   {"id": "test_stash", "kind": "stash", "title": "Stash at {place}", "text": "Something's buried at {place}.",
-   "to": {"map": "cordon", "location": "riverside"}, "loot_table": "stash_test"},
+   "to": {"map": "cordon", "location": "riverside"}, "loot_table": "stash_test", "count": [3, 3]},
   {"id": "test_finale", "kind": "visit", "title": "The way north", "text": "Reach {place}.",
    "to": {"map": "cordon", "location": "farm"}, "once": true, "story": true, "requires": ["test_visit"],
    "ending": "You walk north and do not come back."}

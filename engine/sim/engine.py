@@ -96,8 +96,20 @@ class SimulationEngine:
         self.player.equip_best_weapon()
         self.player.wear_best_armor()
 
+        # Nobody who would shoot the player starts within a step of them.
+        start_location = self.player.location
+        near_start = {start_location.id} | set(start_location.neighbors)
+        factions = self.content.factions
+
+        def keep_clear(location, template) -> bool:
+            if location.map_id != start_location.map_id or location.id not in near_start:
+                return False
+            role = self.content.roles.get(template.role)
+            hostile = role is not None and role.hostile_to_player_on_sight
+            return hostile or factions.is_hostile_to_player(template.faction, self.player.faction)
+
         for map_zone in self.content.maps.values():
-            self.npcs.extend(self.population.seed(map_zone))
+            self.npcs.extend(self.population.seed(map_zone, keep_clear))
             for location in map_zone:
                 if location.artifact_table and location.artifact_cap > 0:
                     self.grow_artifacts(location, self.rng.randint(0, location.artifact_cap))
@@ -383,7 +395,7 @@ class SimulationEngine:
                 self.player, rules.survival, self.rng, needs=True
             )
             self._apply_belt(report)
-            if self.storm_phase == ACTIVE and not self.player.location.shelter:
+            if self.storm_phase == ACTIVE and not self.player.location.storm_proof:
                 damage = self.balance.storms.damage_per_turn
                 self.player.health -= damage
                 report.player_environment.storm_damage = damage
@@ -434,9 +446,12 @@ class SimulationEngine:
         for npc in list(self.npcs):
             if not npc.alive:
                 continue
+            if npc.template.hazard_immune:
+                environment.apply_bleeding(npc, self.balance.survival, self.rng, environment.EnvironmentReport())
+                continue
             environment.step_environment(npc, self.balance.survival, self.rng)
             by_storm = False
-            if storm and npc.alive and npc.location is not None and not npc.location.shelter:
+            if storm and npc.alive and npc.location is not None and not npc.location.storm_proof:
                 npc.health -= self.balance.storms.damage_per_turn
                 if not npc.alive:
                     by_storm = True

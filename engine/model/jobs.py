@@ -23,7 +23,7 @@ JOB_KEYS = (
     "id", "kind", "title", "text", "done_text", "reward", "renown", "favor",
     "time_limit", "target_factions", "target_templates", "items", "count",
     "item", "to_tags", "to", "loot_table", "once", "requires", "ending", "story",
-    "weight",
+    "weight", "excludes", "complete_on_arrival",
 )
 
 
@@ -51,6 +51,8 @@ class JobTemplate:
     ending: str | None = None
     story: bool = False
     weight: float = 1.0
+    excludes: tuple[str, ...] = ()
+    complete_on_arrival: bool = False
 
 
 def parse_jobs(raw: Mapping, path: str) -> dict[str, JobTemplate]:
@@ -102,6 +104,8 @@ def parse_jobs(raw: Mapping, path: str) -> dict[str, JobTemplate]:
             ending=s.get_str(entry, "ending", where, None),
             story=s.get_bool(entry, "story", where, False),
             weight=s.get_number(entry, "weight", where, 1.0),
+            excludes=tuple(s.get_id_list(entry, "excludes", where)),
+            complete_on_arrival=s.get_bool(entry, "complete_on_arrival", where, False),
         )
 
         problems = {

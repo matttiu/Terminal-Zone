@@ -1,0 +1,31 @@
+{
+  "symmetric_relations": true,
+  "default_relation": 0,
+
+  "factions": [
+    {"id": "runner",   "name": "Runner",           "color": "green",         "territory_label": "RUNNER CAMP", "playable": true},
+    {"id": "jackal",   "name": "Jackal",           "color": "red",           "territory_label": "JACKAL TURF"},
+    {"id": "corps",    "name": "Quarantine Corps", "color": "yellow",        "territory_label": "QUARANTINE LINE"},
+    {"id": "ledger",   "name": "Ledger",           "color": "cyan",          "territory_label": "LEDGER HOUSE"},
+    {"id": "meridian", "name": "Meridian",         "color": "bright_blue",   "territory_label": "MERIDIAN SITE"},
+    {"id": "choir",    "name": "Choir",            "color": "bright_magenta","territory_label": "CHOIR GROUND"},
+    {"id": "fauna",    "name": "Fauna",            "color": "magenta",       "territory_label": "INFESTED"}
+  ],
+
+  "relations": {
+    "runner":   {"jackal": -1, "fauna": -1},
+    "jackal":   {"corps": -1, "meridian": -1, "fauna": -1},
+    "corps":    {"choir": -1, "fauna": -1},
+    "ledger":   {"fauna": -1},
+    "meridian": {"choir": -1, "fauna": -1},
+    "choir":    {"fauna": -1}
+  },
+
+  "reputation": {
+    "attack_penalty": -1,
+    "hostile_threshold": -1,
+    "spreads_to_allies": true,
+    "points_per_step": 100,
+    "max_standing": 2
+  }
+}

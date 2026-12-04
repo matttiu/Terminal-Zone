@@ -374,6 +374,9 @@ def _cross_validate(content: Content) -> list[str]:
         for required in job.requires:
             if required not in content.jobs:
                 raise ContentError(f"job requires unknown job '{required}'", where)
+        for excluded in job.excludes:
+            if excluded not in content.jobs:
+                raise ContentError(f"job excludes unknown job '{excluded}'", where)
         if job.to is not None:
             target = content.maps.get(job.to[0])
             if target is None or job.to[1] not in target.locations:
@@ -398,7 +401,53 @@ def _cross_validate(content: Content) -> list[str]:
         if entry.item not in content.items:
             raise ContentError(f"start loadout names unknown item '{entry.item}'", start_path)
 
+    for zone in content.maps.values():
+        taken: dict[tuple[float, float], str] = {}
+        for location in zone:
+            if location.pos is None:
+                continue
+            if location.pos in taken:
+                raise ContentError(
+                    f"locations '{taken[location.pos]}' and '{location.id}' share map position "
+                    f"{list(location.pos)}; they would be drawn on top of each other",
+                    f"{content.source}/maps/{zone.id}.json",
+                )
+            taken[location.pos] = location.id
+
+    unreachable = _unreachable(content)
+    if unreachable:
+        shown = ", ".join(unreachable[:8]) + (" ..." if len(unreachable) > 8 else "")
+        warnings.append(f"{len(unreachable)} location(s) cannot be reached from the start: {shown}")
+
     return warnings
+
+
+def _unreachable(content: Content) -> list[str]:
+    """Every map:location the player can never walk to from the start."""
+    start = (content.start.map_id, content.start.location_id)
+    seen = {start}
+    frontier = [start]
+    while frontier:
+        map_id, location_id = frontier.pop()
+        location = content.maps[map_id].locations[location_id]
+        steps = [(map_id, other) for other in location.neighbors]
+        transition = location.transition
+        if transition is not None and transition.map_id in content.maps:
+            target = content.maps[transition.map_id]
+            if transition.entry and transition.entry in target.locations:
+                steps.append((target.id, transition.entry))
+            else:
+                steps += [(target.id, gate.id) for gate in target.gateways()]
+        for step in steps:
+            if step not in seen:
+                seen.add(step)
+                frontier.append(step)
+    return [
+        f"{zone.id}:{location.id}"
+        for zone in content.maps.values()
+        for location in zone
+        if (zone.id, location.id) not in seen
+    ]
 
 
 def load(pack_path: str | Path, root: str | Path | None = None) -> Content:

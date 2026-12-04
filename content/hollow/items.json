@@ -1,0 +1,748 @@
+{
+  "items": [
+    {
+      "id": "pistol_ammo",
+      "name": "Pistol Rounds",
+      "category": "ammo",
+      "weight": 0.01,
+      "value": 1,
+      "stackable": true,
+      "description": "9mm, boxed in fifties by whoever still runs a press."
+    },
+    {
+      "id": "shells",
+      "name": "Shotgun Shells",
+      "category": "ammo",
+      "weight": 0.04,
+      "value": 2,
+      "stackable": true,
+      "description": "Hand-loaded. Some of them even have the right amount of powder."
+    },
+    {
+      "id": "rifle_ammo",
+      "name": "Rifle Rounds",
+      "category": "ammo",
+      "weight": 0.02,
+      "value": 3,
+      "stackable": true,
+      "description": "Intermediate cartridges, Corps surplus by the stamp."
+    },
+    {
+      "id": "heavy_ammo",
+      "name": "Heavy Rounds",
+      "category": "ammo",
+      "weight": 0.03,
+      "value": 5,
+      "stackable": true,
+      "description": "Full-power rifle rounds. Meridian security buys them by the crate."
+    },
+    {
+      "id": "service_pistol",
+      "name": "Service Pistol",
+      "category": "weapon",
+      "weight": 1.1,
+      "value": 140,
+      "description": "A police sidearm from before the fence. Scuffed, honest, small.",
+      "weapon": {
+        "damage": 13,
+        "ammo": "pistol_ammo",
+        "magazine": 12,
+        "loaded": 12,
+        "accuracy": 1.0
+      }
+    },
+    {
+      "id": "revolver",
+      "name": "Long Revolver",
+      "category": "weapon",
+      "weight": 1.5,
+      "value": 260,
+      "description": "Six heavy rounds and a barrel you could hang a coat on.",
+      "weapon": {
+        "damage": 24,
+        "ammo": "pistol_ammo",
+        "magazine": 6,
+        "loaded": 6,
+        "accuracy": 1.05
+      }
+    },
+    {
+      "id": "coach_gun",
+      "name": "Coach Gun",
+      "category": "weapon",
+      "weight": 3.0,
+      "value": 220,
+      "description": "Two barrels, sawn short. Wonderful in a doorway, useless across a field.",
+      "weapon": {
+        "damage": 38,
+        "ammo": "shells",
+        "magazine": 2,
+        "loaded": 2,
+        "accuracy": 0.8
+      }
+    },
+    {
+      "id": "pump_shotgun",
+      "name": "Pump Shotgun",
+      "category": "weapon",
+      "weight": 3.6,
+      "value": 420,
+      "description": "Farm gun turned war gun. Six shells and a sound everyone recognises.",
+      "weapon": {
+        "damage": 34,
+        "ammo": "shells",
+        "magazine": 6,
+        "loaded": 6,
+        "accuracy": 0.85
+      }
+    },
+    {
+      "id": "scav_carbine",
+      "name": "Scav Carbine",
+      "category": "weapon",
+      "weight": 3.4,
+      "value": 520,
+      "description": "Three rifles' worth of parts and one rifle's worth of luck.",
+      "weapon": {
+        "damage": 30,
+        "ammo": "rifle_ammo",
+        "magazine": 20,
+        "loaded": 20,
+        "accuracy": 0.95
+      }
+    },
+    {
+      "id": "corps_rifle",
+      "name": "Corps Rifle",
+      "category": "weapon",
+      "weight": 3.9,
+      "value": 780,
+      "description": "Quarantine Corps issue. Folding stock, serial filed off by its last owner.",
+      "weapon": {
+        "damage": 40,
+        "ammo": "rifle_ammo",
+        "magazine": 30,
+        "loaded": 30,
+        "accuracy": 1.0
+      }
+    },
+    {
+      "id": "marksman_rifle",
+      "name": "Marksman Rifle",
+      "category": "weapon",
+      "weight": 4.6,
+      "value": 1100,
+      "description": "Bolt action, glass on top. One round, one problem solved.",
+      "weapon": {
+        "damage": 70,
+        "ammo": "heavy_ammo",
+        "magazine": 5,
+        "loaded": 5,
+        "accuracy": 1.25
+      }
+    },
+    {
+      "id": "battle_rifle",
+      "name": "Battle Rifle",
+      "category": "weapon",
+      "weight": 4.9,
+      "value": 1500,
+      "description": "Meridian security's answer to everything. Heavy, loud and very final.",
+      "weapon": {
+        "damage": 55,
+        "ammo": "heavy_ammo",
+        "magazine": 20,
+        "loaded": 20,
+        "accuracy": 1.05
+      }
+    },
+    {
+      "id": "respirator",
+      "name": "Respirator",
+      "category": "armor",
+      "weight": 0.6,
+      "value": 90,
+      "description": "Half-mask with two filters. Keeps the worst of the dust out of your lungs.",
+      "armor": {
+        "slot": "head",
+        "rad_protection": 0.3,
+        "damage_reduction": 0.0
+      }
+    },
+    {
+      "id": "filter_mask",
+      "name": "Full Filter Mask",
+      "category": "armor",
+      "weight": 1.2,
+      "value": 260,
+      "description": "Full face, cracked visor, new filters. You sound like a kettle.",
+      "armor": {
+        "slot": "head",
+        "rad_protection": 0.55,
+        "damage_reduction": 0.05
+      }
+    },
+    {
+      "id": "corps_helmet",
+      "name": "Corps Helmet",
+      "category": "armor",
+      "weight": 1.6,
+      "value": 320,
+      "description": "Ballistic shell with a visor that never quite closes.",
+      "armor": {
+        "slot": "head",
+        "rad_protection": 0.2,
+        "damage_reduction": 0.15
+      }
+    },
+    {
+      "id": "work_jacket",
+      "name": "Work Jacket",
+      "category": "armor",
+      "weight": 1.8,
+      "value": 70,
+      "description": "Canvas, reinforced at the elbows. Better than a shirt.",
+      "armor": {
+        "slot": "body",
+        "rad_protection": 0.05,
+        "damage_reduction": 0.08
+      }
+    },
+    {
+      "id": "padded_coat",
+      "name": "Padded Coat",
+      "category": "armor",
+      "weight": 3.5,
+      "value": 340,
+      "description": "Quilted with plates sewn into the lining. Smells of other people.",
+      "armor": {
+        "slot": "body",
+        "rad_protection": 0.1,
+        "damage_reduction": 0.2
+      }
+    },
+    {
+      "id": "corps_vest",
+      "name": "Corps Plate Vest",
+      "category": "armor",
+      "weight": 6.5,
+      "value": 900,
+      "description": "Front and back plates. The Corps bill you if you lose one.",
+      "armor": {
+        "slot": "body",
+        "rad_protection": 0.1,
+        "damage_reduction": 0.35
+      }
+    },
+    {
+      "id": "hazmat_suit",
+      "name": "Hazmat Suit",
+      "category": "armor",
+      "weight": 4.0,
+      "value": 750,
+      "description": "Yellow, sealed, ridiculous. Stops dust and almost nothing else.",
+      "armor": {
+        "slot": "body",
+        "rad_protection": 0.6,
+        "damage_reduction": 0.05
+      }
+    },
+    {
+      "id": "meridian_rig",
+      "name": "Meridian Field Rig",
+      "category": "armor",
+      "weight": 7.0,
+      "value": 2200,
+      "description": "Sealed armour with a scrubber pack. Built for walking into the Station.",
+      "armor": {
+        "slot": "body",
+        "rad_protection": 0.5,
+        "damage_reduction": 0.35
+      }
+    },
+    {
+      "id": "choir_vestments",
+      "name": "Choir Vestments",
+      "category": "armor",
+      "weight": 2.5,
+      "value": 400,
+      "description": "Layers of grey cloth stitched with lead thread. Heavier than they look.",
+      "armor": {
+        "slot": "body",
+        "rad_protection": 0.35,
+        "damage_reduction": 0.1
+      }
+    },
+    {
+      "id": "field_dressing",
+      "name": "Field Dressing",
+      "category": "medical",
+      "weight": 0.1,
+      "value": 12,
+      "stackable": true,
+      "description": "Gauze and a clip. Stops the bleeding, mostly.",
+      "effects": [
+        {
+          "op": "stop_bleeding",
+          "amount": 1
+        },
+        {
+          "op": "heal",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "id": "trauma_kit",
+      "name": "Trauma Kit",
+      "category": "medical",
+      "weight": 0.8,
+      "value": 70,
+      "description": "Clotting powder, sutures, a syringe of something. Brings you back from the edge.",
+      "effects": [
+        {
+          "op": "stop_bleeding",
+          "amount": 1
+        },
+        {
+          "op": "heal",
+          "amount": 40
+        }
+      ]
+    },
+    {
+      "id": "stimpak",
+      "name": "Combat Stim",
+      "category": "medical",
+      "weight": 0.1,
+      "value": 55,
+      "stackable": true,
+      "description": "Corps autoinjector. You will feel wonderful for an hour and terrible for a day.",
+      "effects": [
+        {
+          "op": "heal",
+          "amount": 15
+        },
+        {
+          "op": "rest",
+          "amount": 30
+        }
+      ]
+    },
+    {
+      "id": "iodine_tabs",
+      "name": "Iodine Tablets",
+      "category": "medical",
+      "weight": 0.05,
+      "value": 15,
+      "stackable": true,
+      "description": "A strip of ten. Swallow two and hope.",
+      "effects": [
+        {
+          "op": "reduce_rads",
+          "amount": 4.0
+        }
+      ]
+    },
+    {
+      "id": "rad_flush",
+      "name": "Rad Flush",
+      "category": "medical",
+      "weight": 0.3,
+      "value": 60,
+      "description": "Meridian chelation compound. Tastes of pennies and regret.",
+      "effects": [
+        {
+          "op": "reduce_rads",
+          "amount": 12.0
+        },
+        {
+          "op": "damage",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "rotgut",
+      "name": "Rotgut",
+      "category": "consumable",
+      "weight": 0.6,
+      "value": 8,
+      "description": "Distilled from something that used to be potatoes. Runners swear it helps with the dust.",
+      "effects": [
+        {
+          "op": "reduce_rads",
+          "amount": 3.0
+        },
+        {
+          "op": "rest",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "id": "hardtack",
+      "name": "Hardtack",
+      "category": "food",
+      "weight": 0.3,
+      "value": 6,
+      "stackable": true,
+      "description": "A brick of baked flour. Lasts forever, tastes of it.",
+      "effects": [
+        {
+          "op": "feed",
+          "amount": 25
+        }
+      ]
+    },
+    {
+      "id": "canned_stew",
+      "name": "Canned Stew",
+      "category": "food",
+      "weight": 0.5,
+      "value": 14,
+      "description": "Pre-fence tin, label long gone. Usually stew.",
+      "effects": [
+        {
+          "op": "feed",
+          "amount": 45
+        },
+        {
+          "op": "heal",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "smoked_meat",
+      "name": "Smoked Meat",
+      "category": "food",
+      "weight": 0.4,
+      "value": 10,
+      "description": "Tusker, they say. Don't ask what the dark bits are.",
+      "effects": [
+        {
+          "op": "feed",
+          "amount": 35
+        },
+        {
+          "op": "add_rads",
+          "amount": 0.5
+        }
+      ]
+    },
+    {
+      "id": "chicory",
+      "name": "Chicory Coffee",
+      "category": "food",
+      "weight": 0.2,
+      "value": 9,
+      "description": "Bitter, hot, and the only thing standing between you and a nap in the wrong place.",
+      "effects": [
+        {
+          "op": "rest",
+          "amount": 25
+        },
+        {
+          "op": "feed",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "id": "pipe_bomb",
+      "name": "Pipe Bomb",
+      "category": "throwable",
+      "weight": 0.6,
+      "value": 45,
+      "stackable": true,
+      "description": "Jackal workmanship: a pipe, a fuse and optimism.",
+      "throwable": {
+        "damage": [
+          20,
+          45
+        ],
+        "targets": 3,
+        "indiscriminate": true
+      }
+    },
+    {
+      "id": "frag_grenade",
+      "name": "Frag Grenade",
+      "category": "throwable",
+      "weight": 0.5,
+      "value": 110,
+      "stackable": true,
+      "description": "Corps issue. Pull, count, throw, in that order.",
+      "throwable": {
+        "damage": [
+          40,
+          70
+        ],
+        "targets": 4,
+        "indiscriminate": true
+      }
+    },
+    {
+      "id": "tick_counter",
+      "name": "Tick Counter",
+      "category": "tool",
+      "weight": 0.4,
+      "value": 120,
+      "description": "A Geiger tube wired to a speaker. It clicks louder near relics, if you know how to listen.",
+      "detector": {
+        "chance": 0.3
+      }
+    },
+    {
+      "id": "echo_detector",
+      "name": "Echo Detector",
+      "category": "tool",
+      "weight": 0.6,
+      "value": 650,
+      "description": "Pings the field and listens for what pings back. Ledger-built, Ledger-priced.",
+      "detector": {
+        "chance": 0.6
+      }
+    },
+    {
+      "id": "meridian_lens",
+      "name": "Meridian Lens",
+      "category": "tool",
+      "weight": 0.8,
+      "value": 1800,
+      "description": "A research scanner with a cracked screen. Shows you the shape of the field.",
+      "detector": {
+        "chance": 0.9
+      }
+    },
+    {
+      "id": "relic_ember",
+      "name": "Ember Bead",
+      "category": "relic",
+      "weight": 0.4,
+      "value": 420,
+      "description": "Warm as a held hand. Cuts close up faster - and leave a little glow behind.",
+      "passive": {
+        "per_turn": [
+          {
+            "op": "heal",
+            "amount": 1
+          },
+          {
+            "op": "add_rads",
+            "amount": 0.15
+          }
+        ]
+      }
+    },
+    {
+      "id": "relic_coldstone",
+      "name": "Coldstone",
+      "category": "relic",
+      "weight": 1.0,
+      "value": 380,
+      "description": "Frost forms on it in summer. It pulls the dust out of you.",
+      "passive": {
+        "per_turn": [
+          {
+            "op": "reduce_rads",
+            "amount": 0.3
+          }
+        ]
+      }
+    },
+    {
+      "id": "relic_glasswing",
+      "name": "Glasswing",
+      "category": "relic",
+      "weight": 0.2,
+      "value": 520,
+      "description": "A pane of something that refuses to fall. Your pack feels lighter with it near.",
+      "passive": {
+        "carry": 10,
+        "per_turn": [
+          {
+            "op": "add_rads",
+            "amount": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "relic_knot",
+      "name": "Knot",
+      "category": "relic",
+      "weight": 1.5,
+      "value": 600,
+      "description": "A fist of fused wire that tightens when something hits you.",
+      "passive": {
+        "damage_reduction": 0.12,
+        "per_turn": [
+          {
+            "op": "add_rads",
+            "amount": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "relic_hush",
+      "name": "Hush",
+      "category": "relic",
+      "weight": 0.5,
+      "value": 480,
+      "description": "Sound goes dull around it. So, oddly, does radiation.",
+      "passive": {
+        "rad_protection": 0.2
+      }
+    },
+    {
+      "id": "relic_mothersalt",
+      "name": "Mothersalt",
+      "category": "relic",
+      "weight": 0.7,
+      "value": 300,
+      "description": "A crust of pink crystal. Carry it and you forget to be hungry.",
+      "passive": {
+        "per_turn": [
+          {
+            "op": "feed",
+            "amount": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "relic_thrum",
+      "name": "Thrum",
+      "category": "relic",
+      "weight": 0.6,
+      "value": 340,
+      "description": "Vibrates at the edge of hearing. You don't feel tired. You don't feel much.",
+      "passive": {
+        "per_turn": [
+          {
+            "op": "rest",
+            "amount": 0.1
+          }
+        ],
+        "damage_reduction": -0.05
+      }
+    },
+    {
+      "id": "relic_lantern_shard",
+      "name": "Lantern Shard",
+      "category": "relic",
+      "weight": 0.3,
+      "value": 2500,
+      "description": "A splinter of the light that burned out Meridian. It is never quite still.",
+      "passive": {
+        "per_turn": [
+          {
+            "op": "heal",
+            "amount": 1
+          },
+          {
+            "op": "reduce_rads",
+            "amount": 0.2
+          }
+        ],
+        "rad_protection": 0.1,
+        "damage_reduction": 0.05
+      }
+    },
+    {
+      "id": "scrap_electronics",
+      "name": "Scrap Electronics",
+      "category": "salvage",
+      "weight": 0.8,
+      "value": 25,
+      "stackable": true,
+      "description": "Boards, chips, a fistful of copper. The Ledger buys it by weight."
+    },
+    {
+      "id": "battery_cell",
+      "name": "Battery Cell",
+      "category": "salvage",
+      "weight": 0.5,
+      "value": 40,
+      "stackable": true,
+      "description": "Still holds a charge. Everything out here runs on these."
+    },
+    {
+      "id": "corps_tags",
+      "name": "Corps Dog Tags",
+      "category": "salvage",
+      "weight": 0.05,
+      "value": 30,
+      "stackable": true,
+      "description": "Somebody's name, somebody's number. The Corps pay to have them back."
+    },
+    {
+      "id": "choir_token",
+      "name": "Choir Token",
+      "category": "salvage",
+      "weight": 0.05,
+      "value": 20,
+      "stackable": true,
+      "description": "A disc of fused glass, pierced for a cord. They hand them out like prayers."
+    },
+    {
+      "id": "hound_pelt",
+      "name": "Gutterhound Pelt",
+      "category": "salvage",
+      "weight": 1.2,
+      "value": 35,
+      "description": "Patchy, stinking, and wanted by every tanner south of the fence."
+    },
+    {
+      "id": "sealed_parcel",
+      "name": "Sealed Parcel",
+      "category": "quest",
+      "weight": 1.0,
+      "value": 0,
+      "description": "Wax-sealed, Ledger-stamped. Do not open. Do not lose."
+    },
+    {
+      "id": "sensor_package",
+      "name": "Sensor Package",
+      "category": "quest",
+      "weight": 2.5,
+      "value": 0,
+      "description": "A Meridian field sensor in a padded case. Blinks green when it's happy."
+    },
+    {
+      "id": "offering_bundle",
+      "name": "Choir Offering",
+      "category": "quest",
+      "weight": 1.0,
+      "value": 0,
+      "description": "Glass beads, a lock of hair and a photograph, wrapped in grey cloth."
+    },
+    {
+      "id": "corps_dispatch",
+      "name": "Corps Dispatch",
+      "category": "quest",
+      "weight": 0.2,
+      "value": 0,
+      "description": "A sealed signals pouch, red-taped. Reading it would be treason, technically."
+    },
+    {
+      "id": "teodor_journal",
+      "name": "Teodor's Journal",
+      "category": "quest",
+      "weight": 0.3,
+      "value": 0,
+      "description": "Water-stained, half the pages stuck together. The last entries are about a door under the Station."
+    },
+    {
+      "id": "detonator_core",
+      "name": "Detonator Core",
+      "category": "quest",
+      "weight": 3.0,
+      "value": 0,
+      "description": "Corps demolition charge, armed by a key you don't have. Varga's insurance policy."
+    }
+  ]
+}

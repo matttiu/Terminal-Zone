@@ -11,7 +11,7 @@ from tools.monkey import play
 SYSTEMS = str(Path(__file__).parent / "packs" / "systems")
 
 
-@pytest.mark.parametrize("pack", ["core", "dark_valley", SYSTEMS])
+@pytest.mark.parametrize("pack", ["core", "dark_valley", "hollow", SYSTEMS])
 @pytest.mark.parametrize("seed", range(6))
 def test_random_play_never_crashes(pack, seed):
     history = play(pack, seed, steps=250)

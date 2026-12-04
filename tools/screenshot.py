@@ -49,7 +49,7 @@ def screenshot(pack: str, commands: list[str], width: int = 120, height: int = 3
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("commands", nargs="*")
-    parser.add_argument("--pack", default="core")
+    parser.add_argument("--pack", default="hollow")
     parser.add_argument("--size", default="120x36")
     parser.add_argument("--seed", type=int, default=3)
     parser.add_argument("--color", action="store_true")

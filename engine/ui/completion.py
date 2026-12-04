@@ -32,6 +32,8 @@ class GameCompleter(Completer):
         player = game.player
         if kind == "exit":
             return [loc.name for loc, _crossing in game.exits()] + [
+                loc.map_label for loc, _crossing in game.exits() if loc.map_label != loc.name
+            ] + [
                 game.content.zone(loc.map_id).name for loc, crossing in game.exits() if crossing
             ]
         if kind == "npc":

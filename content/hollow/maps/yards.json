@@ -1,0 +1,357 @@
+{
+  "id": "yards",
+  "name": "The Yards",
+  "description": "Rail yards and foundries north of Fenline. The Ledger's Bazaar keeps one corner lit; the rest belongs to the Jackals and their boss, Kesh.",
+  "population": {
+    "quotas": {
+      "runner_scav": 4,
+      "jackal_thug": 4,
+      "jackal_gunman": 3
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den"
+      ],
+      "templates": [
+        {
+          "template": "skitter",
+          "weight": 0.6
+        },
+        {
+          "template": "gutterhound",
+          "weight": 0.4
+        }
+      ],
+      "chance": 0.06,
+      "count": [
+        1,
+        3
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "hollowtown_road",
+      "pos": [
+        1,
+        0
+      ],
+      "name": "Hollowtown Road",
+      "description": "The road north out of the Yards, between two embankments. Hollowtown's water tower is visible on the horizon.",
+      "tags": [
+        "gateway"
+      ],
+      "map_label": "Town Road",
+      "transition": {
+        "map": "hollowtown",
+        "entry": "south_gate"
+      },
+      "links": [
+        "overpass"
+      ]
+    },
+    {
+      "id": "overpass",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "Rail Overpass",
+      "description": "A rail bridge with a long view of the yards. Somebody up here has a rifle; somebody always does.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "cover": 0.35,
+      "map_label": "Overpass",
+      "links": [
+        "turntable",
+        "slag_heaps"
+      ]
+    },
+    {
+      "id": "slag_heaps",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Slag Heaps",
+      "description": "Black mountains of furnace waste, warm to the touch even in winter. Your counter clicks steadily, like a clock.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 0.9,
+      "anomaly_risk": 0.12,
+      "resources": 1,
+      "artifact_table": "relics_low",
+      "artifact_cap": 1,
+      "links": [
+        "foundry"
+      ]
+    },
+    {
+      "id": "derailment",
+      "pos": [
+        0,
+        2
+      ],
+      "name": "Derailment",
+      "description": "A chemical train lying on its side, tanks split. The ground around it is stained in colours that aren't in nature.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 0.6,
+      "anomaly_risk": 0.2,
+      "resources": 1,
+      "artifact_table": "relics_low",
+      "artifact_cap": 2,
+      "links": [
+        "turntable",
+        "water_tower"
+      ]
+    },
+    {
+      "id": "turntable",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Turntable",
+      "description": "A locomotive turntable, its pit full of rainwater and rusting engines. Every path in the Yards seems to cross it.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "links": [
+        "coaling_plant",
+        "bazaar"
+      ]
+    },
+    {
+      "id": "coaling_plant",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Coaling Plant",
+      "description": "A tower of hoppers and chutes, black with old coal dust. The Jackals use it as a lookout and a toilet, in that order.",
+      "tags": [
+        "hotspot"
+      ],
+      "radiation": 0.3,
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "links": [
+        "foundry",
+        "container_maze"
+      ]
+    },
+    {
+      "id": "foundry",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "Foundry",
+      "description": "A cathedral of cold furnaces. The Jackals have strung lights between the crucibles and hold court among the slag.",
+      "owner": "jackal",
+      "tags": [
+        "home",
+        "hotspot"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.4,
+      "links": [
+        "kesh_yard"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "water_tower",
+      "pos": [
+        0,
+        3
+      ],
+      "name": "Water Tower",
+      "description": "A rail water tower on iron legs. There's a cache box welded to the ladder that's older than the Lantern.",
+      "tags": [
+        "landmark",
+        "stash_spot"
+      ],
+      "resources": 1,
+      "links": [
+        "signal_box"
+      ]
+    },
+    {
+      "id": "bazaar",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "The Bazaar",
+      "description": "An engine shed turned market. Stalls of salvage, a cook-pot that never stops bubbling, and Mags at her counter in the middle, ledger open. Neutral ground, and the guards keep it that way.",
+      "owner": "ledger",
+      "shelter": true,
+      "tags": [
+        "market",
+        "home",
+        "safe"
+      ],
+      "resources": 2,
+      "entities": [
+        {
+          "template": "mags",
+          "respawn_turns": 80
+        },
+        {
+          "template": "ledger_guard",
+          "respawn_turns": 40,
+          "count": 2
+        }
+      ],
+      "art": [
+        "  ___________________",
+        " /  B A Z A A R      \\",
+        "|  [] [] [] [] [] []  |",
+        "|__||_||_||_||_||_||__|"
+      ],
+      "links": [
+        "marshalling_yard",
+        "container_maze"
+      ]
+    },
+    {
+      "id": "container_maze",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "Container Maze",
+      "description": "Shipping containers stacked three high in a maze with no map. The Jackals know every turn. You don't.",
+      "owner": "jackal",
+      "tags": [
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.5,
+      "map_label": "Containers",
+      "links": [
+        "kesh_yard",
+        "engine_sheds"
+      ]
+    },
+    {
+      "id": "kesh_yard",
+      "pos": [
+        3,
+        3
+      ],
+      "name": "Kesh's Yard",
+      "description": "A walled freight yard flying a jackal-skull flag. Kesh runs the Yards from a parlour car in the middle. Nobody walks in uninvited and walks out unchanged.",
+      "owner": "jackal",
+      "restricted": true,
+      "tags": [
+        "home"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.4,
+      "entities": [
+        {
+          "template": "kesh",
+          "respawn_turns": 200
+        },
+        {
+          "template": "jackal_lookout",
+          "respawn_turns": 50,
+          "count": 2
+        }
+      ],
+      "links": [],
+      "shelter": true
+    },
+    {
+      "id": "signal_box",
+      "pos": [
+        0,
+        4
+      ],
+      "name": "Signal Box",
+      "description": "A two-storey signal box with every lever pulled. The windows are gone; the view is still good.",
+      "tags": [
+        "landmark"
+      ],
+      "resources": 1,
+      "cover": 0.35,
+      "links": [
+        "marshalling_yard"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "marshalling_yard",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "Marshalling Yard",
+      "description": "Forty parallel tracks of rusting wagons. Easy to hide in. Easy to be hunted in.",
+      "tags": [
+        "crossroads",
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "map_label": "Marshalling",
+      "links": [
+        "engine_sheds",
+        "south_gate"
+      ]
+    },
+    {
+      "id": "engine_sheds",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "Engine Sheds",
+      "description": "Long brick sheds with engines inside, dead and dusty. Skitters nest in the inspection pits.",
+      "tags": [
+        "hotspot",
+        "mutant_den"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "links": []
+    },
+    {
+      "id": "south_gate",
+      "pos": [
+        1,
+        5
+      ],
+      "name": "Yards Gate",
+      "description": "The south entrance to the Yards: a level crossing with its barrier broken off and a Jackal tag on every surface.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "fenline",
+        "entry": "north_road"
+      },
+      "links": []
+    }
+  ]
+}

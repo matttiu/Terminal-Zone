@@ -20,7 +20,7 @@ from engine.content import loader
 from engine.errors import ContentError, ZoneError
 from engine.log import configure
 
-DEFAULT_PACK = "content/core"
+DEFAULT_PACK = "content/hollow"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

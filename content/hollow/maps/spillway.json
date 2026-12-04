@@ -1,0 +1,329 @@
+{
+  "id": "spillway",
+  "name": "The Spillway",
+  "description": "A hydroelectric dam holding back a reservoir the colour of slate. The Corps' forward garrison squats on the crest, and the road north runs straight to the Station.",
+  "population": {
+    "quotas": {
+      "corps_trooper": 4,
+      "corps_heavy": 2,
+      "runner_veteran": 2,
+      "choir_zealot": 1
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den"
+      ],
+      "templates": [
+        {
+          "template": "husk",
+          "weight": 0.5
+        },
+        {
+          "template": "loper",
+          "weight": 0.35
+        },
+        {
+          "template": "pale",
+          "weight": 0.15
+        }
+      ],
+      "chance": 0.06,
+      "count": [
+        1,
+        2
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "station_road",
+      "pos": [
+        1,
+        0
+      ],
+      "name": "Station Road",
+      "description": "A straight road north across a dead plain to Meridian Station. Cooling towers on the horizon. No cover at all.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "meridian",
+        "entry": "main_gate"
+      },
+      "links": [
+        "north_bank"
+      ]
+    },
+    {
+      "id": "pilgrim_camp",
+      "pos": [
+        0,
+        1
+      ],
+      "name": "Pilgrim Camp",
+      "description": "Tents of grey cloth around a fire that burns blue. Choir pilgrims rest here before the last walk north. They sing quietly; it's not unpleasant.",
+      "owner": "choir",
+      "shelter": true,
+      "tags": [
+        "home"
+      ],
+      "resources": 1,
+      "map_label": "Pilgrims",
+      "links": [
+        "north_bank",
+        "reservoir_shore"
+      ]
+    },
+    {
+      "id": "north_bank",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "North Bank",
+      "description": "The reservoir's north bank, where the Station road begins. The Corps have dug foxholes here and then abandoned them.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "cover": 0.4,
+      "links": [
+        "transformer_yard",
+        "dam_crest"
+      ]
+    },
+    {
+      "id": "transformer_yard",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Transformer Yard",
+      "description": "Rows of transformers humming with power from nowhere. Blue arcs jump between them when the wind changes.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 0.8,
+      "anomaly_risk": 0.3,
+      "resources": 1,
+      "artifact_table": "relics_mid",
+      "artifact_cap": 2,
+      "map_label": "Transformers",
+      "links": [
+        "floodgates"
+      ]
+    },
+    {
+      "id": "reservoir_shore",
+      "pos": [
+        0,
+        2
+      ],
+      "name": "Reservoir Shore",
+      "description": "A shingle beach on the slate-grey reservoir. The water steams on cold mornings.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 1.2,
+      "anomaly_risk": 0.1,
+      "resources": 1,
+      "artifact_table": "relics_mid",
+      "artifact_cap": 1,
+      "map_label": "Shore",
+      "links": [
+        "dam_crest",
+        "sunken_village"
+      ]
+    },
+    {
+      "id": "dam_crest",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Dam Crest",
+      "description": "The top of the dam: a two-lane road with a hundred-metre drop on one side and black water on the other. The wind up here never stops.",
+      "tags": [
+        "crossroads",
+        "landmark"
+      ],
+      "resources": 1,
+      "map_label": "Dam Crest",
+      "art": [
+        "~~~~~~~~~~~~~~~~~~~~",
+        "|==================|",
+        " \\                /",
+        "  \\    ||||||    /",
+        "   \\___||||||___/"
+      ],
+      "links": [
+        "control_tower",
+        "spillway_base"
+      ]
+    },
+    {
+      "id": "control_tower",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Control Tower",
+      "description": "The dam's control tower, sandbagged by the Corps. Inside, a wall of gauges all pointing to red.",
+      "owner": "corps",
+      "tags": [
+        "home",
+        "stash_spot"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "cover": 0.45,
+      "entities": [
+        {
+          "template": "corps_sentry",
+          "respawn_turns": 45
+        }
+      ],
+      "map_label": "Control Twr.",
+      "links": [
+        "floodgates",
+        "turbine_hall"
+      ]
+    },
+    {
+      "id": "floodgates",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "Floodgates",
+      "description": "Six steel floodgates, three stuck open. The spill thunders past, raising a mist that glitters like the Glasslands.",
+      "tags": [
+        "anomalous"
+      ],
+      "anomaly_risk": 0.2,
+      "resources": 1,
+      "artifact_table": "relics_low",
+      "artifact_cap": 1,
+      "links": []
+    },
+    {
+      "id": "sunken_village",
+      "pos": [
+        0,
+        3
+      ],
+      "name": "Sunken Village",
+      "description": "A village drowned when the reservoir filled, decades before the Lantern. In low water the rooftops break the surface. Husks walk the streets below.",
+      "tags": [
+        "mutant_den"
+      ],
+      "radiation": 0.7,
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "map_label": "Sunken Vil.",
+      "links": [
+        "spillway_base"
+      ]
+    },
+    {
+      "id": "spillway_base",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Spillway Garrison",
+      "description": "The Corps' forward base: prefab barracks, a vehicle park with no fuel and a quartermaster who sells to anyone with scrip. The last friendly roof before the Station.",
+      "owner": "corps",
+      "shelter": true,
+      "tags": [
+        "home",
+        "market"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "entities": [
+        {
+          "template": "dunn",
+          "respawn_turns": 90
+        },
+        {
+          "template": "corps_sentry",
+          "respawn_turns": 40,
+          "count": 2
+        }
+      ],
+      "map_label": "Garrison",
+      "links": [
+        "turbine_hall",
+        "south_dam_road"
+      ]
+    },
+    {
+      "id": "turbine_hall",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "Turbine Hall",
+      "description": "A hall of turbines the size of houses, still turning, still generating. Nobody knows where the power goes.",
+      "tags": [
+        "hotspot"
+      ],
+      "radiation": 0.4,
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "links": [
+        "outflow_channel"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "outflow_channel",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "Outflow Channel",
+      "description": "The concrete channel below the dam, slick with algae and loud with water. Things wash down here from the reservoir.",
+      "tags": [
+        "anomalous",
+        "stash_spot"
+      ],
+      "anomaly_risk": 0.15,
+      "resources": 2,
+      "loot_table": "scavenge_marsh",
+      "artifact_table": "relics_low",
+      "artifact_cap": 1,
+      "map_label": "Outflow",
+      "links": [
+        "south_dam_road"
+      ]
+    },
+    {
+      "id": "south_dam_road",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "South Dam Road",
+      "description": "The road up from the Glasslands to the dam, switchbacking past Corps warning signs.",
+      "tags": [
+        "gateway"
+      ],
+      "map_label": "Dam Road",
+      "transition": {
+        "map": "glasslands",
+        "entry": "reservoir_road"
+      },
+      "links": []
+    }
+  ]
+}

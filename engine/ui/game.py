@@ -381,7 +381,8 @@ class Game:
 
         wanted = squash(query)
         for destination, crossing in exits:
-            names = {squash(destination.id), squash(destination.name)}
+            # The map may print a shorter label; whatever the player read works.
+            names = {squash(destination.id), squash(destination.name), squash(destination.map_label)}
             if crossing:
                 zone = self.content.zone(destination.map_id)
                 names |= {squash(zone.id), squash(zone.name)}
@@ -391,6 +392,7 @@ class Game:
         matches = [
             (destination, crossing) for destination, crossing in exits
             if wanted in squash(destination.name) or wanted in squash(destination.id)
+            or wanted in squash(destination.map_label)
         ]
         if len(matches) == 1:
             return matches[0]

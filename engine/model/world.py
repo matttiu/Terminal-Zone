@@ -21,7 +21,7 @@ LOCATION_KEYS = (
     "links", "transition", "entities", "pos", "map_label", "art",
     "cover", "artifact_table", "artifact_cap",
 )
-MAP_KEYS = ("id", "name", "description", "population", "ambient_spawns", "locations")
+MAP_KEYS = ("id", "name", "description", "population", "ambient_spawns", "locations", "underground")
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ class Location:
         "radiation", "anomaly_risk", "loot_table", "tags", "transition",
         "spawns", "neighbors", "max_resources", "resources", "corpses",
         "ground_items", "pos", "map_label", "art",
-        "cover", "artifact_table", "artifact_cap", "artifacts",
+        "cover", "artifact_table", "artifact_cap", "artifacts", "underground",
     )
 
     def __init__(
@@ -119,6 +119,8 @@ class Location:
         self.artifact_table = artifact_table
         self.artifact_cap = artifact_cap
         self.artifacts: list = []
+        # Set from the map: nothing on the surface (storms) reaches down here.
+        self.underground = False
 
         self.neighbors: dict[str, "Location"] = {}
         self.max_resources = max(0, int(resources))
@@ -141,6 +143,11 @@ class Location:
 
     def has_any_tag(self, tags: Iterable[str]) -> bool:
         return any(tag.lower() in self.tags for tag in tags)
+
+    @property
+    def storm_proof(self) -> bool:
+        """Whether a storm can reach someone standing here."""
+        return self.shelter or self.underground
 
     @property
     def is_gateway(self) -> bool:
@@ -176,6 +183,7 @@ class ZoneMap:
         self.quotas: dict[str, int] = {}
         self.spawn_tags: tuple[str, ...] = ()
         self.ambient_spawns: tuple["AmbientSpawn", ...] = ()
+        self.underground = False
 
     # --- structure ---
     def add(self, location: Location) -> None:
@@ -457,6 +465,9 @@ def parse_map(raw: Mapping, path: str) -> ZoneMap:
             )
         )
     zone.ambient_spawns = tuple(ambient)
+    zone.underground = s.get_bool(raw, "underground", path, False)
+    for location in zone:
+        location.underground = zone.underground
 
     unexpected = s.unknown_keys(raw, MAP_KEYS, path)
     if unexpected:

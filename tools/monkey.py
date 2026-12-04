@@ -115,7 +115,7 @@ def play(pack: str, seed: int, steps: int, quiet: bool = True) -> list[str] | No
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pack", default="core")
+    parser.add_argument("--pack", default="hollow")
     parser.add_argument("--games", type=int, default=10)
     parser.add_argument("--steps", type=int, default=300)
     parser.add_argument("--seed", type=int, default=0, help="first seed")

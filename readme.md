@@ -1,10 +1,16 @@
-# S.T.A.L.K.E.R — Terminal Zone
+# Terminal Zone
 
-A text survival simulation in the shape of a terminal, aiming at what *Shadow of
-Chernobyl* promised: a world that runs whether or not you are looking at it.
-Stalkers scavenge, fight, loot the dead, haul salvage to traders, and migrate
-between levels while you are somewhere else entirely. The PDA feed is how you
-find out what happened.
+A text survival simulation in the shape of a terminal: a world that runs whether
+or not you are looking at it. Scavengers search, fight, loot the dead, haul
+salvage to traders, and migrate between regions while you are somewhere else
+entirely. The PDA feed is how you find out what happened.
+
+The default world is **The Hollow**: a quarantined valley around a research
+station that lit up like a second sun twelve years ago. Ten regions and 137
+places, five factions with their own agendas, relics to find, a storm that comes
+every couple of days, and a story with three endings depending on whose side
+you take. The original prototype world (`content/core`, inspired by
+*S.T.A.L.K.E.R.*) still ships as a small classic pack.
 
 It is also a **modular engine**. Every faction, item, weapon, mutant, dialogue
 line, map node and balance number lives in JSON under `content/`. Point the
@@ -70,8 +76,9 @@ console that mangles box-drawing characters, add `--ascii`.
 ### Command line
 
 ```bash
-python main.py                                  # play the stock Zone
-python main.py --content content/dark_valley    # play with the example mod
+python main.py                                  # play The Hollow
+python main.py --content content/core           # the small classic prototype world
+python main.py --content content/dark_valley    # classic world plus the example mod
 python main.py --seed 42                        # reproducible run
 python main.py --validate                       # check content, don't play
 python main.py --simulate 500 --seed 1          # run A-Life headless, print a report
@@ -82,7 +89,7 @@ python main.py --version
 
 | Flag | Meaning |
 | --- | --- |
-| `--content <dir>` | Content pack directory. Default `content/core`. |
+| `--content <dir>` | Content pack directory. Default `content/hollow`. |
 | `--seed <int>` | Seed the RNG. Same seed + same input = same run, exactly. |
 | `--validate` | Load and cross-check the pack, print a summary, exit. |
 | `--simulate <turns>` | Run the world with no player and report on it. |
@@ -90,7 +97,9 @@ python main.py --version
 | `--ascii` | Draw everything with plain ASCII. |
 
 `--validate` is the one you will use constantly while editing JSON. Get in the
-habit of running it after every change.
+habit of running it after every change. Besides every id and field, it refuses two places that
+share a map `pos`, and warns about any place the player could never walk to
+from the start.
 
 ### Exit codes
 
@@ -104,7 +113,10 @@ habit of running it after every change.
 
 ## 2. Your first ten minutes as a player
 
-You start in Rookie Village with a Makarov, a gasmask, 24 rounds and 100 RU.
+In The Hollow you start at Lowgate, the runner camp on the southern fence, with
+a service pistol, a respirator, a work jacket, two field dressings, some
+hardtack, a Tick Counter detector and 150 scrip. Talk to Mother Hask: her first
+job starts the story. (Other packs start you elsewhere.)
 
 **The title menu** offers *New game* (save anywhere with `save [slot]`, load
 your last save after death), *New hardcore game* (one life; the game saves
@@ -274,6 +286,8 @@ content/                    THE GAME WORLD — all of it
       cordon.json           one file per level
       garbage.json
   dark_valley/              an example mod that builds on core
+  hollow/                   THE DEFAULT WORLD — a standalone pack: ten maps,
+                            jobs.json with the story, every optional system on
 
 engine/                     THE RULES — knows how, never what
   __init__.py               version and ENGINE_API
@@ -481,7 +495,8 @@ One file per level, listed under `files.maps`.
 | `name`, `description` | Shown in the UI. |
 | `population.quotas` | `{template_id: count}` — how many of each template belong here. |
 | `population.spawn_tags` | Tags marking where replacement migrants walk in. |
-| `ambient_spawns` | Recurring wildlife rules, applied to every node carrying the tags. |
+| `ambient_spawns` | Recurring wildlife rules, applied to every node carrying the tags. They never push the world past `balance.world.max_global_npcs`. |
+| `underground` | `true` for tunnels and caves: storms cannot reach anyone on this map. Default `false`. |
 | `locations` | The nodes. |
 
 ### Location fields
@@ -939,6 +954,8 @@ goal the role defines, or loading fails.
 | `dialogue` | faction default | Dialogue id. |
 | `trade` | none | Makes it a trader. |
 | `natural_weapon` | none | `{"damage": N}` — claws, for things with no gun. |
+| `hazard_immune` | `false` | Radiation, anomalies and storms leave it alone. For creatures born of the field. |
+| `jobs` | `[]` | Job ids this NPC offers (see *Jobs* above). |
 | `tags` | `[]` | Free-form, for your own use. |
 
 **`trade`** — a trader's shop.
@@ -1077,7 +1094,7 @@ dialogue option with `"action": "jobs"` (or the `jobs` command) opens the board.
 
 | Field | Meaning |
 | --- | --- |
-| `kind` | `kill` (a living NPC matching `target_factions` / `target_templates`), `fetch` (bring `count` of one of `items`), `deliver` (carry the `item` it hands you to the destination), `visit` (reach the destination), `stash` (search the destination; you find rolls from `loot_table`). |
+| `kind` | `kill` (a living NPC matching `target_factions` / `target_templates`), `fetch` (bring `count` of one of `items`), `deliver` (carry the `item` it hands you to the destination), `visit` (reach the destination), `stash` (search the destination; you find `count` rolls from `loot_table`). |
 | `to` / `to_tags` | The destination: one exact node, or any node with one of the tags (nearby ones preferred). |
 | `title` / `text` / `done_text` | Shown on the board and on completion. `{target}`, `{place}`, `{region}`, `{item}`, `{count}`, `{reward}`, `{giver}` are filled in. |
 | `reward` / `renown` / `favor` | Money range, renown, and goodwill with the giver's faction. |
@@ -1085,6 +1102,8 @@ dialogue option with `"action": "jobs"` (or the `jobs` command) opens the board.
 | `once` / `requires` / `story` | Never repeat; only offer after these job ids are done; always show it (highlighted) when eligible. Chain these for a storyline. |
 | `ending` | Finishing this job ends the game with this text. A `visit` ending completes on arrival. |
 | `weight` | How often an ordinary job is picked for the board. |
+| `complete_on_arrival` | A `visit` job pays the moment you arrive instead of asking you to report back. |
+| `excludes` | Never offer this job once any of these job ids is taken or done. Use it to make branching story paths exclusive. |
 
 The validator checks every id a job names and warns about jobs no template
 offers.

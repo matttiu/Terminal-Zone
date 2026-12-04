@@ -1,0 +1,390 @@
+{
+  "id": "fenline",
+  "name": "Fenline",
+  "description": "The southern edge of the Hollow, inside the quarantine wire. Potato fields gone to seed, a dead highway, and the camp at Lowgate.",
+  "population": {
+    "quotas": {
+      "runner_scav": 6,
+      "jackal_thug": 4,
+      "corps_trooper": 2
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den"
+      ],
+      "templates": [
+        {
+          "template": "gutterhound",
+          "weight": 0.7
+        },
+        {
+          "template": "skitter",
+          "weight": 0.3
+        }
+      ],
+      "chance": 0.072,
+      "count": [
+        1,
+        3
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "saltmarsh_road",
+      "pos": [
+        0,
+        0
+      ],
+      "name": "Saltmarsh Road",
+      "description": "A raised road running west into reed and fog. The tarmac is soft underfoot, like it's thinking about becoming mud.",
+      "tags": [
+        "gateway"
+      ],
+      "map_label": "Marsh Road",
+      "transition": {
+        "map": "saltmarsh",
+        "entry": "causeway"
+      },
+      "links": [
+        "drowned_church"
+      ]
+    },
+    {
+      "id": "north_road",
+      "pos": [
+        2,
+        0
+      ],
+      "name": "North Road",
+      "description": "The highway north, toward the rail yards. Somebody has painted RUNNERS ONLY on the crash barrier, and somebody else has shot it full of holes.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "yards",
+        "entry": "south_gate"
+      },
+      "links": [
+        "highway_bridge"
+      ]
+    },
+    {
+      "id": "drowned_church",
+      "pos": [
+        0,
+        1
+      ],
+      "name": "Drowned Church",
+      "description": "A brick church sunk to its windows in black water. The bell still rings when the Tide comes, though nobody has climbed the tower in years.",
+      "tags": [
+        "landmark",
+        "anomalous"
+      ],
+      "anomaly_risk": 0.1,
+      "resources": 2,
+      "map_label": "Church",
+      "artifact_table": "relics_low",
+      "artifact_cap": 1,
+      "art": [
+        "      +",
+        "     /_\\",
+        "  __|[ ]|__",
+        " ~~~|___|~~~~",
+        "~~~~~~~~~~~~~"
+      ],
+      "links": [
+        "willow_farm"
+      ]
+    },
+    {
+      "id": "willow_farm",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "Willow Farm",
+      "description": "A farmhouse with its roof stove in by a tree that wasn't there when it was built. The willows grow in a perfect circle around it.",
+      "tags": [
+        "hotspot",
+        "stash_spot"
+      ],
+      "resources": 3,
+      "links": [
+        "potato_fields",
+        "highway_bridge"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "highway_bridge",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Highway Bridge",
+      "description": "An overpass with two lanes of rusted cars, nose to tail, abandoned in the evacuation. The doors are all open. Everybody ran the same way.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 2,
+      "cover": 0.35,
+      "map_label": "Bridge",
+      "links": [
+        "old_highway",
+        "scrapyard"
+      ]
+    },
+    {
+      "id": "scrapyard",
+      "pos": [
+        3,
+        1
+      ],
+      "name": "Scrapyard",
+      "description": "Towers of crushed cars and a crane with its arm frozen mid-swing. Jackals have strung a tarp between two stacks and call it home.",
+      "owner": "jackal",
+      "tags": [
+        "home",
+        "hotspot"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.4,
+      "links": [
+        "relay_mast",
+        "bus_depot"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "relay_mast",
+      "pos": [
+        4,
+        1
+      ],
+      "name": "Relay Mast",
+      "description": "Signal Hill's relay mast, a hundred metres of lattice steel. On a clear night its dish still catches voices from the north - some of them from people long dead.",
+      "tags": [
+        "landmark"
+      ],
+      "radiation": 0.3,
+      "resources": 1,
+      "map_label": "Signal Hill",
+      "art": [
+        "     |",
+        "    /|\\",
+        "   / | \\",
+        "  /  |  \\",
+        "     |",
+        "  ___|___"
+      ],
+      "links": [
+        "pylon_field"
+      ]
+    },
+    {
+      "id": "potato_fields",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Potato Fields",
+      "description": "Furrows gone wild, the plants grown waist high and pale as paper. Something has been digging here. Something with claws.",
+      "tags": [
+        "mutant_den",
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_forest",
+      "links": [
+        "old_highway",
+        "irrigation_ditch"
+      ]
+    },
+    {
+      "id": "old_highway",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Old Highway",
+      "description": "Six lanes of cracked concrete heading north into haze. Runners walk the median; the verges are where the hounds sleep.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "links": [
+        "bus_depot",
+        "lowgate"
+      ]
+    },
+    {
+      "id": "bus_depot",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "Bus Depot",
+      "description": "A depot full of evacuation buses that never left. Some still have bags on the seats. Runners pick them over; the Hollow puts more back.",
+      "tags": [
+        "hotspot",
+        "stash_spot"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "links": [
+        "pylon_field",
+        "checkpoint_nine"
+      ]
+    },
+    {
+      "id": "pylon_field",
+      "pos": [
+        4,
+        2
+      ],
+      "name": "Pylon Field",
+      "description": "A line of high-voltage pylons marching north, their cables long gone. The air between them crackles and smells of hot pennies.",
+      "tags": [
+        "anomalous"
+      ],
+      "anomaly_risk": 0.2,
+      "radiation": 0.4,
+      "resources": 1,
+      "artifact_table": "relics_low",
+      "artifact_cap": 2,
+      "links": []
+    },
+    {
+      "id": "sinkhole",
+      "pos": [
+        0,
+        3
+      ],
+      "name": "The Sinkhole",
+      "description": "A pit fifty metres across where the ground simply went down. Your counter crackles at the lip. At the bottom, something glints.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 0.8,
+      "anomaly_risk": 0.15,
+      "resources": 1,
+      "artifact_table": "relics_low",
+      "artifact_cap": 1,
+      "map_label": "Sinkhole",
+      "links": [
+        "irrigation_ditch",
+        "the_wire"
+      ]
+    },
+    {
+      "id": "irrigation_ditch",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Irrigation Ditch",
+      "description": "A concrete channel, waist deep, that runs between the fields. The best cover in Fenline, and everybody knows it.",
+      "tags": [
+        "stash_spot"
+      ],
+      "resources": 1,
+      "cover": 0.45,
+      "map_label": "Ditch",
+      "links": [
+        "lowgate"
+      ]
+    },
+    {
+      "id": "lowgate",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "Lowgate",
+      "description": "A camp built inside a highway toll plaza. Corrugated walls, a fire in an oil drum, and Mother Hask's chair by the old ticket window. It's the closest thing to safety in the Hollow.",
+      "owner": "runner",
+      "shelter": true,
+      "tags": [
+        "market",
+        "home",
+        "safe"
+      ],
+      "resources": 2,
+      "entities": [
+        {
+          "template": "mother_hask",
+          "respawn_turns": 90
+        },
+        {
+          "template": "pell",
+          "respawn_turns": 80
+        },
+        {
+          "template": "runner_guard",
+          "respawn_turns": 40,
+          "count": 2
+        }
+      ],
+      "art": [
+        "  _______________",
+        " |  LOW  |  GATE |",
+        " |_[]____|____[]_|",
+        "  ||  )  (  ) ||",
+        "~~^^~~~~(~)~~~~^^~"
+      ],
+      "links": [
+        "the_wire"
+      ]
+    },
+    {
+      "id": "the_wire",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "The Wire",
+      "description": "The quarantine fence: three metres of mesh and razor wire, sagging and patched and cut in a hundred places. The world you came from is on the other side. It looks very far away.",
+      "tags": [
+        "landmark"
+      ],
+      "resources": 1,
+      "cover": 0.2,
+      "links": []
+    },
+    {
+      "id": "checkpoint_nine",
+      "pos": [
+        3,
+        4
+      ],
+      "name": "Checkpoint Nine",
+      "description": "A Corps checkpoint of sandbags and a prefab hut. The soldiers here are bored, underpaid and armed, which is the worst combination.",
+      "owner": "corps",
+      "tags": [
+        "home",
+        "gateway"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_military",
+      "map_label": "Checkpoint 9",
+      "entities": [
+        {
+          "template": "corps_sentry",
+          "respawn_turns": 40,
+          "count": 2
+        }
+      ],
+      "links": []
+    }
+  ]
+}

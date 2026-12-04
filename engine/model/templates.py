@@ -16,7 +16,7 @@ from ..errors import ContentError
 TEMPLATE_KEYS = (
     "id", "name", "name_generator", "display_type", "faction", "role", "unique",
     "health", "carry_capacity", "money", "loadout", "dialogue", "trade",
-    "natural_weapon", "tags", "jobs",
+    "natural_weapon", "tags", "jobs", "hazard_immune",
 )
 
 
@@ -73,6 +73,8 @@ class EntityTemplate:
     name_generator: str | None = None
     display_type: str | None = None
     unique: bool = False
+    # Creatures of the field: radiation, anomalies and storms leave them alone.
+    hazard_immune: bool = False
     health: int = 100
     carry_capacity: float = 30.0
     money: int = 0
@@ -183,6 +185,7 @@ def parse_templates(raw: Mapping, path: str) -> dict[str, EntityTemplate]:
             name_generator=generator,
             display_type=s.get_str(entry, "display_type", where, None),
             unique=s.get_bool(entry, "unique", where, False),
+            hazard_immune=s.get_bool(entry, "hazard_immune", where, False),
             health=s.get_int(entry, "health", where, 100),
             carry_capacity=s.get_number(entry, "carry_capacity", where, 30.0),
             money=s.get_int(entry, "money", where, 0),

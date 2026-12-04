@@ -87,6 +87,9 @@ class JobBoard:
             or any(job.template.id == template.id and job.state != FAILED for job in self.jobs)
         ):
             return False
+        taken = self.completed | {job.template.id for job in self.jobs if job.is_open}
+        if any(other in taken for other in template.excludes):
+            return False
         return all(required in self.completed for required in template.requires)
 
     def _generate(self, npc: Npc, engine) -> list[Job]:
@@ -191,7 +194,7 @@ class JobBoard:
             else:
                 lines.append(f"You take the {package.name}.")
         if job.kind == "stash":
-            for _ in range(3):
+            for _ in range(engine.rng.randint(*job.template.count)):
                 item = engine.content.roll_loot(job.template.loot_table, engine.rng)
                 if item is not None:
                     job.stash.append(item)
@@ -217,9 +220,9 @@ class JobBoard:
                 job.state = READY
                 news.append(f"{job.target_name} is dead. Collect from {job.giver_name}.")
             elif job.kind == "visit" and self._at(player, job):
-                if job.template.ending:
-                    # Reaching the end of the road is the whole point; nobody
-                    # to report back to.
+                if job.template.ending or job.template.complete_on_arrival:
+                    # Reaching the place is the whole point; nobody to report
+                    # back to.
                     news.extend(self._pay(job, engine))
                 else:
                     job.state = READY
