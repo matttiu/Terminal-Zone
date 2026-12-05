@@ -74,7 +74,11 @@ out, if you're careful.
 
 ## Play
 
-Python 3.10 or newer.
+**Windows:** grab the zip from the Releases page, unzip, double-click
+`TerminalZone.exe`. No Python needed, and the worlds stay plain JSON in
+`content\` for modding.
+
+**From source:** Python 3.10 or newer.
 
 ```bash
 pip install -r requirements.txt

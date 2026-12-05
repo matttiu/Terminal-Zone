@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "terminal-zone"
-version = "2.0.1"
+version = "2.0.2"
 description = "A terminal survival sim whose whole world is JSON: scavenge, fight and choose a side in a quarantined valley."
 readme = "readme.md"
 requires-python = ">=3.10"
@@ -17,6 +17,7 @@ classifiers = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+build = ["pyinstaller>=6"]
 
 [project.scripts]
 terminal-zone = "main:main"
@@ -25,7 +26,12 @@ terminal-zone = "main:main"
 py-modules = ["main"]
 
 [tool.setuptools.packages.find]
-include = ["engine*"]
+# content/ is not Python, but shipping it as package data puts it beside
+# engine/ in site-packages, where engine.paths looks for it.
+include = ["engine*", "content*"]
+
+[tool.setuptools.package-data]
+content = ["**/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

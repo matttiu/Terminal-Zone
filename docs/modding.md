@@ -26,6 +26,10 @@ and field, layering mods on other packs, and recipes. Back to the
 
 ## 1. Your first mod in five minutes
 
+> **Playing the Windows exe?** Everything here works the same: open a terminal in
+> the game folder and type `TerminalZone.exe` wherever this guide says
+> `python main.py`. The `content` folder sits next to the exe.
+
 ```bash
 python main.py --new-pack content/my_mod
 ```

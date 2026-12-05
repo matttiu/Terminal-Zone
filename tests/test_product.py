@@ -107,3 +107,21 @@ def test_new_pack_refuses_a_folder_with_files():
     (target / "precious.txt").write_text("keep me")
     with pytest.raises(ContentError):
         create_pack(target, CONTENT / "hollow")
+
+
+def test_exe_build_reads_content_beside_the_exe(monkeypatch, tmp_path):
+    """In the PyInstaller build, content/ sits next to TerminalZone.exe so it stays moddable."""
+    import sys
+
+    from engine import paths
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "TerminalZone.exe"))
+    assert paths.is_frozen()
+    assert paths.install_root() == tmp_path.resolve()
+
+
+def test_source_checkout_reads_repo_content():
+    from engine import paths
+
+    assert (paths.CONTENT_ROOT / "hollow" / "manifest.json").is_file()

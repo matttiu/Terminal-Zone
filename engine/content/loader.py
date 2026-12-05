@@ -25,6 +25,7 @@ from ..model.loot import parse_loot
 from ..model.roles import parse_roles
 from ..model.templates import LoadoutEntry, parse_name_generators, parse_templates
 from ..model.world import parse_map
+from ..paths import CONTENT_ROOT
 from . import schema as s
 from .registry import Content, StartConfig
 
@@ -109,7 +110,7 @@ def _resolve_files(pack_dir: Path, patterns: Iterable[str], section: str) -> lis
 
 
 # The packs that ship with the game, searched after the pack's own folder.
-SHIPPED_PACKS = Path(__file__).resolve().parents[2] / "content"
+SHIPPED_PACKS = CONTENT_ROOT
 
 
 def _absorb_pack(pack_dir: Path, raw: _RawPack, seen: set[str], root: Path) -> None:

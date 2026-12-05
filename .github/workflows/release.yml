@@ -1,0 +1,78 @@
+# Builds the Windows release and attaches it to a GitHub Release.
+#
+# To release: bump the version in engine/__init__.py and pyproject.toml, add a
+# CHANGELOG entry, commit, then push a matching tag:
+#
+#     git tag v2.0.2
+#     git push origin v2.0.2
+#
+# "Run workflow" on the Actions tab builds the zip without releasing, as a
+# downloadable artifact, for trying a build before tagging it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install -e ".[dev,build]"
+
+      - name: Tag matches the game's version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version=$(python -c "import engine; print(engine.__version__)")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match engine.__version__ ($version)." >&2
+            exit 1
+          fi
+
+      - name: Tests
+        run: python -m pytest
+
+      - name: Build exe
+        run: python tools/build_exe.py
+
+      - name: Release notes from CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## $version" '$0==v{on=1;next} /^## /{if(on)exit} on' CHANGELOG.md > notes.md
+          cat >> notes.md <<'EOF'
+
+          ---
+          **Windows:** download the zip, unzip it anywhere, double-click `TerminalZone.exe`.
+          Windows may warn that the app is unrecognised (it is not signed): click
+          *More info* then *Run anyway*. Read `README.txt` in the folder for mods.
+
+          **Mac / Linux / with Python:** `pipx install git+<this repository's URL>@${{ github.ref_name }}`, then run `terminal-zone`.
+          EOF
+
+      - name: Upload build (manual runs)
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: TerminalZone-windows
+          path: dist/*.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          body_path: notes.md

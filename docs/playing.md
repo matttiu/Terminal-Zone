@@ -27,6 +27,22 @@ work. For the default world's places, people, items and story, see
 
 ## 1. Installing and starting
 
+### Windows, no Python needed
+
+Download `TerminalZone-<version>-windows.zip` from the repository's
+**Releases** page, unzip it anywhere, and double-click `TerminalZone.exe`.
+
+Windows may say *"Windows protected your PC"* the first time, because the exe
+is not signed. Click **More info**, then **Run anyway**. The options below work
+the same way: `TerminalZone.exe --ascii`, `TerminalZone.exe --plain`, and so on.
+
+The worlds are plain JSON in the `content\` folder next to the exe, so
+[modding](modding.md) works exactly as it does from source. Saves live in
+`%USERPROFILE%\.terminal_zone`, so you can swap in a newer version of the
+folder without losing them.
+
+### With Python (any system)
+
 You need **Python 3.10 or newer**. From the game folder:
 
 ```bash
@@ -38,6 +54,13 @@ To get a `terminal-zone` command that works from any folder:
 
 ```bash
 pip install -e .
+terminal-zone
+```
+
+Or, without cloning, if you have access to the repository:
+
+```bash
+pipx install git+<repository URL>
 terminal-zone
 ```
 

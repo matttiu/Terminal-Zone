@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.2
+
+First downloadable release.
+
+- **Windows build:** a zip with `TerminalZone.exe`, no Python needed. The
+  worlds ship as plain JSON in `content\` next to the exe, so modding works
+  exactly as from source. Built by `tools/build_exe.py`; pushing a `v*` tag
+  builds it on GitHub and attaches it to a Release.
+- **`pip install` / `pipx install` now include the worlds.** Before, only an
+  editable install (`pip install -e .`) could find `content/`.
+- **Wounded NPCs retreat sensibly:** breaking off a fight, they fall back only
+  to places they would normally walk into, never into hostile turf.
+- **One toll covers a whole border crossing:** paying at a gateway also opens
+  the matching gate on the far map.
+- **New doc:** [quests and story reference](docs/quests.md), every job, choice
+  and ending word for word, with a list of story loose ends.
+
 ## 2.0.1
 
 Fixes from the first playtest.

@@ -15,14 +15,14 @@ import argparse
 import sys
 from pathlib import Path
 
-from engine import __version__
+from engine import __version__, paths
 from engine.content import loader
 from engine.errors import ContentError, ZoneError
 from engine.log import configure
 
-# Resolved from this file, not the working directory, so the installed
-# ``terminal-zone`` command finds the shipped world from anywhere.
-DEFAULT_PACK = str(Path(__file__).resolve().parent / "content" / "hollow")
+# Resolved from the install, not the working directory, so the installed
+# ``terminal-zone`` command and the exe find the shipped world from anywhere.
+DEFAULT_PACK = str(paths.DEFAULT_PACK)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -125,7 +125,8 @@ def main(argv: list[str] | None = None) -> int:
         except ContentError as error:
             print(f"Could not create the pack:\n  {error}", file=sys.stderr)
             return 2
-        print(f"Created {target}. Play it:  python main.py --content {target.as_posix()}")
+        launcher = Path(sys.executable).name if paths.is_frozen() else "python main.py"
+        print(f"Created {target}. Play it:  {launcher} --content {target}")
         return 0
 
     try:
@@ -154,5 +155,29 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def _run_frozen() -> int:
+    """The exe's entry: same as ``main``, but never vanish on an error.
+
+    Double-clicking the exe opens a console that closes the moment the
+    program exits, which would hide any error message before it can be read.
+    """
+    try:
+        code = main()
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException:
+        import traceback
+
+        traceback.print_exc()
+        code = 1
+    if code and sys.stdin and sys.stdin.isatty():
+        try:
+            print()
+            input("Press Enter to close.")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    return code
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_run_frozen() if paths.is_frozen() else main())
