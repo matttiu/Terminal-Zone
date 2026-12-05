@@ -500,6 +500,13 @@ class Game:
 
         if outcome.granted_passage and target is not None:
             self.player.grant_passage(target)
+            # A toll paid at a border buys the whole crossing: clear the matching
+            # gate on the far map too, so one bribe gets the player through
+            # instead of being stopped again a step later.
+            if target.is_gateway:
+                far_side = self.content.resolve_transition(target)
+                if far_side is not None:
+                    self.player.grant_passage(far_side)
             self.say(self.palette.friendly(f"The way to {target.name} is open."))
             from .commands import perform_move
 

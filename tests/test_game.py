@@ -177,3 +177,59 @@ def test_drawing_on_a_checkpoint_guard_steps_up_and_fires():
     game.execute(str(attack_index))
     assert game.player.location is bridge
     assert guard.health < health or not guard.alive
+
+
+def test_paying_a_border_toll_clears_both_checkpoints():
+    """One bribe buys the whole crossing, not just the near-side gate."""
+    game = new_game()
+    engine = game.engine
+    zone = engine.zone
+    checkpoint = zone.get("checkpoint")
+    approach = checkpoint.neighbor_list()[0]
+    game.player.location = approach
+    game.player.money = 500
+    guard = next(n for n in engine.npcs if n.faction == checkpoint.owner)
+    guard.location = checkpoint
+    for npc in engine.npcs_at(approach):
+        npc.location = zone.get("farm")  # Clear the way so nobody shoots the player's back.
+    game.execute("go checkpoint")
+    assert game.conversation is not None
+    pay_index = next(
+        i for i, option in enumerate(game.conversation.options, 1) if option.action == "pay"
+    )
+    game.execute(str(pay_index))
+    far_side = game.content.resolve_transition(checkpoint)
+    assert game.player.has_passage(checkpoint)
+    assert game.player.has_passage(far_side)
+
+
+def test_retreating_npc_avoids_hostile_turf():
+    """Breaking contact uses the same 'would I walk in there' rule as movement."""
+    game = new_game()
+    engine = game.engine
+    zone = engine.zone
+    guard = next(n for n in engine.npcs if n.role.avoid_hostile_owned_nodes)
+    hostile_owner = next(
+        (loc for loc in zone.locations.values()
+         if loc.owner and engine.content.factions.is_hostile(loc.owner, guard.faction)),
+        None,
+    )
+    if hostile_owner is None:
+        pytest.skip("pack has no turf hostile to this NPC")
+    safe = next(
+        loc for loc in hostile_owner.neighbor_list()
+        if not (loc.owner and engine.content.factions.is_hostile(loc.owner, guard.faction))
+    )
+    origin = next(
+        loc for loc in zone.locations.values()
+        if hostile_owner in loc.neighbor_list() and safe in loc.neighbor_list()
+    ) if any(
+        hostile_owner in loc.neighbor_list() and safe in loc.neighbor_list()
+        for loc in zone.locations.values()
+    ) else None
+    if origin is None:
+        pytest.skip("no node borders both hostile and safe ground")
+    guard.location = origin
+    view = engine._world_view(guard.map_id)
+    for _ in range(50):
+        assert engine.brain.retreat_target(guard, view) is not hostile_owner

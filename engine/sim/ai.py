@@ -551,6 +551,16 @@ class Brain:
         )
         return [loc.id for loc in ranked[: max(1, patrol.max_stops)]]
 
+    # --- combat ---
+    def retreat_target(self, npc: Npc, view: WorldView) -> Location | None:
+        """Where a wounded NPC falls back to when it breaks contact.
+
+        Uses the same acceptability rule as ordinary movement, so breaking
+        contact never bolts a guard into a hostile faction's turf it would
+        otherwise refuse to set foot in.
+        """
+        return view.rng.choice(self._safe_neighbors(npc, view))
+
     # --- movement ---
     def _is_acceptable(self, npc: Npc, view: WorldView, location: Location) -> bool:
         """Whether a role is willing to walk into this node."""

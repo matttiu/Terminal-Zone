@@ -510,6 +510,23 @@ class SimulationEngine:
             if not npc.alive:
                 self.kill(npc, log=not by_storm)
 
+    def _world_view(self, map_id: str) -> WorldView | None:
+        """What NPCs on one map can see of the world this tick."""
+        zone = self.content.maps.get(map_id)
+        if zone is None:
+            return None
+        return WorldView(
+            zone=zone,
+            content=self.content,
+            rng=self.rng,
+            occupancy=self.occupancy(map_id),
+            scavenge=self.scavenge_node,
+            storm_alert=self.storm_phase in (WARNING, ACTIVE),
+            report=lambda category, text, npc: self.pda.log(
+                category, text, npc.map_id, location_id=npc.location_id
+            ),
+        )
+
     def _phase_decisions(self, report: TickReport | None = None) -> None:
         """Let every NPC act, one map at a time so each sees a coherent world."""
         by_map: dict[str, list[Npc]] = {}
@@ -518,20 +535,9 @@ class SimulationEngine:
                 by_map.setdefault(npc.map_id, []).append(npc)
 
         for map_id, residents in by_map.items():
-            zone = self.content.maps.get(map_id)
-            if zone is None:
+            view = self._world_view(map_id)
+            if view is None:
                 continue
-            view = WorldView(
-                zone=zone,
-                content=self.content,
-                rng=self.rng,
-                occupancy=self.occupancy(map_id),
-                scavenge=self.scavenge_node,
-                storm_alert=self.storm_phase in (WARNING, ACTIVE),
-                report=lambda category, text, npc: self.pda.log(
-                    category, text, npc.map_id, location_id=npc.location_id
-                ),
-            )
             for npc in residents:
                 if not npc.alive:
                     continue
@@ -603,6 +609,7 @@ class SimulationEngine:
     def _phase_combat(self, report: TickReport) -> list[AttackResult]:
         """Everyone with a target takes one shot."""
         on_player: list[AttackResult] = []
+        views: dict[str, WorldView | None] = {}
         for npc in list(self.npcs):
             target = npc.target
             if not npc.alive or target is None:
@@ -615,7 +622,13 @@ class SimulationEngine:
                 continue  # Just noticed you: this tick they raise the weapon.
 
             if should_break_contact(npc, self.balance.combat, self.rng):
-                retreat = self.rng.choice(npc.location.neighbor_list())
+                if npc.map_id not in views:
+                    views[npc.map_id] = self._world_view(npc.map_id)
+                view = views[npc.map_id]
+                retreat = (
+                    self.brain.retreat_target(npc, view) if view is not None
+                    else self.rng.choice(npc.location.neighbor_list())
+                )
                 if retreat is not None:
                     if target is self.player:
                         report.fled.append((npc, retreat))
