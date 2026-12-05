@@ -1,0 +1,38 @@
+{
+  "id": "hollow",
+  "name": "The Hollow",
+  "version": "1.0.0",
+  "engine_api": 1,
+  "description": "Ten regions of a quarantined valley, three factions with a claim on what sleeps under Meridian Station, and one way in.",
+
+  "files": {
+    "balance":  ["balance.json"],
+    "factions": ["factions.json"],
+    "items":    ["items.json"],
+    "loot":     ["loot.json"],
+    "entities": ["entities.json"],
+    "dialogue": ["dialogue.json"],
+    "jobs":     ["jobs.json"],
+    "maps":     ["maps/*.json"]
+  },
+
+  "start": {
+    "name": "You",
+    "faction": "runner",
+    "map": "fenline",
+    "location": "lowgate",
+    "health": 100,
+    "money": 150,
+    "carry_capacity": 32.0,
+    "loadout": [
+      {"item": "service_pistol"},
+      {"item": "pistol_ammo", "count": 30},
+      {"item": "respirator"},
+      {"item": "work_jacket"},
+      {"item": "field_dressing", "count": 3},
+      {"item": "trauma_kit"},
+      {"item": "hardtack", "count": 2},
+      {"item": "tick_counter"}
+    ]
+  }
+}

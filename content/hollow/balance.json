@@ -1,0 +1,179 @@
+{
+  "world": {
+    "max_global_npcs": 170,
+    "resource_regen_chance": 0.04,
+    "resource_regen_cap": 3,
+    "default_loot_table": "scavenge_common",
+    "corpse_decay_turns": 60,
+    "player_scavenge_attempts_per_visit": 3,
+    "player_scavenge_pity_step": 0.05,
+    "player_scavenge_pity_cap": 0.5,
+    "minutes_per_turn": 10,
+    "start_hour": 7,
+    "night_start_hour": 21,
+    "night_end_hour": 5,
+    "night_spawn_multiplier": 1.8,
+    "artifact_regen_chance": 0.004
+  },
+  "survival": {
+    "max_health": 100,
+    "rad_damage_per_point": 1.0,
+    "rad_sickness_threshold": 12.0,
+    "rad_sickness_damage": 2,
+    "rad_decay_per_turn": 0.05,
+    "shelter_blocks_radiation": true,
+    "anomaly_damage": [
+      6,
+      18
+    ],
+    "anomaly_avoid_chance": 0.5,
+    "bolt_reveals_anomaly": true,
+    "hunger_per_turn": 0.12,
+    "starving_at": 85,
+    "starvation_damage": 1,
+    "fatigue_per_turn": 0.1,
+    "exhausted_at": 85,
+    "exhausted_accuracy_penalty": 0.15,
+    "sleep_fatigue_recovery": 3,
+    "sleep_heal": 1,
+    "sleep_requires_shelter": true,
+    "bleed_chance": 0.15,
+    "bleed_damage": 1,
+    "bleed_clot_chance": 0.2,
+    "belt_slots": 3
+  },
+  "combat": {
+    "unarmed_damage": 2,
+    "hit_variance": 0.25,
+    "engage_chance": 0.35,
+    "break_contact_below_health": 10,
+    "break_contact_chance": 0.2,
+    "npcs_hold_ground": true,
+    "aggro_spreads_to_faction_at_node": true,
+    "corpse_bonus_table": "corpse_bonus",
+    "first_contact_grace": true,
+    "free_actions_in_combat": false,
+    "parting_shot_chance": 0.35,
+    "base_hit_chance": 0.7,
+    "min_hit_chance": 0.1,
+    "max_hit_chance": 0.95,
+    "aim_bonus": 0.2,
+    "cover_bonus": 0.3,
+    "wounded_accuracy_penalty": 0.15,
+    "night_accuracy_penalty": 0.1,
+    "renown_per_kill": 1,
+    "reinforcement": {
+      "enabled": true,
+      "on_death_of_factions": [
+        "corps",
+        "meridian"
+      ],
+      "delay_turns": [
+        3,
+        6
+      ],
+      "count": [
+        1,
+        2
+      ]
+    }
+  },
+  "economy": {
+    "buy_multiplier": 1.25,
+    "sell_multiplier": 0.55,
+    "currency_name": "scrip"
+  },
+  "population": {
+    "enabled": true,
+    "check_every_turns": 1,
+    "max_spawns_per_check": 2,
+    "despawn_over_quota": true,
+    "migrant_tolerance": 2
+  },
+  "pda": {
+    "max_history": 250,
+    "default_lines": 15,
+    "log_npc_movement": false,
+    "log_npc_combat": true,
+    "log_spawns": false,
+    "hearing_radius": 2
+  },
+  "storms": {
+    "enabled": true,
+    "name": "Tide",
+    "interval": [
+      180,
+      300
+    ],
+    "warning_turns": 12,
+    "duration": 5,
+    "damage_per_turn": 18,
+    "refresh_artifacts": true,
+    "warning_text": "Your counter starts to sing. The {name} is coming: get under a roof.",
+    "start_text": "The {name} breaks over the valley. The sky turns the colour of a bruise.",
+    "end_text": "The {name} drains away north. Relics will have surfaced in its wake."
+  },
+  "progression": {
+    "ranks": [
+      {
+        "name": "Fresh Meat",
+        "renown": 0
+      },
+      {
+        "name": "Runner",
+        "renown": 8
+      },
+      {
+        "name": "Seasoned",
+        "renown": 25
+      },
+      {
+        "name": "Pathfinder",
+        "renown": 50
+      },
+      {
+        "name": "Legend of the Hollow",
+        "renown": 90
+      }
+    ]
+  },
+  "ui": {
+    "title": "Terminal Zone",
+    "map_radius": 2,
+    "fog_of_war": true,
+    "colors": {
+      "neutral": "white",
+      "hostile": "red",
+      "friendly": "green",
+      "warning": "yellow",
+      "info": "cyan"
+    }
+  },
+  "difficulties": [
+    {
+      "id": "easy",
+      "name": "Wanderer",
+      "description": "Softer hits, slower hunger, kinder prices. For learning the valley.",
+      "damage_taken": 0.6,
+      "enemy_accuracy": -0.1,
+      "needs": 0.6,
+      "prices": 0.85,
+      "rewards": 1.25
+    },
+    {
+      "id": "normal",
+      "name": "Runner",
+      "description": "The Hollow as intended. Careful players live; careless ones feed the hounds."
+    },
+    {
+      "id": "hard",
+      "name": "Pathfinder",
+      "description": "Every hit hurts more, everyone shoots straighter, and the Ledger smells desperation.",
+      "damage_taken": 1.35,
+      "enemy_accuracy": 0.08,
+      "needs": 1.3,
+      "prices": 1.2,
+      "rewards": 0.85
+    }
+  ]
+}

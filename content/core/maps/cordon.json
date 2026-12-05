@@ -30,6 +30,7 @@
   "locations": [
     {
       "id": "rookie_village",
+      "pos": [1, 5],
       "name": "Rookie Village",
       "description": "A ring of shacks around a fire barrel. Somebody is always playing guitar badly.",
       "owner": "loner",
@@ -45,6 +46,7 @@
     },
     {
       "id": "mill",
+      "pos": [1, 4],
       "name": "Mill",
       "description": "An old water mill. Neutral ground, by unspoken agreement.",
       "resources": 2,
@@ -53,6 +55,7 @@
     },
     {
       "id": "watchtower",
+      "pos": [0, 3],
       "name": "Watchtower",
       "description": "A rusted observation post. Good sightlines, bad ladder.",
       "owner": "military",
@@ -63,6 +66,7 @@
     },
     {
       "id": "riverside",
+      "pos": [0, 5],
       "name": "Riverside",
       "description": "Shoreline littered with half-sunk wrecks and fishing line.",
       "resources": 3,
@@ -72,6 +76,7 @@
     },
     {
       "id": "bridge",
+      "pos": [2, 3],
       "name": "Bridge",
       "description": "The army holds the crossing. A machine gun nest watches the road.",
       "owner": "military",
@@ -83,6 +88,7 @@
     },
     {
       "id": "farm",
+      "pos": [2, 2],
       "name": "Farm",
       "description": "Collapsed barns and a field gone to seed.",
       "resources": 2,
@@ -91,6 +97,7 @@
     },
     {
       "id": "atp",
+      "pos": [4, 2],
       "name": "ATP",
       "description": "A bandit camp built into a wrecked train depot.",
       "owner": "bandit",
@@ -101,6 +108,7 @@
     },
     {
       "id": "factory",
+      "pos": [3, 1],
       "name": "Factory",
       "description": "A derelict works. The air shimmers wrong between the presses.",
       "anomaly_risk": 0.18,
@@ -111,6 +119,7 @@
     },
     {
       "id": "checkpoint",
+      "pos": [3, 0],
       "name": "Checkpoint",
       "description": "Concrete blocks and razor wire. The road north starts here.",
       "owner": "military",

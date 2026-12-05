@@ -9,7 +9,20 @@ from __future__ import annotations
 import logging
 import os
 
-LOG_FILE = os.environ.get("TZ_LOG_FILE", "tz_debug.log")
+from pathlib import Path
+
+
+def _default_log_file() -> str:
+    """Next to the saves in ~/.terminal_zone, not in whatever folder the game was started from."""
+    folder = Path(os.environ.get("TZ_HOME", Path.home() / ".terminal_zone"))
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return "tz_debug.log"
+    return str(folder / "tz_debug.log")
+
+
+LOG_FILE = os.environ.get("TZ_LOG_FILE") or _default_log_file()
 
 _logger = logging.getLogger("terminal_zone")
 

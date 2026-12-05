@@ -1,0 +1,295 @@
+{
+  "id": "underworks",
+  "name": "The Underworks",
+  "description": "Service tunnels, metro line and storm drains under Hollowtown. No Tide reaches down here. Other things do.",
+  "underground": true,
+  "population": {
+    "quotas": {
+      "runner_veteran": 1
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den"
+      ],
+      "templates": [
+        {
+          "template": "husk",
+          "weight": 0.55
+        },
+        {
+          "template": "skitter",
+          "weight": 0.3
+        },
+        {
+          "template": "pale",
+          "weight": 0.15
+        }
+      ],
+      "chance": 0.09,
+      "count": [
+        1,
+        2
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "platform",
+      "pos": [
+        1,
+        0
+      ],
+      "name": "Metro Platform",
+      "description": "A tiled platform lit by a single flickering emergency lamp. A train waits with its doors open, as it has for twelve years.",
+      "tags": [
+        "gateway"
+      ],
+      "map_label": "Platform",
+      "transition": {
+        "map": "hollowtown",
+        "entry": "metro_station"
+      },
+      "links": [
+        "tunnel_a",
+        "ticket_hall"
+      ]
+    },
+    {
+      "id": "drain_outfall",
+      "pos": [
+        3,
+        0
+      ],
+      "name": "Drain Outfall",
+      "description": "Where the storm drains from the water works spill into the tunnels. Knee-deep water, and a ladder up to daylight.",
+      "tags": [
+        "gateway"
+      ],
+      "map_label": "Outfall",
+      "transition": {
+        "map": "hollowtown",
+        "entry": "water_works"
+      },
+      "links": [
+        "sump"
+      ]
+    },
+    {
+      "id": "ticket_hall",
+      "pos": [
+        0,
+        1
+      ],
+      "name": "Ticket Hall",
+      "description": "The underground ticket hall, barricaded by runners into a refuge: bunks behind the turnstiles, a stove in a ticket booth.",
+      "shelter": true,
+      "tags": [
+        "safe",
+        "home"
+      ],
+      "resources": 1,
+      "map_label": "Ticket Hall",
+      "links": [
+        "husk_nest"
+      ]
+    },
+    {
+      "id": "tunnel_a",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "Line Tunnel",
+      "description": "A round tunnel with rails underfoot and cables along the walls. Your footsteps come back to you a beat too late.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "cover": 0.2,
+      "links": [
+        "switch_room",
+        "flooded_line"
+      ]
+    },
+    {
+      "id": "switch_room",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Switch Room",
+      "description": "A cramped room of breakers and dead consoles. One console has fresh fingerprints in the dust.",
+      "tags": [
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.4,
+      "links": [
+        "sump",
+        "maintenance_depot"
+      ]
+    },
+    {
+      "id": "sump",
+      "pos": [
+        3,
+        1
+      ],
+      "name": "The Sump",
+      "description": "A pit where the water collects and glows faintly green. The air tastes of metal.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 1.0,
+      "anomaly_risk": 0.2,
+      "resources": 1,
+      "artifact_table": "relics_mid",
+      "artifact_cap": 1,
+      "links": [
+        "meridian_vault"
+      ]
+    },
+    {
+      "id": "husk_nest",
+      "pos": [
+        0,
+        2
+      ],
+      "name": "Husk Nest",
+      "description": "A side tunnel packed with bedding made of clothes. Husks sleep here standing up. Mostly sleep.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_town",
+      "links": [
+        "flooded_line"
+      ]
+    },
+    {
+      "id": "flooded_line",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Flooded Line",
+      "description": "The tunnel dips under black water for fifty metres. You wade with your rifle over your head and try not to think about what brushes your legs.",
+      "tags": [
+        "anomalous"
+      ],
+      "anomaly_risk": 0.15,
+      "radiation": 0.5,
+      "resources": 1,
+      "links": [
+        "ossuary"
+      ]
+    },
+    {
+      "id": "maintenance_depot",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Maintenance Depot",
+      "description": "Workshops and tool cages. Meridian engineers kept their own stores down here, and some are still locked.",
+      "tags": [
+        "hotspot",
+        "stash_spot"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.35,
+      "map_label": "Depot",
+      "links": [
+        "deep_junction",
+        "meridian_vault"
+      ]
+    },
+    {
+      "id": "meridian_vault",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "Meridian Vault",
+      "description": "A steel door three metres high, standing ajar, MERIDIAN - LEVEL 4 CLEARANCE stencilled across it. Beyond, rows of server racks, one of them still blinking.",
+      "tags": [
+        "landmark"
+      ],
+      "radiation": 0.6,
+      "resources": 2,
+      "loot_table": "scavenge_lab",
+      "map_label": "Vault",
+      "art": [
+        "  _____________",
+        " |  _________  |",
+        " | |  LEVEL  | |",
+        " | |   (4)   | |",
+        " | |_________| |",
+        " |_____________|"
+      ],
+      "links": []
+    },
+    {
+      "id": "ossuary",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Ossuary",
+      "description": "A cross-passage where somebody has stacked bones in neat walls. Nobody admits to doing it. Something pale lives at the end.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_town",
+      "links": [
+        "deep_junction"
+      ]
+    },
+    {
+      "id": "deep_junction",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "Deep Junction",
+      "description": "Where the metro tunnels meet an older, rougher bore heading north, straight toward the Station.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "map_label": "Junction",
+      "links": [
+        "collapsed_tunnel"
+      ]
+    },
+    {
+      "id": "collapsed_tunnel",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "Collapsed Tunnel",
+      "description": "A tunnel half choked with rubble. Someone has dug a crawlway through. It runs north for kilometres, to the Station's service level.",
+      "tags": [
+        "gateway"
+      ],
+      "radiation": 0.8,
+      "map_label": "Crawlway",
+      "transition": {
+        "map": "meridian",
+        "entry": "service_tunnel"
+      },
+      "links": []
+    }
+  ]
+}

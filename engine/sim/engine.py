@@ -16,6 +16,8 @@ from ..model.world import Location, ZoneMap
 from ..rng import Rng
 from . import environment, pda
 from .actors import Actor, Corpse, Npc, Player
+from .clock import Time, time_at
+from .storms import ACTIVE, CALM, WARNING, StormSystem
 from .ai import Brain, WorldView
 from .combat import AttackResult, resolve_attack, should_break_contact
 from .population import Population
@@ -31,14 +33,20 @@ class TickReport:
     attacks_on_player: list[AttackResult] = field(default_factory=list)
     deaths: list[str] = field(default_factory=list)
     arrivals: list[str] = field(default_factory=list)
+    spotted: list[Npc] = field(default_factory=list)
+    fled: list[tuple[Npc, Location]] = field(default_factory=list)  # left a fight with the player
+    storm: str | None = None  # "warning", "start" or "end" when the storm changes
+    belt_messages: list[str] = field(default_factory=list)
     player_died: bool = False
 
 
 class SimulationEngine:
     """Owns the world state and advances it."""
 
-    def __init__(self, content: Content, seed: int | None = None) -> None:
+    def __init__(self, content: Content, seed: int | None = None, difficulty: str | None = None) -> None:
         self.content = content
+        # Which balance.difficulties preset this run uses; kept in saves.
+        self.difficulty_id = difficulty
         self.rng = Rng(seed)
         self.balance = content.balance
         self.log = get_log()
@@ -58,8 +66,17 @@ class SimulationEngine:
         self.pda.mute(muted)
 
         self.spawner = Spawner(content, self.rng)
+        self.restore()
         self.population = Population(content, self.rng, self.spawner, self.balance)
         self.brain = Brain(content, self.rng)
+        self.storms = StormSystem(self.balance.storms, self.rng)
+        from .jobs import JobBoard
+
+        self.jobs = JobBoard()
+        # Job updates for the player this tick, and the ending text once the
+        # story is finished.
+        self.job_news: list[str] = []
+        self.ending: str | None = None
 
     # --- setup ---
     def start(self) -> Player:
@@ -80,15 +97,69 @@ class SimulationEngine:
         for item in self.content.roll_loadout(start.loadout, self.rng):
             self.player.inventory.add(item)
         self.player.equip_best_weapon()
+        self.player.wear_best_armor()
+
+        # Nobody who would shoot the player starts within a step of them.
+        start_location = self.player.location
+        near_start = {start_location.id} | set(start_location.neighbors)
+        factions = self.content.factions
+
+        def keep_clear(location, template) -> bool:
+            if location.map_id != start_location.map_id or location.id not in near_start:
+                return False
+            role = self.content.roles.get(template.role)
+            hostile = role is not None and role.hostile_to_player_on_sight
+            return hostile or factions.is_hostile_to_player(template.faction, self.player.faction)
 
         for map_zone in self.content.maps.values():
-            self.npcs.extend(self.population.seed(map_zone))
+            self.npcs.extend(self.population.seed(map_zone, keep_clear))
+            for location in map_zone:
+                if location.artifact_table and location.artifact_cap > 0:
+                    self.grow_artifacts(location, self.rng.randint(0, location.artifact_cap))
+        self.storms.schedule(0)
         self.pda.set_turn(1)
 
         self.log.info(
             "world seeded: %d npcs across %d maps", len(self.npcs), len(self.content.maps)
         )
         return self.player
+
+    def restore(self) -> None:
+        """Re-attach what a save cannot hold: callbacks into this engine."""
+        self.spawner.name_taken = self._name_taken
+
+    def _name_taken(self, name: str) -> bool:
+        return any(npc.name == name for npc in self.npcs)
+
+    # --- time ---
+    def time(self) -> Time | None:
+        return time_at(self.balance.world, self.turn)
+
+    @property
+    def is_night(self) -> bool:
+        now = self.time()
+        return now is not None and now.is_night
+
+    def clock_text(self) -> str:
+        now = self.time()
+        return now.text() if now else f"Turn {self.turn}"
+
+    @property
+    def storm_phase(self) -> str:
+        return self.storms.phase(self.turn)
+
+    # --- artifacts ---
+    def grow_artifacts(self, location: Location, count: int = 1) -> int:
+        """Seed hidden artifacts in a node, up to its cap. Returns how many grew."""
+        grown = 0
+        for _ in range(count):
+            if len(location.artifacts) >= location.artifact_cap:
+                break
+            item = self.content.roll_loot(location.artifact_table, self.rng)
+            if item is not None:
+                location.artifacts.append(item)
+                grown += 1
+        return grown
 
     # --- queries ---
     @property
@@ -114,6 +185,40 @@ class SimulationEngine:
 
     def traders_at(self, location: Location | None) -> list[Npc]:
         return [npc for npc in self.npcs_at(location) if npc.is_trader]
+
+    def threats(self) -> list[Npc]:
+        """Living NPCs on the player's node who would shoot them right now."""
+        if self.player is None:
+            return []
+        if getattr(self.player.location, "truce", False):
+            return []  # neutral ground: hostiles here hold their fire
+        return [npc for npc in self.npcs_at(self.player.location) if self.is_hostile_to_player(npc)]
+
+    @property
+    def player_in_combat(self) -> bool:
+        return bool(self.threats())
+
+    def hostiles_near(self, location: Location) -> int:
+        """How many player-hostile NPCs stand on a node, for scouting exits."""
+        return sum(1 for npc in self.npcs_at(location) if self.is_hostile_to_player(npc))
+
+    def player_feed(self, lines: int) -> list[pda.Event]:
+        """What the player's PDA has picked up: broadcasts, plus what was in earshot."""
+        player = self.player
+        radius = self.balance.pda.hearing_radius
+        zone = self.zone
+        near = None if radius < 0 else set(zone.distances_from(player.location_id, radius))
+        heard = [
+            event for event in self.pda.all()
+            if (event.map_id is None or event.map_id == player.map_id)
+            and (
+                event.category not in pda.LOCAL
+                or near is None
+                or event.location_id is None
+                or event.location_id in near
+            )
+        ]
+        return heard[-lines:] if lines > 0 else heard
 
     def is_hostile_to_player(self, npc: Npc) -> bool:
         """Whether this NPC would shoot the player right now."""
@@ -142,7 +247,7 @@ class SimulationEngine:
             return None
         return item
 
-    def kill(self, victim: Actor, killer: Actor | None = None) -> None:
+    def kill(self, victim: Actor, killer: Actor | None = None, log: bool = True) -> None:
         """Turn an actor into a corpse and settle the consequences."""
         location = victim.location
         extra: list[Item] = []
@@ -171,6 +276,10 @@ class SimulationEngine:
                 npc.target = None
 
         place = location.name if location else "parts unknown"
+        if not log:
+            if isinstance(killer, Player):
+                killer.kills += 1
+            return
         self.pda.log(
             pda.DEATH,
             f"{victim.display_name} ({self.content.factions.name_of(victim.faction)}) "
@@ -182,13 +291,115 @@ class SimulationEngine:
                 "place": place,
                 "kind": getattr(victim, "type_name", ""),
             },
+            location.id if location else None,
         )
         if isinstance(killer, Player):
             killer.kills += 1
 
+    def buy_price(self, value: int) -> int:
+        """What a trader charges the player, after the difficulty preset."""
+        return max(1, round(self.balance.economy.buy_price(value) * self.difficulty.prices)) if value > 0 else 0
+
+    @property
+    def difficulty(self):
+        return self.balance.difficulty(getattr(self, "difficulty_id", None))
+
+    def attack(self, attacker: Actor, defender: Actor) -> AttackResult:
+        """The one way anybody attacks anybody: darkness, fatigue, wounds, armour."""
+        rules = self.balance
+        modifier = 0.0
+        against_player = defender is self.player
+        if against_player:
+            modifier += self.difficulty.enemy_accuracy
+            health_before = defender.health
+        if self.is_night:
+            modifier -= rules.combat.night_accuracy_penalty
+        if rules.survival.fatigue_per_turn > 0 and attacker.fatigue >= rules.survival.exhausted_at:
+            modifier -= rules.survival.exhausted_accuracy_penalty
+        result = resolve_attack(attacker, defender, rules.combat, self.rng, modifier)
+        scale = self.difficulty.damage_taken
+        if against_player and result.damage and scale != 1.0:
+            scaled = max(1, round(result.damage * scale))
+            defender.health = health_before - scaled
+            result.damage = scaled
+            result.killed = not defender.alive
+        if (
+            result.landed and defender.alive
+            and rules.survival.bleed_chance > 0
+            and self.rng.chance(rules.survival.bleed_chance)
+        ):
+            defender.bleeding = max(defender.bleeding, rules.survival.bleed_damage)
+            result.bled = True
+        return result
+
+    def parting_shots(self) -> list[AttackResult]:
+        """Hostiles on the player's node fire as the player breaks away."""
+        results: list[AttackResult] = []
+        chance = self.balance.combat.parting_shot_chance
+        for npc in self.threats():
+            if npc.spotted_turn == self.turn:
+                continue
+            if not self.rng.chance(chance):
+                continue
+            result = self.attack(npc, self.player)
+            results.append(result)
+            if not self.player.alive:
+                break
+        return results
+
+    def pursue_player(self, origin: Location, destination: Location) -> list[Npc]:
+        """Hostiles who were fighting the player follow them to the next node.
+
+        Each mobile one follows with its role's ``pursue_chance``. They arrive
+        with the player and spend that tick raising their weapons, like first
+        contact, so running is never punished twice in one turn.
+        """
+        followers: list[Npc] = []
+        if destination.map_id != origin.map_id:
+            return followers  # nobody chases across a border
+        for npc in self.npcs_at(origin):
+            role = npc.role
+            if npc.target is not self.player or not role.can_move or role.pursue_chance <= 0:
+                continue
+            if not self.rng.chance(role.pursue_chance):
+                continue
+            npc.location = destination
+            npc.spotted_turn = self.turn + 1
+            followers.append(npc)
+        return followers
+
+    def player_throws(self, item: Item) -> list[tuple[Npc, int, bool]]:
+        """Throw something explosive into the player's node.
+
+        Returns (victim, damage dealt, killed) for everyone it caught. An
+        indiscriminate blast does not care who is hostile, and neither do the
+        friends of anyone it hits.
+        """
+        spec = item.definition.throwable
+        present = self.npcs_at(self.player.location)
+        if spec.indiscriminate:
+            victims = self.rng.sample(present, spec.targets)
+        else:
+            victims = [npc for npc in present if self.is_hostile_to_player(npc)][: spec.targets]
+        results: list[tuple[Npc, int, bool]] = []
+        for npc in victims:
+            hostile_before = self.is_hostile_to_player(npc)
+            dealt = npc.take_damage(self.rng.randint(*spec.damage))
+            self.content.factions.record_player_attack(npc.faction, self.player.faction)
+            npc.pacified = False
+            npc.target = self.player
+            killed = not npc.alive
+            if killed:
+                if hostile_before:
+                    self.player.renown += self.balance.combat.renown_per_kill
+                self.kill(npc, self.player)
+            results.append((npc, dealt, killed))
+        return results
+
     def player_attacks(self, target: Npc) -> AttackResult:
         """Resolve a shot fired by the player, including the reputation fallout."""
-        result = resolve_attack(self.player, target, self.balance.combat, self.rng)
+        hostile_before = self.is_hostile_to_player(target)
+        result = self.attack(self.player, target)
         turned = self.content.factions.record_player_attack(target.faction, self.player.faction)
         target.pacified = False
         target.target = self.player
@@ -206,6 +417,8 @@ class SimulationEngine:
                 self.player.map_id,
             )
         if result.killed:
+            if hostile_before:
+                self.player.renown += self.balance.combat.renown_per_kill
             self.kill(target, self.player)
         return result
 
@@ -213,21 +426,32 @@ class SimulationEngine:
     def tick(self) -> TickReport:
         """Advance the whole world by one turn."""
         self.turn += 1
+        self.job_news = []
         self.pda.set_turn(self.turn)
         report = TickReport(turn=self.turn)
         rules = self.balance
 
+        report.storm = self._phase_storm()
+
         if self.player is not None:
             self.player.turns_survived += 1
             report.player_environment = environment.step_environment(
-                self.player, rules.survival, self.rng
+                self.player, rules.survival, self.rng, needs=True, needs_scale=self.difficulty.needs
             )
+            self._apply_belt(report)
+            if self.storm_phase == ACTIVE and not self.player.location.storm_proof:
+                damage = self.balance.storms.damage_per_turn
+                self.player.health -= damage
+                report.player_environment.storm_damage = damage
 
         self._phase_environment()
-        self._phase_decisions()
-        self._phase_engagement()
+        self._phase_decisions(report)
+        self._phase_engagement(report)
         report.attacks_on_player = self._phase_combat(report)
         self._phase_upkeep(report)
+
+        if self.jobs is not None:
+            self.jobs.update(self)
 
         if self.player is not None and not self.player.alive:
             report.player_died = True
@@ -237,15 +461,73 @@ class SimulationEngine:
         self.pda.set_turn(self.turn + 1)
         return report
 
+    def _phase_storm(self) -> str | None:
+        change = self.storms.step(self.turn)
+        if change is None:
+            return None
+        self.pda.log(pda.WORLD, self.storms.text(change), None, {"storm": change})
+        if change == "end" and self.balance.storms.refresh_artifacts:
+            for zone in self.content.maps.values():
+                for location in zone:
+                    if location.artifact_table and location.artifact_cap > 0:
+                        self.grow_artifacts(location, location.artifact_cap)
+        return change
+
+    def _apply_belt(self, report: TickReport) -> None:
+        """Belted artifacts act every turn, for better and worse."""
+        from ..model.items import EFFECT_OPS
+
+        player = self.player
+        for item in player.belt_items():
+            for effect in item.definition.passive.per_turn:
+                operation = EFFECT_OPS.get(effect.op)
+                if operation is not None:
+                    operation(player, effect.amount, self.balance.survival)
+        player.refresh_capacity(player.base_capacity)
+
     def _phase_environment(self) -> None:
+        storm = self.storm_phase == ACTIVE
         for npc in list(self.npcs):
             if not npc.alive:
                 continue
+            if npc.template.hazard_immune:
+                environment.apply_bleeding(npc, self.balance.survival, self.rng, environment.EnvironmentReport())
+                continue
             environment.step_environment(npc, self.balance.survival, self.rng)
+            by_storm = False
+            if storm and npc.alive and npc.location is not None and not npc.location.storm_proof:
+                npc.health -= self.balance.storms.damage_per_turn
+                if not npc.alive:
+                    by_storm = True
+                    self.pda.log(
+                        pda.DEATH,
+                        f"{npc.display_name} was caught in the open by the {self.balance.storms.name}.",
+                        npc.map_id,
+                        {"name": npc.display_name, "faction": npc.faction or "",
+                         "place": npc.location.name, "kind": npc.type_name},
+                        npc.location_id,
+                    )
             if not npc.alive:
-                self.kill(npc)
+                self.kill(npc, log=not by_storm)
 
-    def _phase_decisions(self) -> None:
+    def _world_view(self, map_id: str) -> WorldView | None:
+        """What NPCs on one map can see of the world this tick."""
+        zone = self.content.maps.get(map_id)
+        if zone is None:
+            return None
+        return WorldView(
+            zone=zone,
+            content=self.content,
+            rng=self.rng,
+            occupancy=self.occupancy(map_id),
+            scavenge=self.scavenge_node,
+            storm_alert=self.storm_phase in (WARNING, ACTIVE),
+            report=lambda category, text, npc: self.pda.log(
+                category, text, npc.map_id, location_id=npc.location_id
+            ),
+        )
+
+    def _phase_decisions(self, report: TickReport | None = None) -> None:
         """Let every NPC act, one map at a time so each sees a coherent world."""
         by_map: dict[str, list[Npc]] = {}
         for npc in self.npcs:
@@ -253,27 +535,26 @@ class SimulationEngine:
                 by_map.setdefault(npc.map_id, []).append(npc)
 
         for map_id, residents in by_map.items():
-            zone = self.content.maps.get(map_id)
-            if zone is None:
+            view = self._world_view(map_id)
+            if view is None:
                 continue
-            view = WorldView(
-                zone=zone,
-                content=self.content,
-                rng=self.rng,
-                occupancy=self.occupancy(map_id),
-                scavenge=self.scavenge_node,
-                report=lambda category, text, npc: self.pda.log(category, text, npc.map_id),
-            )
             for npc in residents:
                 if not npc.alive:
                     continue
                 previous = npc.location
                 action = self.brain.decide(npc, view)
+                if (
+                    report is not None and npc.location is not previous and previous is not None
+                    and npc.target is self.player and self.player is not None
+                    and self.player.location is previous
+                ):
+                    report.fled.append((npc, npc.location))
                 if npc.location is not previous and previous is not None:
                     self.pda.log(
                         pda.MOVEMENT,
                         f"{npc.display_name} moved from {previous.name} to {npc.location.name}.",
                         map_id,
+                        location_id=npc.location_id,
                     )
                     if npc in view.occupancy.get(previous.id, []):
                         view.occupancy[previous.id].remove(npc)
@@ -282,9 +563,12 @@ class SimulationEngine:
                     if npc.map_id == map_id:
                         view.occupancy.setdefault(npc.location_id, []).append(npc)
                 elif action.startswith("found "):
-                    self.pda.log(pda.WORLD, f"{npc.display_name} {action} at {npc.location.name}.", map_id)
+                    self.pda.log(
+                        pda.SCAVENGE, f"{npc.display_name} {action} at {npc.location.name}.",
+                        map_id, location_id=npc.location_id,
+                    )
 
-    def _phase_engagement(self) -> None:
+    def _phase_engagement(self, report: TickReport) -> None:
         """Decide who is shooting at whom, node by node."""
         factions = self.content.factions
         by_node: dict[tuple[str, str], list[Npc]] = {}
@@ -294,6 +578,10 @@ class SimulationEngine:
 
         engage_chance = self.balance.combat.engage_chance
         for (map_id, location_id), present in by_node.items():
+            if getattr(present[0].location, "truce", False):
+                for npc in present:
+                    npc.target = None  # nobody starts anything on neutral ground
+                continue
             for npc in present:
                 if npc.target is not None and npc.target.alive and npc.target.location is npc.location:
                     continue
@@ -314,31 +602,47 @@ class SimulationEngine:
                 for npc in present:
                     if npc.target is None and self.is_hostile_to_player(npc):
                         npc.target = self.player
+                        if self.balance.combat.first_contact_grace:
+                            npc.spotted_turn = self.turn
+                            report.spotted.append(npc)
 
     def _phase_combat(self, report: TickReport) -> list[AttackResult]:
         """Everyone with a target takes one shot."""
         on_player: list[AttackResult] = []
+        views: dict[str, WorldView | None] = {}
         for npc in list(self.npcs):
             target = npc.target
             if not npc.alive or target is None:
                 continue
-            if not target.alive or target.location is not npc.location:
+            if not target.alive or target.location is not npc.location or getattr(npc.location, "truce", False):
                 npc.target = None
                 continue
 
+            if target is self.player and npc.spotted_turn == self.turn:
+                continue  # Just noticed you: this tick they raise the weapon.
+
             if should_break_contact(npc, self.balance.combat, self.rng):
-                retreat = self.rng.choice(npc.location.neighbor_list())
+                if npc.map_id not in views:
+                    views[npc.map_id] = self._world_view(npc.map_id)
+                view = views[npc.map_id]
+                retreat = (
+                    self.brain.retreat_target(npc, view) if view is not None
+                    else self.rng.choice(npc.location.neighbor_list())
+                )
                 if retreat is not None:
+                    if target is self.player:
+                        report.fled.append((npc, retreat))
                     self.pda.log(
                         pda.COMBAT,
                         f"{npc.display_name} breaks contact and falls back to {retreat.name}.",
                         npc.map_id,
+                        location_id=npc.location_id,
                     )
                     npc.location = retreat
                     npc.target = None
                     continue
 
-            result = resolve_attack(npc, target, self.balance.combat, self.rng)
+            result = self.attack(npc, target)
             if target is self.player:
                 on_player.append(result)
             else:
@@ -348,6 +652,7 @@ class SimulationEngine:
                     + f" ({npc.location.name})",
                     npc.map_id,
                     {"place": npc.location.name, "faction": npc.faction or ""},
+                    npc.location_id,
                 )
             if result.killed:
                 if target is self.player:
@@ -363,6 +668,12 @@ class SimulationEngine:
         decay_after = world.corpse_decay_turns
         for zone in self.content.maps.values():
             for location in zone:
+                if (
+                    world.artifact_regen_chance > 0 and location.artifact_table
+                    and len(location.artifacts) < location.artifact_cap
+                    and self.rng.chance(world.artifact_regen_chance)
+                ):
+                    self.grow_artifacts(location)
                 if world.resource_regen_chance > 0 and location.resources < world.resource_regen_cap:
                     if self.rng.chance(world.resource_regen_chance):
                         location.replenish(1, world.resource_regen_cap)
@@ -386,8 +697,9 @@ class SimulationEngine:
 
         if self.turn % self.balance.population.check_every_turns == 0:
             protect = self.player.location if self.player else None
+            scale = world.night_spawn_multiplier if self.is_night else 1.0
             for zone in self.content.maps.values():
-                change = self.population.maintain(zone, self.npcs, self.turn, protect)
+                change = self.population.maintain(zone, self.npcs, self.turn, protect, scale)
                 for npc in change.spawned:
                     self.npcs.append(npc)
                     self.pda.log(

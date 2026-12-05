@@ -67,7 +67,7 @@
       "id": "gasmask", "name": "Gasmask", "category": "armor",
       "weight": 1.2, "value": 200,
       "description": "Cracked lens, working filter.",
-      "armor": {"rad_protection": 0.5, "damage_reduction": 0.0}
+      "armor": {"slot": "head", "rad_protection": 0.5, "damage_reduction": 0.0}
     },
     {
       "id": "leather_jacket", "name": "Leather Jacket", "category": "armor",

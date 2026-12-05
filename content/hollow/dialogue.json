@@ -1,0 +1,319 @@
+{
+  "faction_defaults": {
+    "runner": "runner_talk",
+    "ledger": "ledger_trader",
+    "corps": "corps_checkpoint",
+    "jackal": "jackal_shakedown",
+    "meridian": "meridian_talk",
+    "choir": "choir_talk",
+    "fauna": "beast_snarl"
+  },
+
+  "rumors": {
+    "death": [
+      "They found {name} at {place}. Counter still clicking on the body.",
+      "{name} didn't come back from {place}. Somebody's already sold his boots.",
+      "Don't go asking after {name}. {place} kept him.",
+      "{name} caught one at {place}. That's the Hollow for you.",
+      "Raise a cup for {name}. {place}, they say. Quick, they say. They always say quick."
+    ],
+    "beast_kill": [
+      "Somebody dropped a {kind} out at {place}. They never travel alone.",
+      "There's a dead {kind} at {place}. Whatever's eating it isn't.",
+      "{kind} carcasses turning up round {place}. Something's moving them on.",
+      "Shot a {kind} at {place}, the way I heard it. Good riddance."
+    ],
+    "firefight": [
+      "Heavy shooting at {place} a while back. Then nothing. Nothing's worse.",
+      "Heard rifles from {place}. Didn't go and look. I'm not stupid.",
+      "{place} was loud. Count the shells if you go, not the bodies.",
+      "Somebody had a war at {place}. Not my war."
+    ],
+    "crowd": [
+      "{faction} are thick at {place} - {count} at least. Walk around.",
+      "Don't go near {place}. The {faction} own it today.",
+      "{count} {faction} dug in at {place}. That's not a patrol, that's a wall.",
+      "{place} belongs to the {faction} right now. Ask again tomorrow."
+    ],
+    "radiation": [
+      "{place} is hot. Counter screams the second you're in.",
+      "Stay out of {place} unless you've got flush to spare.",
+      "{place}? Mask on, mouth shut, out quick.",
+      "The dust at {place} is the kind you take home in your lungs."
+    ],
+    "anomaly": [
+      "{place} is full of bent air. Throw something before you step.",
+      "Ground bites at {place}. Bolts, then boots.",
+      "Runner walked into {place} without testing it. Still there, in a manner of speaking.",
+      "{place} shimmers if you look sideways. Look sideways."
+    ],
+    "rich": [
+      "Nobody's turned over {place} yet. Be first.",
+      "{place} hasn't been picked. Won't last.",
+      "There's still something worth carrying at {place}.",
+      "Short on supplies? {place}. Quiet lately."
+    ],
+    "stripped": [
+      "{place}? Picked to the studs.",
+      "Don't waste your legs on {place}. Nothing left.",
+      "{place} is empty. I checked. Twice."
+    ],
+    "border": [
+      "{place} is the road to {map}. It'll cost you, one way or the other.",
+      "Want {map}? Through {place}. Bring scrip or bring nerve.",
+      "The way to {map} runs through {place}. I'd go round. There is no round."
+    ],
+    "trader": [
+      "{name} still deals at {place}. Fair, for a Ledger shark.",
+      "Got something to sell? {name}, at {place}.",
+      "{name} at {place} was buying when I passed."
+    ],
+    "broke": [
+      "{name} at {place} is tapped out. Somebody sold half the valley to him.",
+      "Don't haul to {name}. Purse is empty.",
+      "{place} can't pay. Wait for the Ledger caravan."
+    ],
+    "quiet": [
+      "Nothing. And I don't like nothing.",
+      "Quiet. The Hollow's holding its breath.",
+      "Got nothing for you. Ask someone who leaves the fire.",
+      "No news. Count that as good news and keep walking."
+    ]
+  },
+
+  "dialogues": {
+    "runner_talk": {
+      "lines": [
+        "Another one through the fence. Sit, if you're sitting.",
+        "Keep your counter on. The quiet ones are the ones that get you.",
+        "You hear that hum? That's the Station. You stop hearing it after a week.",
+        "In, out, paid. That's the job. The rest is weather.",
+        "Don't stand in the open when the sky goes purple. That's all the advice you get free.",
+        "New boots. You're new. Everybody's new once."
+      ],
+      "options": [
+        {"text": "Heard anything?", "action": "rumor", "repeatable": true},
+        {"text": "Any advice?", "action": "say", "repeatable": true, "lines": [
+          "Throw a bolt before you step anywhere the air looks wrong. Bolts are cheaper than legs.",
+          "When your counter starts to sing, you've got a dozen turns to get under a roof. The Tide doesn't care who you are.",
+          "Relics don't show without a detector. Even a Tick Counter is better than squinting.",
+          "Eat when you can, sleep where there's a roof. Tired hands miss.",
+          "Take cover before you shoot, not after. And aim. Spraying is for the Corps.",
+          "Carry dressings. It's not the bullet that kills you, it's the walk home leaking.",
+          "Mother Hask has work, and the Ledger pays. Between them you'll eat."
+        ]},
+        {"text": "Walk safe", "action": "end"}
+      ]
+    },
+
+    "ledger_trader": {
+      "lines": [
+        "The Ledger buys, the Ledger sells, the Ledger remembers.",
+        "Scrip on the counter and we're friends. No scrip, we're acquaintances.",
+        "Relics, salvage, tags. Bring me any of it.",
+        "No credit. The Hollow kills debtors before I can collect.",
+        "Come to buy or come to look? Looking is free. Barely."
+      ],
+      "options": [
+        {"text": "Show me your stock", "action": "trade"},
+        {"text": "Any work?", "action": "jobs"},
+        {"text": "What's the word?", "action": "rumor", "repeatable": true},
+        {"text": "Later", "action": "end"}
+      ]
+    },
+
+    "hask_talk": {
+      "lines": [
+        "Sit down before you fall down, child.",
+        "Lowgate keeps whoever pays their way. Mostly in sweat.",
+        "Another face through the wire. Let's see if it comes back.",
+        "The Hollow took my husband, my brother and two good knees. It can wait for the rest."
+      ],
+      "options": [
+        {"text": "You said you had work", "action": "jobs"},
+        {"text": "What is this place?", "action": "say", "repeatable": true, "lines": [
+          "Twelve years ago Meridian Station lit up like a second sun. The Lantern, they called it after. Everything for thirty kilometres... changed. The Corps put a fence around it and called it quarantine.",
+          "Runners like us go in for relics - pieces of whatever the Lantern left behind. The Ledger buys them. Meridian wants them back. The Choir prays to them. The Corps wants them all buried.",
+          "Fenline is the edge. North is the Yards and the marsh, then Ashwood, then Hollowtown. Past that, the Glasslands, the Spillway and the Station. Nobody goes past the Station.",
+          "The Tide comes every couple of days. Purple sky, singing counters. Get under a roof or get cooked."
+        ]},
+        {"text": "Heard anything?", "action": "rumor", "repeatable": true},
+        {"text": "I'll be going", "action": "end"}
+      ]
+    },
+
+    "meeker_talk": {
+      "lines": [
+        "Eh? Oh. A person. Haven't had one of those in a while.",
+        "Mind the water. It minds you back.",
+        "Lopers took the Hendriks boy. Took him in the reeds, quiet as you like."
+      ],
+      "options": [
+        {"text": "Trade", "action": "trade"},
+        {"text": "Need anything?", "action": "jobs"},
+        {"text": "Heard anything?", "action": "rumor", "repeatable": true},
+        {"text": "Bye, Meeker", "action": "end"}
+      ]
+    },
+
+    "varga_talk": {
+      "lines": [
+        "Runner. You're either useful or you're a liability. Prove which.",
+        "Twelve years I've held this line. The Hollow grows a little every year. Did they tell you that?",
+        "The Station is a wound. Wounds get cauterised.",
+        "Meridian wants their toy back. The Choir wants to worship it. I want it under a hundred tonnes of concrete."
+      ],
+      "options": [
+        {"text": "What do you need?", "action": "jobs"},
+        {"text": "Why bury it?", "action": "say", "repeatable": true, "lines": [
+          "Because every year the fence moves out another kilometre. Nobody south of it is told. Bury the Heart and the Hollow stops growing. Maybe it even shrinks.",
+          "Meridian made this. Meridian would make it again, somewhere with a better fence and worse neighbours."
+        ]},
+        {"text": "What's moving out there?", "action": "rumor", "repeatable": true},
+        {"text": "Colonel", "action": "end"}
+      ]
+    },
+
+    "brandt_talk": {
+      "lines": [
+        "Ah. A field asset. Good. Wipe your feet, the sensors are delicate.",
+        "Meridian did not make a disaster, runner. We made a discovery that got loose.",
+        "The Heart is still producing. Do you understand what that means? Free energy. Medicine. Everything.",
+        "The Corps would bury the most important thing humanity ever found because it frightens them."
+      ],
+      "options": [
+        {"text": "Show me what you have", "action": "trade"},
+        {"text": "Have you got work?", "action": "jobs"},
+        {"text": "What is the Heart?", "action": "say", "repeatable": true, "lines": [
+          "The core of the Lantern experiment. A point where the field folds back on itself. Everything you see in the Hollow - the relics, the creatures, the Tide - radiates from it.",
+          "Contain it, ship it to a proper facility, and the Hollow will fade within a decade. Everyone wins. Especially Meridian, yes - I won't pretend otherwise."
+        ]},
+        {"text": "Heard anything?", "action": "rumor", "repeatable": true},
+        {"text": "Goodbye, doctor", "action": "end"}
+      ]
+    },
+
+    "cantor_talk": {
+      "lines": [
+        "Be still. Listen. Do you hear it singing?",
+        "We are not mad, child. We are listening.",
+        "The Lantern did not destroy this place. It woke it.",
+        "The soldiers want to bury God and the merchants want to sell Him. We only want to meet Him."
+      ],
+      "options": [
+        {"text": "Trade", "action": "trade"},
+        {"text": "Is there something I can do?", "action": "jobs"},
+        {"text": "What does the Choir believe?", "action": "say", "repeatable": true, "lines": [
+          "That the Heart is a door, not a weapon. That what came through it is not finished. That the Hollow is a promise, and one day it will cover everything, and nobody will be hungry or afraid again.",
+          "The Tide is the Heart breathing. Those who die in it are not lost; they are carried."
+        ]},
+        {"text": "What do you hear?", "action": "rumor", "repeatable": true},
+        {"text": "I'll go", "action": "end"}
+      ]
+    },
+
+    "corps_checkpoint": {
+      "lines": [
+        "Halt. Quarantine zone. State your business.",
+        "Papers or payment. The Corps isn't fussy about which.",
+        "This sector is closed by order of the Quarantine Authority.",
+        "Keep your hands where I can see them, runner."
+      ],
+      "options": [
+        {"text": "Pay the toll ({amount} scrip)", "action": "pay", "amount": 120,
+         "success_line": "Logged. Move through and don't stop.",
+         "fail_line": "Not enough. Turn around.",
+         "on_success": {"pacify": true, "grant_passage": true}},
+        {"text": "What's happening out there?", "action": "rumor", "repeatable": true},
+        {"text": "Draw on them", "action": "attack"},
+        {"text": "Back away", "action": "end"}
+      ]
+    },
+
+    "jackal_shakedown": {
+      "lines": [
+        "Well, look. A runner with pockets.",
+        "Road tax, friend. Pay it or be it.",
+        "Nice boots. I'm a ten, what are you?",
+        "You're on Jackal ground. That's an expensive mistake."
+      ],
+      "options": [
+        {"text": "Pay them off ({amount} scrip)", "action": "pay", "amount": 60,
+         "success_line": "Smart. Now walk before I get greedy.",
+         "fail_line": "Empty? That's insulting.",
+         "on_success": {"pacify": true}},
+        {"text": "Open fire", "action": "attack"},
+        {"text": "Back away slowly", "action": "end"}
+      ]
+    },
+
+    "meridian_talk": {
+      "lines": [
+        "Restricted research site. Meridian staff and authorised contractors only.",
+        "Keep moving. This is a Meridian security perimeter.",
+        "Dr. Brandt pays for samples. Everything else, we don't need.",
+        "Don't touch anything that hums."
+      ],
+      "options": [
+        {"text": "Buy site access ({amount} scrip)", "action": "pay", "amount": 200,
+         "success_line": "Access logged. Don't wander.",
+         "fail_line": "Come back with the fee.",
+         "on_success": {"pacify": true, "grant_passage": true}},
+        {"text": "Heard anything?", "action": "rumor", "repeatable": true},
+        {"text": "Leave", "action": "end"}
+      ]
+    },
+
+    "choir_talk": {
+      "lines": [
+        "Peace, wanderer. The Heart sees you.",
+        "Do you hear it? Under everything. Singing.",
+        "We will not harm you unless you harm the song.",
+        "Take a token. Someday you'll understand what it means."
+      ],
+      "options": [
+        {"text": "What do you hear?", "action": "rumor", "repeatable": true},
+        {"text": "Tell me of the Heart", "action": "say", "repeatable": true, "lines": [
+          "It is a door. Every Tide it opens a little wider.",
+          "The Cantor heard it first. In the chapel in Ashwood, before the fire. Go to the chapel if you would listen.",
+          "The soldiers would close it. The merchants would sell it. Only we would walk through."
+        ]},
+        {"text": "Go in peace", "action": "end"}
+      ]
+    },
+
+    "beast_snarl": {
+      "non_verbal": true,
+      "lines": [
+        "*it drops its head and growls, low and wet*",
+        "*ribs heaving, it circles you, unhurried*",
+        "*a whine, then teeth*",
+        "*it watches you with eyes like spoiled milk*"
+      ],
+      "options": []
+    },
+    "beast_buzz": {
+      "non_verbal": true,
+      "lines": ["*the air fills with a dry, clicking hum*", "*a cloud of something with too many legs lifts off the ground*"],
+      "options": []
+    },
+    "husk_moan": {
+      "non_verbal": true,
+      "lines": [
+        "*it turns its face toward you - or what is left of one*",
+        "*a sound like a word, almost*",
+        "*it shuffles closer, counter-click rising with every step*"
+      ],
+      "options": []
+    },
+    "pale_silence": {
+      "non_verbal": true,
+      "lines": [
+        "*nothing. Then the light bends where something is standing*",
+        "*you hear breathing that is not yours*",
+        "*every hair on your arms stands up*"
+      ],
+      "options": []
+    }
+  }
+}

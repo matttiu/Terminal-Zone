@@ -5,5 +5,5 @@ Every name, number, faction, item and map lives in a content pack under
 ``content/``; this package only implements mechanisms that read them.
 """
 
-__version__ = "1.0.0"
+__version__ = "2.0.1"
 ENGINE_API = 1

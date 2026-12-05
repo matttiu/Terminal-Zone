@@ -1,0 +1,332 @@
+{
+  "id": "saltmarsh",
+  "name": "Saltmarsh",
+  "description": "Drowned lowlands west of Fenline: a fishing village under the water, reed beds taller than a man, and lights in the bog that are not lanterns.",
+  "population": {
+    "quotas": {
+      "runner_scav": 4,
+      "jackal_thug": 3,
+      "jackal_gunman": 1
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den"
+      ],
+      "templates": [
+        {
+          "template": "gutterhound",
+          "weight": 0.4
+        },
+        {
+          "template": "loper",
+          "weight": 0.25
+        },
+        {
+          "template": "skitter",
+          "weight": 0.35
+        }
+      ],
+      "chance": 0.072,
+      "count": [
+        1,
+        2
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "ashwood_track",
+      "pos": [
+        2,
+        0
+      ],
+      "name": "Ashwood Track",
+      "description": "A logging track climbing out of the marsh toward the burnt forest. The reeds give way to grey stumps.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "ashwood",
+        "entry": "south_trail"
+      },
+      "links": [
+        "sluice_gate"
+      ]
+    },
+    {
+      "id": "black_pool",
+      "pos": [
+        0,
+        1
+      ],
+      "name": "Black Pool",
+      "description": "A perfectly round pool of water so dark it swallows your torch beam. Nothing grows within ten metres of it. Things lie at the bottom, glowing faintly.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 1.2,
+      "anomaly_risk": 0.2,
+      "resources": 1,
+      "artifact_table": "relics_mid",
+      "artifact_cap": 1,
+      "links": [
+        "heron_tower"
+      ]
+    },
+    {
+      "id": "heron_tower",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "Heron Tower",
+      "description": "A birdwatching tower on stilts. The herons left. Runners use it to count Jackals on the causeway.",
+      "tags": [
+        "landmark",
+        "stash_spot"
+      ],
+      "resources": 1,
+      "cover": 0.4,
+      "links": [
+        "sluice_gate",
+        "stilt_houses"
+      ]
+    },
+    {
+      "id": "sluice_gate",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Sluice Gate",
+      "description": "A concrete sluice holding back half the marsh. Its wheel is rusted solid. Everyone who walks north crosses on top of it.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "links": [
+        "drowned_road"
+      ]
+    },
+    {
+      "id": "drowned_road",
+      "pos": [
+        3,
+        1
+      ],
+      "name": "Drowned Road",
+      "description": "A road that goes into the water and doesn't come out. Car roofs poke above the surface like stepping stones.",
+      "tags": [
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_marsh",
+      "links": [
+        "rusted_trawler"
+      ]
+    },
+    {
+      "id": "bog_lights",
+      "pos": [
+        0,
+        2
+      ],
+      "name": "Bog of Lights",
+      "description": "Blue lights hang over the bog after dark, bobbing at head height. Runners who follow them aren't seen again. In daylight there's just mud and an odd, sweet smell.",
+      "tags": [
+        "anomalous"
+      ],
+      "anomaly_risk": 0.25,
+      "radiation": 0.5,
+      "resources": 1,
+      "artifact_table": "relics_low",
+      "artifact_cap": 2,
+      "map_label": "Bog Lights",
+      "links": [
+        "stilt_houses",
+        "meekers_hut"
+      ]
+    },
+    {
+      "id": "stilt_houses",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Stilt Houses",
+      "description": "Fishermen's huts on poles above the reeds, joined by rope walkways that sway when you breathe on them.",
+      "tags": [
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_marsh",
+      "links": [
+        "peat_cuttings",
+        "fishing_village"
+      ],
+      "shelter": true
+    },
+    {
+      "id": "peat_cuttings",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Peat Cuttings",
+      "description": "Long black trenches where peat was dug. Lopers like it here: the walls hide them until they're close.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 1,
+      "cover": 0.3,
+      "links": [
+        "rusted_trawler"
+      ]
+    },
+    {
+      "id": "rusted_trawler",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "Rusted Trawler",
+      "description": "A fishing boat beached a kilometre from any water, upright, as if the sea just left. Runners swear it moves between visits.",
+      "tags": [
+        "landmark",
+        "stash_spot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_marsh",
+      "map_label": "Trawler",
+      "art": [
+        "        |\\",
+        "        | \\",
+        "   _____|__\\____",
+        "   \\  o  o  o  /",
+        "~~~~\\_________/~~~"
+      ],
+      "links": [
+        "pumping_station"
+      ]
+    },
+    {
+      "id": "meekers_hut",
+      "truce": true,
+      "pos": [
+        0,
+        3
+      ],
+      "name": "Meeker's Hut",
+      "description": "A shack of driftwood and tin, smoke curling from a stovepipe. Old Meeker has lived here since before the Lantern and says he'll die here, but not today.",
+      "owner": "runner",
+      "shelter": true,
+      "tags": [
+        "market",
+        "safe"
+      ],
+      "resources": 1,
+      "entities": [
+        {
+          "template": "old_meeker",
+          "respawn_turns": 90
+        },
+        {
+          "template": "runner_guard",
+          "respawn_turns": 45
+        }
+      ],
+      "links": [
+        "reed_beds"
+      ]
+    },
+    {
+      "id": "fishing_village",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "Fishing Village",
+      "description": "A village half under water. Upstairs windows open onto the marsh, and Jackals have taken the dry houses.",
+      "owner": "jackal",
+      "tags": [
+        "home",
+        "hotspot"
+      ],
+      "resources": 3,
+      "loot_table": "scavenge_marsh",
+      "cover": 0.3,
+      "map_label": "Village",
+      "links": [
+        "pumping_station",
+        "causeway"
+      ]
+    },
+    {
+      "id": "pumping_station",
+      "pos": [
+        3,
+        3
+      ],
+      "name": "Pumping Station",
+      "description": "A brick pumping station, its machinery long dead. The Jackals' marsh crew have fortified it with sandbags and stolen wire.",
+      "owner": "jackal",
+      "tags": [
+        "home",
+        "hotspot"
+      ],
+      "resources": 2,
+      "loot_table": "scavenge_industrial",
+      "cover": 0.45,
+      "map_label": "Pump House",
+      "entities": [
+        {
+          "template": "jackal_lookout",
+          "respawn_turns": 50
+        }
+      ],
+      "links": [],
+      "shelter": true
+    },
+    {
+      "id": "reed_beds",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "Reed Beds",
+      "description": "Reeds three metres high. You can hear everything and see nothing. Something is always moving somewhere close.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 1,
+      "cover": 0.3,
+      "links": [
+        "causeway"
+      ]
+    },
+    {
+      "id": "causeway",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "The Causeway",
+      "description": "A raised gravel causeway over the marsh, the only dry road west from Fenline. Jackals like to collect tolls here.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "fenline",
+        "entry": "saltmarsh_road"
+      },
+      "links": []
+    }
+  ]
+}

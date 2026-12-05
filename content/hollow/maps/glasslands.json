@@ -1,0 +1,345 @@
+{
+  "id": "glasslands",
+  "name": "The Glasslands",
+  "description": "Farmland the Lantern turned to glass. Fields of it, crazed and glittering, singing when the wind crosses them. Relics grow here like mushrooms after rain.",
+  "population": {
+    "quotas": {
+      "runner_veteran": 3,
+      "meridian_operative": 2,
+      "choir_acolyte": 2,
+      "choir_zealot": 1
+    },
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [
+    {
+      "tags": [
+        "mutant_den",
+        "anomalous"
+      ],
+      "templates": [
+        {
+          "template": "loper",
+          "weight": 0.4
+        },
+        {
+          "template": "gutterhound",
+          "weight": 0.25
+        },
+        {
+          "template": "hound_matriarch",
+          "weight": 0.15
+        },
+        {
+          "template": "pale",
+          "weight": 0.2
+        }
+      ],
+      "chance": 0.06,
+      "count": [
+        1,
+        2
+      ],
+      "max_per_node": 2
+    }
+  ],
+  "locations": [
+    {
+      "id": "reservoir_road",
+      "pos": [
+        2,
+        0
+      ],
+      "name": "Reservoir Road",
+      "description": "A road climbing north toward the dam. The glass gives way to cracked concrete and the roar of falling water.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "spillway",
+        "entry": "south_dam_road"
+      },
+      "links": [
+        "glass_spire"
+      ]
+    },
+    {
+      "id": "weather_station",
+      "pos": [
+        0,
+        1
+      ],
+      "name": "Weather Station",
+      "description": "A weather station on a knoll, its instruments spinning in winds nobody else feels. The hut is sound, and runners keep a bunk in it.",
+      "shelter": true,
+      "tags": [
+        "landmark",
+        "stash_spot",
+        "safe"
+      ],
+      "resources": 1,
+      "map_label": "Weather Stn.",
+      "links": [
+        "bone_orchard"
+      ]
+    },
+    {
+      "id": "bone_orchard",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "Bone Orchard",
+      "description": "An apple orchard turned to glass, every tree a frozen sculpture. Lopers den in the roots and leave their kills hanging in the branches.",
+      "tags": [
+        "mutant_den"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_glass",
+      "map_label": "Bone Orchard",
+      "links": [
+        "glass_spire",
+        "singing_dunes"
+      ]
+    },
+    {
+      "id": "glass_spire",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Glass Spire",
+      "description": "A needle of glass forty metres high that rose out of a grain silo the night of the Lantern. The field around it is so strong your teeth ache.",
+      "tags": [
+        "landmark",
+        "anomalous"
+      ],
+      "radiation": 2.0,
+      "anomaly_risk": 0.3,
+      "resources": 1,
+      "loot_table": "scavenge_glass",
+      "artifact_table": "relics_high",
+      "artifact_cap": 1,
+      "art": [
+        "       /\\",
+        "      /  \\",
+        "     / /\\ \\",
+        "    / /  \\ \\",
+        "   /_/____\\_\\",
+        "  |__SILO____|"
+      ],
+      "links": [
+        "crater",
+        "glass_road"
+      ]
+    },
+    {
+      "id": "crater",
+      "pos": [
+        3,
+        1
+      ],
+      "name": "The Crater",
+      "description": "A crater with walls of fused black glass, steaming faintly. The bottom is hotter than anywhere outside the Station. The bottom is also where the best relics are.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 2.5,
+      "anomaly_risk": 0.3,
+      "resources": 1,
+      "artifact_table": "relics_high",
+      "artifact_cap": 1,
+      "links": [
+        "prism_lake"
+      ]
+    },
+    {
+      "id": "choir_cairn",
+      "pos": [
+        0,
+        2
+      ],
+      "name": "Choir Cairn",
+      "description": "A cairn of glass stones the Choir built and keep building. Each stone hums a slightly different note. Together they almost make a word.",
+      "owner": "choir",
+      "tags": [
+        "landmark"
+      ],
+      "radiation": 0.6,
+      "resources": 1,
+      "map_label": "Cairn",
+      "links": [
+        "singing_dunes",
+        "weather_station"
+      ]
+    },
+    {
+      "id": "singing_dunes",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Singing Dunes",
+      "description": "Drifts of powdered glass that hum when you walk on them. The sound covers footsteps, yours and everything else's.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 1.0,
+      "anomaly_risk": 0.2,
+      "resources": 1,
+      "loot_table": "scavenge_glass",
+      "artifact_table": "relics_mid",
+      "artifact_cap": 2,
+      "map_label": "Dunes",
+      "links": [
+        "glass_road",
+        "shattered_farm"
+      ]
+    },
+    {
+      "id": "glass_road",
+      "pos": [
+        2,
+        2
+      ],
+      "name": "Glass Road",
+      "description": "A road paved by the Lantern: the tarmac turned to smooth black glass. Lethally slippery in the rain.",
+      "tags": [
+        "crossroads"
+      ],
+      "resources": 1,
+      "links": [
+        "prism_lake",
+        "glass_fields"
+      ]
+    },
+    {
+      "id": "prism_lake",
+      "pos": [
+        3,
+        2
+      ],
+      "name": "Prism Lake",
+      "description": "A lake that splits sunlight into colours across the whole valley. Beautiful. Hot. Fish with too many eyes float belly-up at the edges.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 1.5,
+      "anomaly_risk": 0.15,
+      "resources": 1,
+      "artifact_table": "relics_mid",
+      "artifact_cap": 1,
+      "map_label": "Prism Lake",
+      "links": [
+        "meridian_outpost"
+      ]
+    },
+    {
+      "id": "ash_pass",
+      "pos": [
+        0,
+        3
+      ],
+      "name": "Ash Pass",
+      "description": "A gap in the ridge where Ashwood's grey meets the Glasslands' glitter.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "ashwood",
+        "entry": "north_ridge"
+      },
+      "links": [
+        "shattered_farm"
+      ]
+    },
+    {
+      "id": "shattered_farm",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Shattered Farm",
+      "description": "A farmstead where everything - house, barn, tractor - turned to glass and then cracked. You can see the furniture through the walls.",
+      "tags": [
+        "hotspot",
+        "stash_spot"
+      ],
+      "radiation": 0.5,
+      "resources": 2,
+      "loot_table": "scavenge_glass",
+      "cover": 0.25,
+      "links": [
+        "glass_fields"
+      ]
+    },
+    {
+      "id": "glass_fields",
+      "pos": [
+        2,
+        3
+      ],
+      "name": "Glass Fields",
+      "description": "Fields of glass stalks where wheat once stood. They chime like wind chimes when you push through.",
+      "tags": [
+        "anomalous",
+        "hotspot"
+      ],
+      "radiation": 0.7,
+      "anomaly_risk": 0.12,
+      "resources": 2,
+      "loot_table": "scavenge_glass",
+      "artifact_table": "relics_low",
+      "artifact_cap": 2,
+      "links": [
+        "town_road",
+        "meridian_outpost"
+      ]
+    },
+    {
+      "id": "meridian_outpost",
+      "pos": [
+        3,
+        3
+      ],
+      "name": "Meridian Outpost",
+      "description": "A ring of Meridian field containers with sensor masts and a generator that never stops. They are measuring something, constantly.",
+      "owner": "meridian",
+      "shelter": true,
+      "tags": [
+        "home"
+      ],
+      "resources": 1,
+      "loot_table": "scavenge_lab",
+      "entities": [
+        {
+          "template": "meridian_guard",
+          "respawn_turns": 45,
+          "count": 2
+        }
+      ],
+      "map_label": "Outpost",
+      "links": []
+    },
+    {
+      "id": "town_road",
+      "pos": [
+        2,
+        4
+      ],
+      "name": "Town Road",
+      "description": "The road south to Hollowtown. Glass crunches under your boots until the asphalt starts again.",
+      "tags": [
+        "gateway"
+      ],
+      "transition": {
+        "map": "hollowtown",
+        "entry": "north_gate"
+      },
+      "links": []
+    }
+  ]
+}

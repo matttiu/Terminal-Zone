@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
 # Categories exist so balance.json can silence classes of chatter.
+# LOCAL categories are only heard near where they happen; the rest are PDA
+# broadcasts that reach the whole map.
 COMBAT = "combat"
 DEATH = "death"
 MOVEMENT = "movement"
@@ -16,6 +18,9 @@ SPAWN = "spawn"
 WORLD = "world"
 TRADE = "trade"
 PLAYER = "player"
+SCAVENGE = "scavenge"
+
+LOCAL = frozenset({COMBAT, MOVEMENT, SPAWN, SCAVENGE})
 
 
 @dataclass(frozen=True)
@@ -32,6 +37,7 @@ class Event:
     text: str
     map_id: str | None = None
     data: Mapping[str, str] = field(default_factory=dict)
+    location_id: str | None = None
 
     def render(self, show_turn: bool = True) -> str:
         return f"T{self.turn:<4} {self.text}" if show_turn else self.text
@@ -59,10 +65,13 @@ class PdaFeed:
         text: str,
         map_id: str | None = None,
         data: Mapping[str, str] | None = None,
+        location_id: str | None = None,
     ) -> None:
         if category in self._muted:
             return
-        self._events.append(Event(self.turn, category, text, map_id, dict(data or {})))
+        self._events.append(
+            Event(self.turn, category, text, map_id, dict(data or {}), location_id)
+        )
         if len(self._events) > self.max_history:
             del self._events[: len(self._events) - self.max_history]
 

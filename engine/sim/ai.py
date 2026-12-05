@@ -30,6 +30,8 @@ class WorldView:
     occupancy: Mapping[str, list[Npc]]
     scavenge: Callable[[Npc, Location], Item | None]
     report: Callable[[str, str, Npc], None] | None = None
+    # A storm is coming or here: everyone who can move heads for shelter.
+    storm_alert: bool = False
 
     def occupants(self, location: Location) -> list[Npc]:
         return self.occupancy.get(location.id, [])
@@ -76,6 +78,16 @@ class Brain:
             npc.retreat_ticks = survival.retreat_ticks
             npc.clear_goal()
 
+        if (
+            view.storm_alert and role.can_move and not npc.location.storm_proof
+            and not npc.template.hazard_immune
+        ):
+            if self._step_to_shelter(npc, view):
+                return "running from the storm"
+
+        if npc.retreat_ticks <= 0 and self._holding_ground(npc):
+            return "fighting"
+
         if npc.retreat_ticks > 0:
             npc.retreat_ticks -= 1
             if role.can_move and self._step_to_shelter(npc, view):
@@ -114,6 +126,16 @@ class Brain:
 
         return self._choose_goal(npc, view)
 
+    def _holding_ground(self, npc: Npc) -> bool:
+        """In a fight and not leaving it: the target is still in the room."""
+        target = npc.target
+        if target is None or not target.alive or target.location is not npc.location:
+            return False
+        holds = npc.role.holds_ground
+        if holds is None:
+            holds = self.content.balance.combat.npcs_hold_ground
+        return holds
+
     # --- self preservation ---
     def _self_care(self, npc: Npc) -> str | None:
         """Use a carried item when the role's thresholds say to.
@@ -122,6 +144,10 @@ class Brain:
         new bandage works without the engine being told about it.
         """
         survival = npc.role.survival
+        if npc.bleeding > 0:
+            item = self._find_by_effect(npc, "stop_bleeding")
+            if item is not None:
+                return f"used {self._consume(npc, item)}"
         if survival.use_healing_below_health > 0 and npc.health < survival.use_healing_below_health:
             item = self._find_by_effect(npc, "heal")
             if item is not None:
@@ -205,8 +231,9 @@ class Brain:
             return None
 
         npc.equip_best_weapon()
+        npc.wear_best_armor()
         view.note(
-            "world",
+            "scavenge",
             f"{npc.display_name} strips {corpse.name} at {location.name}.",
             npc,
         )
@@ -224,9 +251,11 @@ class Brain:
         if not role.trade.sells_at_market:
             return None
 
+        factions = view.content.factions
         traders = [
             other for other in view.occupants(npc.location)
             if other.is_trader and other.alive and other is not npc
+            and not factions.is_hostile(other.faction, npc.faction)
         ]
         if not traders:
             return None
@@ -277,7 +306,7 @@ class Brain:
             weapon = npc.equipped_weapon
             return weapon is None or weapon.definition.weapon.ammo == definition.id
         if definition.is_armor:
-            return True
+            return item in npc.worn_items()
         return definition.consume_on_use and any(
             effect.op in ("heal", "reduce_rads") for effect in definition.effects
         )
@@ -522,6 +551,16 @@ class Brain:
         )
         return [loc.id for loc in ranked[: max(1, patrol.max_stops)]]
 
+    # --- combat ---
+    def retreat_target(self, npc: Npc, view: WorldView) -> Location | None:
+        """Where a wounded NPC falls back to when it breaks contact.
+
+        Uses the same acceptability rule as ordinary movement, so breaking
+        contact never bolts a guard into a hostile faction's turf it would
+        otherwise refuse to set foot in.
+        """
+        return view.rng.choice(self._safe_neighbors(npc, view))
+
     # --- movement ---
     def _is_acceptable(self, npc: Npc, view: WorldView, location: Location) -> bool:
         """Whether a role is willing to walk into this node."""
@@ -571,8 +610,15 @@ class Brain:
             return self._move(npc, view.rng.choice(detours))
         return self._move(npc, step)
 
+    @staticmethod
+    def _welcome(npc: Npc, location: Location, view: WorldView) -> bool:
+        """Whether this node is held by people who would not shoot the NPC."""
+        owner = location.owner
+        return not (owner and view.content.factions.is_hostile(owner, npc.faction))
+
     def _step_toward_tags(self, npc: Npc, view: WorldView, tags: Iterable[str]) -> bool:
-        candidates = view.zone.with_any_tag(tags)
+        # Nobody hauls their loot into the house of their enemies.
+        candidates = [loc for loc in view.zone.with_any_tag(tags) if self._welcome(npc, loc, view)]
         if not candidates:
             return False
         nearest = view.zone.nearest(npc.location_id, candidates)
@@ -585,9 +631,10 @@ class Brain:
         if npc.location.shelter:
             return False
         for neighbor in npc.location.neighbor_list():
-            if neighbor.shelter:
+            if neighbor.shelter and self._welcome(npc, neighbor, view):
                 return self._move(npc, neighbor)
-        nearest = view.zone.nearest(npc.location_id, view.zone.shelters())
+        shelters = [loc for loc in view.zone.shelters() if self._welcome(npc, loc, view)]
+        nearest = view.zone.nearest(npc.location_id, shelters)
         if nearest is None or nearest.id == npc.location_id:
             return False
         return self._step_toward(npc, view, nearest.id)

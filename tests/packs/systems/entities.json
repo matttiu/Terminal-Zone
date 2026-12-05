@@ -1,0 +1,6 @@
+{"templates": [
+  {"id": "sidorovich", "name": "Sidorovich", "faction": "trader", "role": "trader", "unique": true, "health": 120,
+   "dialogue": "trader_generic", "loadout": [{"item": "sawn_off"}, {"item": "bullets", "count": 24}],
+   "jobs": ["test_bounty", "test_fetch", "test_deliver", "test_visit", "test_stash", "test_finale"],
+   "trade": {"stock": ["medkit", "vodka", "bread", {"item": "bullets", "count": 40}], "purse": 900, "restock_turns": 40, "max_stock": 12}}
+]}

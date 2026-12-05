@@ -6,6 +6,8 @@ exactly the same way from exactly the same data.
 """
 from __future__ import annotations
 
+from typing import Callable
+
 from ..content.registry import Content
 from ..model.world import Location, ZoneMap
 from ..rng import Rng
@@ -15,9 +17,30 @@ from .actors import Npc
 class Spawner:
     """Creates NPCs from content templates and settles them into a map."""
 
+    # How many times to re-roll a generated name that is already walking around.
+    NAME_RETRIES = 12
+
     def __init__(self, content: Content, rng: Rng) -> None:
         self.content = content
         self.rng = rng
+        # Set by the engine: whether a living NPC already answers to a name.
+        # Two "Viktor 'Rook'"s on one node made 'fire rook' a coin toss.
+        self.name_taken: Callable[[str], bool] | None = None
+
+    def __getstate__(self) -> dict:
+        state = dict(self.__dict__)
+        state["name_taken"] = None  # A closure over the engine; rebuilt on load.
+        return state
+
+    def _fresh_name(self, template) -> str:
+        name = self.content.generate_name(template, self.rng)
+        if template.name or self.name_taken is None:
+            return name
+        for _ in range(self.NAME_RETRIES):
+            if not self.name_taken(name):
+                return name
+            name = self.content.generate_name(template, self.rng)
+        return name
 
     def create(self, template_id: str, location: Location, zone: ZoneMap) -> Npc:
         """Build one NPC of ``template_id`` standing at ``location``."""
@@ -26,7 +49,7 @@ class Spawner:
         npc = Npc(
             template=template,
             role=role,
-            name=self.content.generate_name(template, self.rng),
+            name=self._fresh_name(template),
             location=location,
             content=self.content,
         )
@@ -34,6 +57,7 @@ class Spawner:
         for item in self.content.roll_loadout(template.loadout, self.rng):
             npc.inventory.add(item)
         npc.equip_best_weapon()
+        npc.wear_best_armor()
 
         if template.trade is not None:
             npc.stock = self.content.roll_loadout(template.trade.stock, self.rng)

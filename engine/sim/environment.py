@@ -23,10 +23,19 @@ class EnvironmentReport:
     anomaly_triggered: bool = False
     anomaly_avoided: bool = False
     sheltered: bool = False
+    starvation_damage: int = 0
+    bleed_damage: int = 0
+    bleed_stopped: bool = False
+    storm_damage: int = 0
+    hungry: bool = False
+    exhausted: bool = False
 
     @property
     def total_damage(self) -> int:
-        return self.radiation_damage + self.sickness_damage + self.anomaly_damage
+        return (
+            self.radiation_damage + self.sickness_damage + self.anomaly_damage
+            + self.starvation_damage + self.bleed_damage + self.storm_damage
+        )
 
     @property
     def is_quiet(self) -> bool:
@@ -101,11 +110,39 @@ def probe_anomaly(location, rules: SurvivalRules, rng: Rng) -> bool:
     return rng.chance(location.anomaly_risk)
 
 
-def step_environment(actor: Actor, rules: SurvivalRules, rng: Rng) -> EnvironmentReport:
+def apply_bleeding(actor: Actor, rules: SurvivalRules, rng: Rng, report: EnvironmentReport) -> None:
+    if actor.bleeding <= 0 or not actor.alive:
+        return
+    actor.health -= actor.bleeding
+    report.bleed_damage = actor.bleeding
+    if rng.chance(rules.bleed_clot_chance):
+        actor.bleeding = 0
+        report.bleed_stopped = True
+
+
+def apply_needs(actor: Actor, rules: SurvivalRules, report: EnvironmentReport, scale: float = 1.0) -> None:
+    """Hunger and fatigue. Only applied to the player; NPCs are not simulated eating."""
+    if rules.hunger_per_turn > 0:
+        actor.hunger = min(100.0, actor.hunger + rules.hunger_per_turn * scale)
+        if actor.hunger >= rules.starving_at:
+            report.hungry = True
+            actor.health -= rules.starvation_damage
+            report.starvation_damage = rules.starvation_damage
+    if rules.fatigue_per_turn > 0:
+        actor.fatigue = min(100.0, actor.fatigue + rules.fatigue_per_turn * scale)
+        report.exhausted = actor.fatigue >= rules.exhausted_at
+
+
+def step_environment(
+    actor: Actor, rules: SurvivalRules, rng: Rng, needs: bool = False, needs_scale: float = 1.0
+) -> EnvironmentReport:
     """Full per-turn environmental pass for one actor."""
     report = apply_radiation(actor, rules)
     anomaly = check_anomaly(actor, rules, rng)
     report.anomaly_damage = anomaly.anomaly_damage
     report.anomaly_triggered = anomaly.anomaly_triggered
     report.anomaly_avoided = anomaly.anomaly_avoided
+    apply_bleeding(actor, rules, rng, report)
+    if needs:
+        apply_needs(actor, rules, report, needs_scale)
     return report

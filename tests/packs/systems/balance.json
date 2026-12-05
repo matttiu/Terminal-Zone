@@ -1,0 +1,10 @@
+{
+  "world": {"minutes_per_turn": 10, "start_hour": 20, "artifact_regen_chance": 0.0},
+  "survival": {
+    "hunger_per_turn": 1.0, "starving_at": 80, "fatigue_per_turn": 1.0, "exhausted_at": 80,
+    "bleed_chance": 1.0, "bleed_damage": 2, "bleed_clot_chance": 0.0, "belt_slots": 2
+  },
+  "combat": {"base_hit_chance": 0.7, "min_hit_chance": 0.05, "max_hit_chance": 0.95, "night_accuracy_penalty": 0.1},
+  "storms": {"enabled": true, "interval": [30, 30], "warning_turns": 5, "duration": 3, "damage_per_turn": 15, "name": "Surge"},
+  "progression": {"ranks": [{"name": "Greenhorn", "renown": 0}, {"name": "Hand", "renown": 3}, {"name": "Veteran", "renown": 10}]}
+}

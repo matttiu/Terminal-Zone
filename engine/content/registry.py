@@ -14,6 +14,7 @@ from ..model.balance import Balance
 from ..model.dialogue import DialogueRegistry
 from ..model.factions import FactionRegistry
 from ..model.items import Item, ItemDef
+from ..model.jobs import JobTemplate
 from ..model.loot import LootRegistry
 from ..model.roles import Role
 from ..model.templates import EntityTemplate, LoadoutEntry, NameGenerator
@@ -51,6 +52,9 @@ class Content:
     start: StartConfig
     source: str = ""
     warnings: tuple[str, ...] = field(default_factory=tuple)
+    jobs: Mapping[str, JobTemplate] = field(default_factory=dict)
+    name: str = ""
+    description: str = ""
 
     # --- items ---
     def item_def(self, item_id: str) -> ItemDef:
@@ -140,6 +144,41 @@ class Content:
             if gateway.transition and gateway.transition.map_id == location.map_id:
                 return gateway
         return next(iter(destination.locations.values()), None)
+
+    def route(self, start: Location, goal: Location) -> list[Location] | None:
+        """The shortest walk from one place to another, across borders.
+
+        Uses the same moves the player has: links to neighbours, and a
+        gateway's crossing to the other map. Returns every place on the way,
+        start and goal included, or None if the goal can't be reached.
+        """
+        from collections import deque
+
+        def key(location: Location) -> tuple[str, str]:
+            return (location.map_id, location.id)
+
+        if key(start) == key(goal):
+            return [start]
+        came_from: dict[tuple[str, str], Location | None] = {key(start): None}
+        queue = deque([start])
+        while queue:
+            here = queue.popleft()
+            steps = list(here.neighbor_list())
+            if here.is_gateway:
+                across = self.resolve_transition(here)
+                if across is not None:
+                    steps.append(across)
+            for step in steps:
+                if key(step) in came_from:
+                    continue
+                came_from[key(step)] = here
+                if key(step) == key(goal):
+                    path = [step]
+                    while came_from[key(path[-1])] is not None:
+                        path.append(came_from[key(path[-1])])
+                    return path[::-1]
+                queue.append(step)
+        return None
 
     def describe(self) -> str:
         """A one-line summary used by the loader CLI and startup banner."""

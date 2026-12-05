@@ -1,0 +1,160 @@
+{
+  "id": "deep",
+  "name": "The Deep",
+  "description": "Bedrock under Meridian Station, where the Lantern's light still burns. Nothing on the surface reaches down here. Nothing down here should reach the surface.",
+  "underground": true,
+  "population": {
+    "quotas": {},
+    "spawn_tags": [
+      "gateway",
+      "home"
+    ]
+  },
+  "ambient_spawns": [],
+  "locations": [
+    {
+      "id": "lift_bottom",
+      "pos": [
+        1,
+        0
+      ],
+      "name": "Lift Bottom",
+      "description": "The lift cage clanks to a stop in a rock gallery lit by a pulse of pale light from somewhere ahead.",
+      "tags": [
+        "gateway"
+      ],
+      "radiation": 2.0,
+      "transition": {
+        "map": "meridian",
+        "entry": "lift_shaft"
+      },
+      "links": [
+        "cable_gallery"
+      ]
+    },
+    {
+      "id": "flooded_lab",
+      "pos": [
+        0,
+        1
+      ],
+      "name": "Flooded Lab",
+      "description": "A research lab half under glowing water. Clipboards float. On one wall someone has written, over and over, IT IS NOT A REACTOR.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 3.0,
+      "anomaly_risk": 0.25,
+      "resources": 2,
+      "loot_table": "scavenge_lab",
+      "artifact_table": "relics_high",
+      "artifact_cap": 1,
+      "links": [
+        "cable_gallery"
+      ]
+    },
+    {
+      "id": "cable_gallery",
+      "pos": [
+        1,
+        1
+      ],
+      "name": "Cable Gallery",
+      "description": "A tunnel lined with cables as thick as your arm, all running one way: deeper.",
+      "tags": [
+        "crossroads"
+      ],
+      "radiation": 2.5,
+      "resources": 1,
+      "links": [
+        "observation_deck",
+        "field_stair"
+      ]
+    },
+    {
+      "id": "observation_deck",
+      "pos": [
+        2,
+        1
+      ],
+      "name": "Observation Deck",
+      "description": "A windowed gallery looking down a shaft of light. The scientists watched the Heart from here. Their chairs are still pulled up to the glass.",
+      "tags": [
+        "landmark"
+      ],
+      "radiation": 3.0,
+      "resources": 2,
+      "loot_table": "scavenge_lab",
+      "map_label": "Observation",
+      "links": []
+    },
+    {
+      "id": "field_stair",
+      "pos": [
+        1,
+        2
+      ],
+      "name": "Field Stair",
+      "description": "A spiral stair cut into the rock. Every step down, gravity gets a little less sure of itself.",
+      "tags": [
+        "anomalous"
+      ],
+      "radiation": 3.5,
+      "anomaly_risk": 0.35,
+      "resources": 1,
+      "links": [
+        "warden_hall"
+      ]
+    },
+    {
+      "id": "warden_hall",
+      "pos": [
+        1,
+        3
+      ],
+      "name": "Warden's Hall",
+      "description": "A vast cavern where the light is so bright it's almost solid. Something lives here. It has been waiting a very long time, and it does not want company.",
+      "tags": [
+        "mutant_den"
+      ],
+      "radiation": 4.0,
+      "resources": 1,
+      "map_label": "Warden's Hall",
+      "entities": [
+        {
+          "template": "the_warden",
+          "respawn_turns": 0
+        }
+      ],
+      "links": [
+        "heart"
+      ]
+    },
+    {
+      "id": "heart",
+      "pos": [
+        1,
+        4
+      ],
+      "name": "The Heart",
+      "description": "A point of light hanging in the air at the bottom of the world, folding the space around it like a hand closing. It is singing. It has always been singing.",
+      "tags": [
+        "landmark",
+        "anomalous"
+      ],
+      "radiation": 5.0,
+      "anomaly_risk": 0.2,
+      "resources": 0,
+      "artifact_table": "relics_high",
+      "artifact_cap": 1,
+      "art": [
+        "        .  *  .",
+        "     *   \\ | /   *",
+        "   .  -- ( O ) --  .",
+        "     *   / | \\   *",
+        "        '  *  '"
+      ],
+      "links": []
+    }
+  ]
+}

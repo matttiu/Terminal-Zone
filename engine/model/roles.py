@@ -19,6 +19,7 @@ WEIGHT_CONTEXTS = ("at_home_shelter", "at_home", "in_shelter", "default")
 ROLE_KEYS = (
     "mobile", "stationary", "hostile_to_player_on_sight", "avoid_hostile_owned_nodes",
     "avoid_hostile_crowd_size", "can_trade", "can_use_items", "loots_corpses",
+    "holds_ground", "breaks_contact", "pursue_chance",
     "tether", "survival", "trade", "patrol", "migration", "squad", "goals", "weights",
 )
 
@@ -136,6 +137,12 @@ class Role:
     can_trade: bool = True
     can_use_items: bool = True
     loots_corpses: bool = False
+    # Fighting: stay put while the target is in the room (None follows
+    # balance.combat.npcs_hold_ground), whether wounds can make them bolt, and
+    # the chance they follow the player who runs from them.
+    holds_ground: bool | None = None
+    breaks_contact: bool = True
+    pursue_chance: float = 0.0
     tether: Tether = field(default_factory=Tether)
     survival: Survival = field(default_factory=Survival)
     trade: TradeHabits = field(default_factory=TradeHabits)
@@ -286,6 +293,9 @@ def parse_roles(raw: Mapping, path: str) -> dict[str, Role]:
             can_trade=s.get_bool(body, "can_trade", role_path, True),
             can_use_items=s.get_bool(body, "can_use_items", role_path, True),
             loots_corpses=s.get_bool(body, "loots_corpses", role_path, False),
+            holds_ground=s.get_bool(body, "holds_ground", role_path, None) if "holds_ground" in body else None,
+            breaks_contact=s.get_bool(body, "breaks_contact", role_path, True),
+            pursue_chance=s.get_number(body, "pursue_chance", role_path, 0.0),
             tether=tether,
             survival=survival,
             trade=trade,
