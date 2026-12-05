@@ -53,7 +53,8 @@ is a system it calls.
 methods.
 
 **Top-level modules:** `save.py` (save files), `settings.py` (player
-preferences), `scaffold.py` (`--new-pack`), `log.py`, `rng.py`, `errors.py`.
+preferences), `scaffold.py` (`--new-pack`), `paths.py` (finds `content/` from a
+checkout, a pip install or the exe), `log.py`, `rng.py`, `errors.py`.
 
 ### Key types
 
@@ -352,7 +353,7 @@ each tick, so a player action logs against the turn it will resolve in.
 
 ```bash
 pip install -e ".[dev]"                                    # pytest
-python -m pytest                                           # the test suite (126 tests, under a minute)
+python -m pytest                                           # the test suite (under a minute)
 python -m tools.monkey --games 40 --steps 500              # random-input crash hunt
 python -m tools.survivor --games 20 --turns 1500           # careful-player balance bot
 python -m tools.screenshot --size 100x30 "go 1" "map"      # see the screen as text
@@ -370,6 +371,7 @@ python main.py --simulate 500 --seed 1                     # A-Life is stable
 | `test_systems.py` | Every optional system, against `tests/packs/systems`. |
 | `test_hollow.py` | The default world: reachability, the story paths and all three endings. |
 | `test_product.py` | Difficulty, hints, settings, `--new-pack`, saves. |
+| `test_playtest.py` | Regressions from real playtests: paging, help, saves, quest markers, fights. |
 | `test_monkey.py` | A short monkey run in the suite. |
 
 **The tools.** All three take `--pack <folder under content/>` (default
@@ -419,6 +421,26 @@ survival, then actually play a few turns in a real terminal.
 The test suite includes a check that every shipped pack still loads; a mod
 written against an older version should keep working, because every new
 content field is optional.
+
+### Building a release
+
+```bash
+pip install -e ".[build]"     # PyInstaller
+python tools/build_exe.py     # dist/TerminalZone/ and dist/TerminalZone-<version>-windows.zip
+```
+
+The build is a folder, not a single file: `TerminalZone.exe`, `_internal/`
+(Python and libraries), and `content/`, `docs/` and a `README.txt` copied
+beside it. `content/` stays outside the exe on purpose so players can mod it;
+`engine/paths.py` makes the frozen exe look there. The script smoke-tests every
+shipped pack through the built exe before zipping.
+
+To publish: bump `__version__` in `engine/__init__.py` and `version` in
+`pyproject.toml`, add a `CHANGELOG.md` section, commit, then push a matching
+tag (`git tag v2.0.3 && git push origin v2.0.3`). `.github/workflows/release.yml`
+runs the tests, builds on Windows and attaches the zip to a GitHub Release, using
+that version's changelog section as the notes. It refuses a tag that doesn't
+match `__version__`.
 
 ## 8. Glossary
 

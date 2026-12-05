@@ -103,8 +103,10 @@ docs/
   hollow.md                 the default world: places, people, items, story
   modding.md                this file
   engine.md                 how the code works
+  quests.md                 every job, choice and ending, word for word (spoilers)
 .github/
   copilot-instructions.md   rules for AI agents working on this repo
+  workflows/release.yml     a v* tag builds the Windows zip and publishes a Release
 
 content/                    THE GAME WORLDS: all of the "what"
   hollow/                   THE DEFAULT WORLD: ten maps, jobs and story, every system on
@@ -128,6 +130,7 @@ engine/                     THE RULES: knows how, never what
   save.py                   save files: header + compressed pickle of the world
   settings.py               ~/.terminal_zone/settings.json
   scaffold.py               --new-pack
+  paths.py                  where content/ is: checkout, pip install, or next to the exe
 
   content/                  loading and validating packs
     schema.py               typed JSON accessors; every read reports its path
@@ -178,6 +181,7 @@ tools/
   monkey.py                 random-input crash hunter
   survivor.py               careful-player balance bot
   screenshot.py             render the full-screen layout to text
+  build_exe.py              build the Windows exe folder and zip into dist/
 ```
 
 ### Where is X documented?
