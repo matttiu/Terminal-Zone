@@ -212,6 +212,9 @@ the Warden waits in the Deep.
 
 </details>
 
+Writers and modders: the [quests and story reference](quests.md) has every
+story text, choice and ending word for word.
+
 **The ending** comes the moment you reach the Heart on your chosen path. Each
 of the three is different. After it, the game returns to the title screen.
 

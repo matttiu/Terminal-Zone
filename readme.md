@@ -67,6 +67,7 @@ out, if you're careful.
 | --- | --- |
 | **[Player's guide](docs/playing.md)** | Installing, the screen, every command, combat, survival, trading, jobs, saving, settings, troubleshooting, FAQ. |
 | **[The Hollow: world guide](docs/hollow.md)** | The setting, factions, regions, people, the story (spoilers folded away), and tables of every item and creature. |
+| **[Quests and story reference](docs/quests.md)** | Every story and side job, all dialogue choices, the three endings and rumours, word for word, with notes on loose ends. Full spoilers. |
 | **[Modding guide](docs/modding.md)** | Your first mod in five minutes, then every content file and field, layering, recipes and troubleshooting. |
 | **[Engine guide](docs/engine.md)** | How the code works, how to add features, and how to test them. |
 | **[Changelog](CHANGELOG.md)** | What changed in each version. |
