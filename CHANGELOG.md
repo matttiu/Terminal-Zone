@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Licensed:** the engine under the GNU GPL v3 (`LICENSE`), the game content
+  under CC BY-NC-SA 4.0 (`content/LICENSE.txt`). The Windows zip now carries
+  both, plus `THIRD_PARTY_LICENSES.txt` for Python and the bundled libraries.
+
 ## 2.0.2
 
 First downloadable release.

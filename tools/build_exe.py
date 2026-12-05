@@ -10,6 +10,8 @@ The result is a folder players unzip and run:
         content/              every shipped world, as plain JSON - edit freely
         docs/                 player's guide, modding guide, ...
         README.txt
+        LICENSE.txt           the engine's licence (GPL v3); content/ has its own
+        THIRD_PARTY_LICENSES.txt  Python and the libraries bundled in the exe
         _internal/            Python and libraries (leave alone)
 
 ``content/`` is copied next to the exe rather than packed inside it, so
@@ -21,6 +23,8 @@ flag it less often, and the content stays visible.
 """
 from __future__ import annotations
 
+import importlib.metadata as metadata
+import re
 import shutil
 import subprocess
 import sys
@@ -37,6 +41,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engine import __version__  # noqa: E402
+
+# The libraries the game imports; their own dependencies are found from these.
+RUNTIME_LIBRARIES = ["rich", "prompt_toolkit"]
 
 DOCS = ["playing.md", "hollow.md", "modding.md", "quests.md"]
 
@@ -107,7 +114,57 @@ def copy_payload() -> None:
         if source.is_file():
             shutil.copy2(source, docs / name)
     shutil.copy2(ROOT / "CHANGELOG.md", APP / "CHANGELOG.md")
+    shutil.copy2(ROOT / "LICENSE", APP / "LICENSE.txt")
+    (APP / "THIRD_PARTY_LICENSES.txt").write_text(third_party_licenses(), encoding="utf-8")
     (APP / "README.txt").write_text(README.format(version=__version__), encoding="utf-8")
+
+
+def _runtime_distributions() -> list[metadata.Distribution]:
+    """The bundled libraries and everything they pull in, without extras."""
+    seen: dict[str, metadata.Distribution] = {}
+    queue = list(RUNTIME_LIBRARIES)
+    while queue:
+        name = queue.pop()
+        key = re.sub(r"[-_.]+", "-", name).lower()
+        if key in seen:
+            continue
+        dist = metadata.distribution(name)
+        seen[key] = dist
+        for requirement in dist.requires or []:
+            if "extra ==" in requirement:
+                continue
+            if ";" in requirement and "python_version" not in requirement and "sys_platform" not in requirement:
+                continue
+            queue.append(re.split(r"[\s;<>=!~\[(]", requirement, maxsplit=1)[0])
+    return sorted(seen.values(), key=lambda d: d.metadata["Name"].lower())
+
+
+def third_party_licenses() -> str:
+    """Licence notices for Python and every library frozen into the exe."""
+    rule = "=" * 72
+    parts = [
+        "Third-party software bundled in TerminalZone.exe",
+        "",
+        "The exe contains the Python interpreter and the libraries below, each",
+        "under its own licence, reproduced here. It was built with PyInstaller,",
+        "whose bootloader is GPL-2.0 with an exception that allows distributing",
+        "the result under any licence.",
+    ]
+    python_license = Path(sys.base_prefix) / "LICENSE.txt"
+    if python_license.is_file():
+        parts += ["", rule, f"Python {sys.version.split()[0]}", rule, "",
+                  python_license.read_text(encoding="utf-8", errors="replace")]
+    for dist in _runtime_distributions():
+        texts = [
+            f for f in (dist.files or [])
+            if re.search(r"(LICEN[CS]E|COPYING|NOTICE)", f.name, re.IGNORECASE)
+        ]
+        parts += ["", rule, f"{dist.metadata['Name']} {dist.version}", rule]
+        if not texts:
+            parts += ["", f"Licence: {dist.metadata.get('License-Expression') or dist.metadata.get('License') or 'see the project page'}"]
+        for path in texts:
+            parts += ["", Path(dist.locate_file(path)).read_text(encoding="utf-8", errors="replace").strip()]
+    return "\n".join(parts) + "\n"
 
 
 def smoke_test() -> None:

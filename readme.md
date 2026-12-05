@@ -143,6 +143,14 @@ contract, the AI, and how to add a feature. Changes are listed in
 
 ## Credits and licence
 
-The original prototype world in `content/core` is inspired by GSC Game World's
-*S.T.A.L.K.E.R.: Shadow of Chernobyl*. The Hollow is an original setting. This
-is a personal, non-commercial project and is not affiliated with GSC Game World.
+- **The engine** (everything outside `content/`) is licensed under the
+  [GNU GPL v3](LICENSE). Use it, change it, build your own game on it; if you
+  distribute a version, share its source under the same licence.
+- **The game content** (`content/`) is licensed under
+  [CC BY-NC-SA 4.0](content/LICENSE.txt). Mod it and share your mods with
+  credit, but don't sell it.
+
+The original prototype world in `content/core` is a fan tribute to GSC Game
+World's *S.T.A.L.K.E.R.: Shadow of Chernobyl*; names from those games belong to
+GSC Game World. The Hollow is an original setting. This is a personal,
+non-commercial project and is not affiliated with GSC Game World.
