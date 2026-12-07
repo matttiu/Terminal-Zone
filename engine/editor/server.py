@@ -279,6 +279,18 @@ def _live_screen(server: EditorServer, _args: dict) -> dict:
     return server.live.screen()
 
 
+def _live_world(server: EditorServer, args: dict) -> dict:
+    return server.live.world(args.get("region") or None)
+
+
+def _live_npc(server: EditorServer, args: dict) -> dict:
+    return server.live.npc(int(args["uid"]))
+
+
+def _live_debug(server: EditorServer, args: dict) -> dict:
+    return server.live.debug(str(args.get("action", "")), args)
+
+
 ROUTES = {
     ("GET", "state"): _state,
     ("GET", "files"): _files,
@@ -304,6 +316,9 @@ ROUTES = {
     ("POST", "live/start"): _live_start,
     ("POST", "live/command"): _live_command,
     ("GET", "live/screen"): _live_screen,
+    ("GET", "live/world"): _live_world,
+    ("GET", "live/npc"): _live_npc,
+    ("POST", "live/debug"): _live_debug,
 }
 
 

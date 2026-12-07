@@ -542,3 +542,58 @@ def test_live_run_can_start_anywhere(root):
     screen = live.start(root / "hollow", seed=1, start=("deep", "cable_gallery"))
     assert screen["location"] == "deep:cable_gallery"
     assert "error" in live.start(root / "hollow", start=("deep", "nowhere"))
+
+
+def test_live_world_snapshot_shows_the_whole_simulation(root):
+    live = LiveManager(root)
+    assert "error" in live.world()
+    live.start(root / "hollow", seed=4)
+    world = live.world()
+    assert world["turn"] == 0 and world["running"]
+    assert world["region"]["id"] == world["player"]["map"]
+    places = {p["id"]: p for p in world["region"]["places"]}
+    assert world["player"]["place"] in places
+    assert all(n["place"] in places for n in world["npcs"])
+    assert sum(r["npcs"] for r in world["regions"]) == world["population"]["total"]
+    assert sum(world["population"]["factions"].values()) == world["population"]["total"]
+    other = next(r["id"] for r in world["regions"] if r["id"] != world["player"]["map"])
+    assert live.world(other)["region"]["id"] == other
+    npc = world["npcs"][0]
+    detail = live.npc(npc["uid"])
+    assert detail["name"] == npc["name"] and "inventory" in detail and "standing" in detail
+    assert "error" in live.npc(-1)
+
+
+def test_live_test_controls(root):
+    live = LiveManager(root)
+    assert "error" in live.debug("heal", {})
+    live.start(root / "hollow", seed=4)
+    out = live.debug("skip", {"turns": 25})
+    assert out["message"] == "25 turns passed." and live.world()["turn"] == 25
+    assert live.world()["events"]  # the world got on with its life
+    out = live.debug("teleport", {"map": "deep", "place": "cable_gallery"})
+    assert out["location"] == "deep:cable_gallery" and "[editor]" in out["html"]
+    before = live.world()["population"]["total"]
+    out = live.debug("spawn", {"map": "deep", "place": "cable_gallery", "template": next(iter(live.run.game.engine.content.templates)), "count": 2})
+    assert "Spawned 2" in out["message"] and live.world()["population"]["total"] == before + 2
+    assert "Gave you 3" in live.debug("give", {"item": "shells", "count": 3})["message"]
+    live.run.game.player.health = 1
+    live.debug("heal", {})
+    assert live.world()["player"]["health"] == live.world()["player"]["max_health"]
+    money = live.world()["player"]["money"]
+    live.debug("money", {"amount": 100})
+    assert live.world()["player"]["money"] == money + 100
+    assert "error" in live.debug("spawn", {"map": "deep", "place": "nowhere", "template": "x"})
+    assert "error" in live.debug("give", {"item": "no_such_thing"})
+    assert "error" in live.debug("fly", {})
+
+
+def test_live_world_through_the_api(server):
+    _call(server, "api/live/start", {"pack": "hollow", "seed": 2})
+    _, body = _call(server, "api/live/debug", {"action": "skip", "turns": 3})
+    assert json.loads(body)["message"] == "3 turns passed."
+    _, body = _call(server, "api/live/world")
+    world = json.loads(body)
+    assert world["turn"] == 3
+    _, body = _call(server, "api/live/npc?uid=" + str(world["npcs"][0]["uid"]))
+    assert json.loads(body)["uid"] == world["npcs"][0]["uid"]
