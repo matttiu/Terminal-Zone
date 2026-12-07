@@ -41,6 +41,13 @@ class TradeProfile:
     restock_turns: int = 50
     max_stock: int = 12
     purse: int = 0
+    # What this trader pays over or under the usual rate, by item id or
+    # category: (("relic", 1.3), ("food", 0.5)). 0 means they won't buy it.
+    buys: tuple[tuple[str, float], ...] = ()
+
+    def rate_for(self, item_id: str, category: str) -> float:
+        rates = dict(self.buys)
+        return rates.get(item_id, rates.get(category, 1.0))
 
 
 @dataclass(frozen=True)
@@ -163,6 +170,10 @@ def parse_templates(raw: Mapping, path: str) -> dict[str, EntityTemplate]:
                 restock_turns=s.get_int(trade_block, "restock_turns", trade_path, 50),
                 max_stock=s.get_int(trade_block, "max_stock", trade_path, 12),
                 purse=s.get_int(trade_block, "purse", trade_path, 0),
+                buys=tuple(
+                    (str(key).lower(), float(rate))
+                    for key, rate in s.get_weights(trade_block, "buys", trade_path).items()
+                ),
             )
 
         natural_damage = 0

@@ -34,6 +34,8 @@ VERBS = [
     "examine", "g", "f", "quit", "wait 5", "sell", "buy", "talk",
     "aim", "cover", "throw", "scan", "sleep", "remove", "jobs", "accept", "journal",
     "abandon", "save", "wear", "j", "help gear", "help wear", "help", "track", "track off", "track 1",
+    "take", "junk", "stash", "store", "retrieve", "sell junk", "drop junk", "store junk", "store all",
+    "retrieve all", "pda log", "pda contacts", "pda sos", "pda notes", "pda quiet", "pda loud", "log",
 ]
 
 

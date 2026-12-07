@@ -11,6 +11,7 @@ from typing import Mapping
 
 from ..errors import ContentError, ContentNotFound
 from ..model.balance import Balance
+from ..model.comms import EMPTY as NO_COMMS, CommsContent
 from ..model.dialogue import DialogueRegistry
 from ..model.factions import FactionRegistry
 from ..model.items import Item, ItemDef
@@ -55,6 +56,8 @@ class Content:
     jobs: Mapping[str, JobTemplate] = field(default_factory=dict)
     name: str = ""
     description: str = ""
+    # PDA chatter, place signs and notes (comms.json); empty keeps them quiet.
+    comms: CommsContent = NO_COMMS
 
     # --- items ---
     def item_def(self, item_id: str) -> ItemDef:
@@ -95,6 +98,17 @@ class Content:
         return self.make_item(entry.item, rng.randint(*entry.count))
 
     # --- entities ---
+    def is_person(self, faction_id: str | None) -> bool:
+        """Whether a faction talks: has dialogue, and not the wordless kind.
+
+        Everything that reads people apart from wildlife (gossip, the radio,
+        pocket money on a body) asks this, so content decides it once.
+        """
+        if not faction_id:
+            return False
+        dialogue = self.dialogue.for_faction(faction_id)
+        return dialogue is not None and not dialogue.non_verbal
+
     def template(self, template_id: str) -> EntityTemplate:
         template = self.templates.get(template_id.lower())
         if template is None:

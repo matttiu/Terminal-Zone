@@ -207,6 +207,68 @@ def test_new_pack_is_a_working_mod(ws):
     assert ws.check(pack, "items.json", ws.read(pack, "items.json")["data"])["ok"]
 
 
+# --- new world wizard ----------------------------------------------------------
+
+def _wizard_spec(kind, base, **extra):
+    spec = {
+        "name": "Ash Reach", "kind": kind, "base": base,
+        "factions": [{"name": "Wardens", "color": "cyan", "playable": True}, {"name": "Raiders", "color": "red"}],
+        "player_faction": "wardens", "relations": {"wardens|raiders": -1},
+        "region": {"name": "Ash Fields", "layout": "loop", "places": [
+            {"name": "Gate"}, {"name": "Camp", "shelter": True, "start": True}, {"name": "Mill"}, {"name": "Ford"}]},
+        "start": {"money": 222},
+        "start_here": True,
+    }
+    spec.update(extra)
+    return spec
+
+
+@pytest.mark.parametrize("base", ["hollow", "core"])
+@pytest.mark.parametrize("kind", ["mod", "standalone"])
+def test_wizard_worlds_load_and_play(ws, root, kind, base):
+    from engine.ui.game import Game
+
+    pack = ws.new_world(_wizard_spec(kind, base))
+    assert pack == "ash_reach"
+    content = loader.load(root / pack, root=root)
+    assert not content.warnings
+    assert (content.start.map_id, content.start.location_id) == ("ash_fields", "camp")
+    assert content.start.faction == "wardens" and content.start.money == 222
+    assert content.factions.is_hostile("wardens", "raiders")
+    assert "ash_reach_trader" in content.templates and "ash_reach_first_job" in content.jobs
+    manifest = json.loads((root / pack / "manifest.json").read_text(encoding="utf-8"))
+    assert ("requires" in manifest) == (kind == "mod")
+    game = Game.headless(content, seed=3)
+    for _ in range(25):
+        game.advance()
+
+
+def test_wizard_mod_joins_the_base_world_and_can_keep_its_start(ws, root):
+    pack = ws.new_world(_wizard_spec("mod", "hollow", start_here=False, factions=[], starter=False,
+                                     connect={"map": "saltmarsh", "location": "heron_tower"}))
+    content = loader.load(root / pack, root=root)
+    assert (content.start.map_id, content.start.location_id) == ("fenline", "lowgate")
+    gate = content.maps["ash_fields"].locations["gate"]
+    assert (gate.transition.map_id, gate.transition.entry) == ("saltmarsh", "heron_tower")
+    assert not (root / pack / "factions.json").exists() and not (root / pack / "jobs.json").exists()
+
+
+def test_wizard_refuses_a_taken_id_and_an_unknown_base(ws):
+    with pytest.raises(WorkspaceError, match="already exists"):
+        ws.new_world(_wizard_spec("mod", "hollow", name="Hollow"))
+    with pytest.raises(WorkspaceError, match="pick a pack"):
+        ws.new_world(_wizard_spec("mod", "nowhere"))
+
+
+def test_wizard_options_describe_each_pack(ws):
+    options = ws.new_world_options()
+    assert {"hollow", "core"} <= set(options)
+    hollow = options["hollow"]
+    assert hollow["start"]["map"] == "fenline"
+    assert any(f["id"] == "runner" for f in hollow["factions"])
+    assert any(p["id"] == "lowgate" for p in hollow["places"])
+
+
 def test_ids_survive_a_half_edited_pack(ws, root):
     (root / "hollow" / "jobs.json").write_text("{ not json", encoding="utf-8")
     ids = ws.ids("hollow")
@@ -381,8 +443,11 @@ def _call(srv, route, body=None, token=True, host=None):
 def test_page_carries_the_token(server):
     status, page = _call(server, "", token=False)
     assert status == 200 and server.token in page
-    status, script = _call(server, "static/editor.js", token=False)
-    assert status == 200 and "TOKEN" in script
+    status, script = _call(server, "static/js/core/api.js", token=False)
+    assert status == 200 and "X-TZ-Token" in script
+    request = urllib.request.Request(server.url + "static/js/app.js")
+    with urllib.request.urlopen(request, timeout=30) as response:
+        assert "javascript" in response.headers["Content-Type"]
 
 
 def test_api_needs_the_token_and_a_local_host(server):
@@ -400,13 +465,24 @@ def test_api_needs_the_token_and_a_local_host(server):
 def test_api_round_trip(server, root):
     _, body = _call(server, "api/state")
     state = json.loads(body)
-    assert state["defaultPack"] == "hollow" and state["hints"]["enums"]["kind"]
+    assert state["defaultPack"] == "hollow" and state["catalog"]["kinds"]["job"]
     _, body = _call(server, "api/file?pack=hollow&path=items.json")
     opened = json.loads(body)
     opened["data"]["items"][1]["value"] = 777
     _, body = _call(server, "api/save", {"pack": "hollow", "path": "items.json", "data": opened["data"], "digest": opened["digest"]})
     assert json.loads(body)["saved"]
     assert "777" in (root / "hollow" / "items.json").read_text(encoding="utf-8")
+
+
+def test_api_new_world(server, root):
+    status, body = _call(server, "api/new-world-options")
+    assert status == 200 and "hollow" in json.loads(body)["packs"]
+    status, body = _call(server, "api/new-world", {"spec": _wizard_spec("mod", "core")})
+    out = json.loads(body)
+    assert out["pack"] == "ash_reach" and any(p["id"] == "ash_reach" for p in out["packs"])
+    with pytest.raises(urllib.error.HTTPError) as error:
+        _call(server, "api/new-world", {"spec": _wizard_spec("mod", "core")})
+    assert error.value.code == 409  # the id is taken now
 
 
 def test_live_run_through_the_api(server):
@@ -466,3 +542,69 @@ def test_live_run_can_start_anywhere(root):
     screen = live.start(root / "hollow", seed=1, start=("deep", "cable_gallery"))
     assert screen["location"] == "deep:cable_gallery"
     assert "error" in live.start(root / "hollow", start=("deep", "nowhere"))
+
+
+def test_live_world_snapshot_shows_the_whole_simulation(root):
+    live = LiveManager(root)
+    assert "error" in live.world()
+    live.start(root / "hollow", seed=4)
+    world = live.world()
+    assert world["turn"] == 0 and world["running"]
+    assert world["region"]["id"] == world["player"]["map"]
+    places = {p["id"]: p for p in world["region"]["places"]}
+    assert world["player"]["place"] in places
+    assert all(n["place"] in places for n in world["npcs"])
+    assert sum(r["npcs"] for r in world["regions"]) == world["population"]["total"]
+    assert sum(world["population"]["factions"].values()) == world["population"]["total"]
+    other = next(r["id"] for r in world["regions"] if r["id"] != world["player"]["map"])
+    assert live.world(other)["region"]["id"] == other
+    npc = world["npcs"][0]
+    detail = live.npc(npc["uid"])
+    assert detail["name"] == npc["name"] and "inventory" in detail and "standing" in detail
+    assert "error" in live.npc(-1)
+
+
+def test_live_test_controls(root):
+    live = LiveManager(root)
+    assert "error" in live.debug("heal", {})
+    live.start(root / "hollow", seed=4)
+    out = live.debug("skip", {"turns": 25})
+    assert out["message"] == "25 turns passed." and live.world()["turn"] == 25
+    assert live.world()["events"]  # the world got on with its life
+    out = live.debug("teleport", {"map": "deep", "place": "cable_gallery"})
+    assert out["location"] == "deep:cable_gallery" and "[editor]" in out["html"]
+    before = live.world()["population"]["total"]
+    out = live.debug("spawn", {"map": "deep", "place": "cable_gallery", "template": next(iter(live.run.game.engine.content.templates)), "count": 2})
+    assert "Spawned 2" in out["message"] and live.world()["population"]["total"] == before + 2
+    assert "Gave you 3" in live.debug("give", {"item": "shells", "count": 3})["message"]
+    live.run.game.player.health = 1
+    live.debug("heal", {})
+    assert live.world()["player"]["health"] == live.world()["player"]["max_health"]
+    money = live.world()["player"]["money"]
+    live.debug("money", {"amount": 100})
+    assert live.world()["player"]["money"] == money + 100
+    assert "error" in live.debug("spawn", {"map": "deep", "place": "nowhere", "template": "x"})
+    assert "error" in live.debug("give", {"item": "no_such_thing"})
+    assert "error" in live.debug("fly", {})
+
+
+def test_live_world_through_the_api(server):
+    _call(server, "api/live/start", {"pack": "hollow", "seed": 2})
+    _, body = _call(server, "api/live/debug", {"action": "skip", "turns": 3})
+    assert json.loads(body)["message"] == "3 turns passed."
+    _, body = _call(server, "api/live/world")
+    world = json.loads(body)
+    assert world["turn"] == 3
+    _, body = _call(server, "api/live/npc?uid=" + str(world["npcs"][0]["uid"]))
+    assert json.loads(body)["uid"] == world["npcs"][0]["uid"]
+
+
+def test_live_feed_carries_the_radio_when_the_engine_has_one(root):
+    pytest.importorskip("engine.model.comms")
+    live = LiveManager(root)
+    live.start(root / "hollow", seed=3)
+    live.debug("skip", {"turns": 200})
+    radio = [e for e in live.world()["events"] if e["category"] == "radio"]
+    assert radio and all(e["text"] for e in radio)
+    turns = [e["turn"] for e in live.world()["events"]]
+    assert turns == sorted(turns)

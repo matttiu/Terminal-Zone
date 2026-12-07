@@ -31,8 +31,12 @@ and field, layering mods on other packs, and recipes. Back to the
 > `python main.py`. The `content` folder sits next to the exe.
 
 > **Prefer forms to JSON?** `python main.py --editor` opens the
-> [content editor](editor.md) in your browser. It edits the same files, so
+> [content editor](editor.md) in your browser: every part of a world by what it
+> is, forms that explain each field, a wizard that starts a new world or mod,
+> and a Play tab that shows the simulation running. It edits the same files, so
 > everything in this guide still applies: the forms just fill in the JSON.
+> Editing by hand? `python main.py --export-schemas schemas` gives your code
+> editor autocomplete and help for every file ([how](editor.md#editing-json-by-hand)).
 
 ```bash
 python main.py --new-pack content/my_mod
@@ -168,13 +172,15 @@ engine/                     THE RULES: knows how, never what
     engine.py               the tick
 
   editor/                   --editor: the browser content editor (see docs/editor.md)
+    catalog.py              every field the engine reads: forms, help, refs, schemas
     workspace.py            packs, files, checks, saves, backups, renames
     jsontext.py             writes edits back without reformatting the file
-    hints.py                which fields name ids or take fixed values
     refs.py                 finds and renames every reference to an id
-    live.py                 a real game drawn to HTML for the Play tab
+    newworld.py             the new world wizard
+    live.py                 a real game drawn to HTML, plus a snapshot of its world
+    schemas.py              JSON Schema files (--export-schemas)
     server.py               the 127.0.0.1 web server and its JSON API
-    static/                 the page: HTML, CSS, JavaScript
+    static/                 the page: HTML, CSS, JavaScript modules
 
   ui/                       presentation only
     session.py              title menu, new game, load, death
@@ -303,8 +309,9 @@ Ids are how everything refers to everything else.
 | `files` | yes | Which files feed which section. Glob patterns allowed. |
 | `start` | yes for a playable pack | Where a new game begins. Inherited from a required pack if omitted. |
 
-The eight sections are `balance`, `factions`, `items`, `loot`, `entities`,
-`dialogue`, `jobs`, `maps`. A section you do not list simply contributes nothing.
+The nine sections are `balance`, `factions`, `items`, `loot`, `entities`,
+`dialogue`, `jobs`, `comms`, `maps`. A section you do not list simply
+contributes nothing.
 
 `requires` looks for sibling folders first. A pack kept somewhere else (say,
 in your Documents folder) can still require the shipped packs `hollow` and
@@ -401,6 +408,7 @@ One file per level, listed under `files.maps`.
 | `cover` | `balance.combat.cover_bonus` | How much taking cover here cuts the chance of being hit, `0`–`1`. |
 | `artifact_table` | none | Loot table artifacts are drawn from. Without one, no artifacts form here. |
 | `artifact_cap` | `0` | Most artifacts that can lie here at once. |
+| `stash` | `false` | The player has a stash box here: `store` and `retrieve` move things in and out without taking a turn. Its size is `balance.world.stash_capacity`. Put it in camps and safe houses. |
 | `truce` | `false` | Neutral ground: nobody starts a fight here, the player included (`fire` and `throw` are refused, and NPC targets are dropped on arrival). Good for traders that every faction visits. |
 
 ### Tags are the mechanism that replaced place names
@@ -820,7 +828,11 @@ goal the role defines, or loading fails.
 | `stock` | `[]` | Loadout entries restocked periodically. |
 | `purse` | `0` | Cash on hand. **Finite** — this is what stops the player selling infinite salvage. |
 | `restock_turns` | `50` | Turns between restocks. Also refills the purse. |
-| `max_stock` | `12` | Shelf limit, enforced against player and NPC sales alike. |
+| `max_stock` | `12` | Shelf size. A full shelf still buys; at each restock the trader ships out the oldest goods they bought until their own stock fits again. |
+| `buys` | `{}` | What this trader pays more or less for, as a multiplier on the sell price: `{"relic": 1.4, "food": 0.5, "corps_tags": 0}`. Keys are item ids or item categories; an item id wins over its category. `0` means "won't buy". The trade screen tells the player. |
+
+Giving each trader different tastes is what makes it worth carrying a relic to
+the one who pays for relics instead of dumping it at the nearest counter.
 
 ## 11. Dialogue and rumours
 
@@ -961,6 +973,89 @@ dialogue option with `"action": "jobs"` (or the `jobs` command) opens the board.
 The validator checks every id a job names and warns about jobs no template
 offers.
 
+### The radio, signs and notes (`comms.json`)
+
+A pack's `comms` section makes the Zone talk. Without one the PDA still keeps
+its log and its notices, but nobody chats on it. Everything is optional.
+
+```json
+{
+  "player_handle": "the new runner",
+  "chatter": {
+    "ambient": {
+      "lines": [
+        "Quiet on {here}. Too quiet.",
+        {"text": "Ledger frequency. Buying relics.", "factions": ["ledger"]}
+      ],
+      "replies": ["Copy that, {to}."]
+    },
+    "sos": {"lines": ["This is {me} at {place}, {enemy} all over me! {reward} {currency} if you come!"]}
+  },
+  "traces": {
+    "grave": ["A shallow grave, the earth still dark. Somebody scratched '{short}' on a board, {ago}."]
+  },
+  "ambience": {"map:fenline": ["Frogs in the ditches, loud."], "tag:anomalous": ["Your ears pop."], "night": ["..."]},
+  "notes": {
+    "runner_last_entry": {
+      "title": "A runner's PDA, last entry",
+      "text": "Cached the extra kit at {place}. If anyone reads this, it's yours. Signed {short}.",
+      "source": "corpse",
+      "loot": "stash_small"
+    }
+  }
+}
+```
+
+A **line** is a string, or `{"text", "factions"}` to restrict it to speakers of
+those factions (a faction's voice). `{field}` placeholders are filled in; one
+that opens a sentence gets a capital letter. A placeholder that doesn't exist
+is printed as written, so typos are easy to spot.
+
+**`player_handle`** is what people on the radio call the player.
+
+**`chatter`**: one entry per kind, each with `lines` and optional `replies`
+(somebody answering a line a turn or two later; `{to}` is who they answer).
+Every line can use `{player}`, `{me}` (the speaker's short name), `{here}`,
+`{map}`, `{faction}` and `{currency}`. Who hears what: contacts (people the
+player has talked to) are heard from anywhere; other friendly and neutral
+people only on the player's map; hostile factions only within
+`balance.comms.intercept_radius` moves, shown as *overheard*.
+
+| Kind | When | Extra fields |
+| --- | --- | --- |
+| `ambient` / `ambient_night` | Now and then (`ambient_chance`). Night falls back to `ambient`. | |
+| `warning` | Instead of small talk, a friend warns about the biggest hostile crowd around. | `enemy`, `place`, `count` |
+| `firefight` | Someone is in a fight. | `place`, `enemy` |
+| `death_ally` / `death_enemy` | One of their own died / they killed someone. | `name`, `short`, `place`, `killer`, `victim_faction`, `kind` |
+| `beast_kill` | They put down a creature. | same as above |
+| `find` | They scavenged something worth having. | `item`, `place` |
+| `restock` | A trader got a delivery. | `place` |
+| `storm_warning` / `storm_start` / `storm_end` | The storm cycle. | |
+| `sos` | A friendly person on the player's map is losing a fight: a **call for help**. | `place`, `enemy`, `reward` |
+| `sos_thanks` / `sos_lost` | The player came in time / didn't (`name`, `short`). | `place`, `reward` |
+| `player_kill` / `player_murder` | The player killed one of the speaker's enemies / one of their friends. | as for deaths |
+| `player_region` / `player_rank` | The player reached a new map / rank. | `rank` |
+
+Unknown kinds or keys are load errors.
+
+**`traces`** are the signs a place keeps of what happened there, shown when
+the player stands in it. Kinds: `firefight` (`{factions}`, `{ago}`), `grave`
+and `carcass` (`{name}`, `{short}`, `{kind}`, `{ago}`), `blood` (someone
+retreated wounded, `{toward}`), `tracks` (people passed through, `{faction}`,
+`{toward}`). Signs fade: footprints in hours, graves never.
+
+**`ambience`**: a line now and then on arriving somewhere. Keys are
+`map:<map id>`, `tag:<location tag>`, `night`, `day` and `any`.
+
+**`notes`** are found on bodies (`source: "corpse"`), while scavenging
+(`"scavenge"`) or either (`"any"`). Each is read once unless
+`"repeatable": true`. A note with a `loot` table hides a real stash two to six
+moves away on the player's map and marks it; `scavenge` there digs it up. Note
+text can use `{place}` (where the stash is), `{map}`, `{name}`/`{short}` (the
+dead writer) and `{player}`.
+
+Tune how chatty it is with the `comms` block in balance (below).
+
 ## 12. Balance
 
 Every tunable number in the game. If a magic number appears anywhere in
@@ -983,6 +1078,7 @@ Every tunable number in the game. If a magic number appears anywhere in
 | `night_start_hour` / `night_end_hour` | 21 / 5 | When night falls and lifts. |
 | `night_spawn_multiplier` | 1.0 | Scales ambient spawns at night: `2.0` means mutants come out in the dark. |
 | `artifact_regen_chance` | 0 | Per-node, per-turn chance an artifact forms (up to the node's `artifact_cap`). |
+| `stash_capacity` | 0 | Kilograms each `stash` location holds for the player. `0` means no limit. |
 
 ### `survival`
 
@@ -1006,6 +1102,8 @@ Every tunable number in the game. If a magic number appears anywhere in
 | `bleed_chance` | 0 | Chance a hit opens a bleeding wound. `0` turns bleeding off. |
 | `bleed_damage` / `bleed_clot_chance` | 1 / 0.1 | Damage per turn while bleeding, and the chance per turn it stops on its own. |
 | `belt_slots` | 0 | Artifacts the player can wear for their passive effects. |
+| `overload_allowance` | 0 | How far past `carry_capacity` the player can load up, as a fraction (`0.3` = 30% more). Only a deliberate `take` or `retrieve <item>` goes over; `loot` stops at capacity. `0` turns overload off. |
+| `overload_fatigue` | 0 | Extra fatigue per move while overloaded. Every overloaded move also costs an extra turn. |
 
 A node's `anomaly_risk` is the *chance of triggering*; damage comes from this
 range and is deliberately independent of it.
@@ -1031,6 +1129,8 @@ range and is deliberately independent of it.
 | `wounded_accuracy_penalty` | 0 | Subtracted at most when the shooter is near death, scaled by wounds. |
 | `night_accuracy_penalty` | 0 | Subtracted at night. |
 | `renown_per_kill` | 1 | Renown for killing someone who was hostile to you. |
+| `corpse_cash` | `[0, 0]` | Money in a dead person's pockets (not creatures). Traders drop their purse instead. |
+| `corpse_armor_survival` | 1.0 | Chance worn armour comes off a body in one piece. Lower it so the dead don't outfit everybody. |
 | `reinforcement.enabled` | true | Whether deaths summon backup. |
 | `reinforcement.on_death_of_factions` | `["military"]` | Which factions reinforce. |
 | `reinforcement.delay_turns` | `[3, 6]` | Arrival delay. |
@@ -1097,6 +1197,7 @@ called that). With fewer than two presets the menu is skipped. Packs without
 | `buy_multiplier` | 1.2 | Player pays `value × this`. |
 | `sell_multiplier` | 0.6 | Player receives `value × this`. |
 | `currency_name` | `RU` | Displayed everywhere. |
+| `trader_reserve` | 0 | Share of a trader's purse kept back from NPC sellers, so the player can still sell after a busy day. |
 
 ### `population`
 
@@ -1120,6 +1221,28 @@ called that). With fewer than two presets the menu is skipped. Packs without
 | `hearing_radius` | 2 | How many moves away the player hears gunfire (and other local news). Deaths and world news reach the PDA map-wide. `-1` hears everything. |
 
 Muted categories are dropped at write time, so they are invisible to rumours too.
+
+### `comms`
+
+How chatty the radio is (see `comms.json` above). Only matters for packs with chatter.
+
+| Field | Stock | Meaning |
+| --- | --- | --- |
+| `ambient_chance` | 0.05 | Per-turn chance of small talk. |
+| `react_chance` | 0.6 | Chance someone remarks on a death, fight, find or call ending. |
+| `reply_chance` | 0.4 | Chance somebody answers a line. |
+| `cooldown_turns` | 6 | Before the same kind of message repeats on a map. |
+| `max_per_turn` | 2 | Chatter lines per turn (calls for help and direct messages don't count). |
+| `notify_lines` | 2 | Radio lines echoed in the game log per turn (`pda quiet` turns this off). |
+| `max_history` | 150 | Messages kept. |
+| `intercept_radius` | 2 | How close a hostile faction's speaker must be for the player to overhear. |
+| `distress_chance` | 0.35 | Chance a friendly person losing a fight on the player's map calls for help. |
+| `distress_turns` | 24 | How long a call stays open. |
+| `distress_reward` | `[60, 180]` | What they pay if the player gets there and the fight is over. |
+| `distress_goodwill` | 2 | Faction goodwill for answering. |
+| `max_distress` | 2 | Open calls at once. |
+| `note_chance` / `scavenge_note_chance` | 0.15 / 0.04 | Chance of a note on a dead person / while scavenging. |
+| `ambience_chance` | 0.3 | Chance of an ambience line on arriving somewhere. |
 
 ### `ui`
 
@@ -1177,8 +1300,9 @@ python main.py --content content/dark_valley
 `content/core` (small, most systems off) to `content/mine`, change
 `manifest.json`'s `id` and `name`, and edit. **Starting a mod:** use
 `--new-pack`, or make a folder with a manifest declaring `"requires": ["hollow"]`
-and add only your files. In the [content editor](editor.md#mods-changing-a-pack-without-touching-it),
-**+ New pack** does the same, and **Copy from…** copies an entry to override.
+and add only your files. In the [content editor](editor.md#mods-changing-a-world-without-touching-it),
+**✦ New world…** makes either kind, and **Override** on any entry of the base
+world copies it into your mod to change.
 
 **Saves and mods.** A save contains the whole world, so changing a pack never
 breaks an existing save; the change shows up in new games. Saves are listed

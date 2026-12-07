@@ -54,7 +54,9 @@ methods.
 
 **`engine/editor/`** — `--editor`, the browser content editor. Standard
 library only; it edits the JSON and leans on `content/loader.py` to check every
-change. See the [editor guide](editor.md#how-it-works).
+change. Its field list, `editor/catalog.py`, must know every field the loader
+reads (`tests/test_catalog.py` fails otherwise): when you add a content field,
+add it there too. See the [editor guide](editor.md#how-it-works).
 
 **Top-level modules:** `save.py` (save files), `settings.py` (player
 preferences), `scaffold.py` (`--new-pack`), `paths.py` (finds `content/` from a
@@ -242,6 +244,27 @@ complete; `turn_in()` pays (reward scaled by the difficulty's `rewards`),
 grants renown and goodwill, and returns an ending text when there is one.
 `Game` shows the ending screen and stops the run.
 
+### Radio, signs and notes
+
+`engine/sim/comms.py` (`engine.comms`) turns the tick's PDA events into radio
+lines from real NPCs: deaths, fights, finds, restocks, storms, the player's
+kills, regions and rank, plus ambient talk and replies. It reads the
+structured `data` every event carries, so add fields there (not to the text)
+when a new line needs them. It also keeps the player's contacts and the calls
+for help (`Distress`): a call is checked the moment the player arrives
+(`player_arrived`, before the tick moves anyone) and again every tick. All
+wording comes from the pack's `comms.json` (`engine/model/comms.py`); a pack
+without chatter gets only the PDA's own notices.
+
+`engine/sim/stories.py` holds `Stories` (`engine.stories`): traces left at
+places from the same events (graves, carcasses, blood trails, firefights,
+footprints), shown by `signs()`; ambience lines; notes and the hidden stashes
+they point to. `PersonalStashes` (`engine.stashes`) is the player's stash
+boxes.
+
+Each has its own random stream, seeded from the run, so turning chatter on or
+off never changes how a seeded world plays out.
+
 ### Saves
 
 `engine/save.py`. A save file is the 8-byte magic `TZSAVE1\n`, one line of JSON
@@ -258,6 +281,12 @@ Anything you add to the engine's state is saved automatically, as long as it
 pickles (no open files, lambdas or generators). Give new attributes a default
 when reading old saves: `getattr(engine, "new_thing", default)` or
 `engine.__dict__.setdefault(...)`, as `hints.py` does.
+
+Systems added after saves existed are created on load by
+`SimulationEngine._install_late_state()`, which `restore()` calls. New
+attributes on slotted classes (locations, corpses) are read with `getattr` and
+a default; new attributes elsewhere are class-level defaults. Follow the same
+pattern and an old save never breaks.
 
 ### Hints and settings
 
@@ -377,7 +406,9 @@ python main.py --simulate 500 --seed 1                     # A-Life is stable
 | `test_product.py` | Difficulty, hints, settings, `--new-pack`, saves. |
 | `test_playtest.py` | Regressions from real playtests: paging, help, saves, quest markers, fights. |
 | `test_monkey.py` | A short monkey run in the suite. |
-| `test_editor.py` | The content editor: format-preserving writes, checks, saves and backups, rename and references, mods, the web API and live runs. |
+| `test_editor.py` | The content editor: format-preserving writes, checks, saves and backups, rename and references, mods, the wizard, the web API and live runs. |
+| `test_catalog.py` | The editor's field list matches the loader's key lists and rule dataclasses. |
+| `test_schemas.py` | Every shipped pack file fits its exported JSON Schema and uses only fields the editor knows. |
 
 **The tools.** All three take `--pack <folder under content/>` (default
 `hollow`) and a `--seed`.

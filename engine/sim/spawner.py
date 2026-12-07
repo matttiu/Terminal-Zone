@@ -80,6 +80,21 @@ class Spawner:
         nearest = zone.nearest(location.id, owned)
         return nearest.id if nearest else location.id
 
+    def ship_out_surplus(self, npc: Npc) -> None:
+        """Send bought-in goods away until the shelf has room for a delivery.
+
+        What the trader sells by trade goes last; among the rest, the oldest
+        purchases go first.
+        """
+        profile = npc.template.trade
+        if profile is None:
+            return
+        own = {entry.item for entry in profile.stock}
+        room = max(0, profile.max_stock - len(own))
+        bought = [item for item in npc.stock if item.id not in own]
+        for item in bought[: max(0, len(bought) - room)]:
+            npc.stock.remove(item)
+
     def restock(self, npc: Npc, turn: int) -> bool:
         """Top a trader back up when its restock timer runs out."""
         profile = npc.template.trade
@@ -89,8 +104,11 @@ class Spawner:
         if npc.restock_timer > 0:
             return False
         npc.restock_timer = profile.restock_turns
-        # A convoy came in: fresh goods, and the cash to buy with again.
+        # A convoy came in: fresh goods, and the cash to buy with again. It
+        # also takes away what the trader bought and couldn't move, so the
+        # shelves never silt up with salvage and there is always room to buy.
         npc.money = max(npc.money, profile.purse)
+        self.ship_out_surplus(npc)
         for item in self.content.roll_loadout(profile.stock, self.rng):
             if len(npc.stock) >= profile.max_stock:
                 break

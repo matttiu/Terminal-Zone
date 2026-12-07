@@ -19,11 +19,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .. import __version__
-from . import hints
+from . import catalog
 from .live import LiveManager
 from .workspace import Workspace, WorkspaceError
 
 STATIC = Path(__file__).resolve().parent / "static"
+# Fixed types: on Windows mimetypes reads the registry, which may call .js
+# text/plain, and browsers refuse to run modules served like that.
+TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml",
+         ".json": "application/json", ".md": "text/markdown", ".png": "image/png", ".woff2": "font/woff2"}
 MAX_BODY = 16 * 1024 * 1024
 
 
@@ -116,10 +120,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _static(self, name: str) -> None:
         path = (STATIC / name).resolve()
-        if path.parent != STATIC or not path.is_file():
+        if STATIC not in path.parents or not path.is_file():
             return self._error("not found", HTTPStatus.NOT_FOUND)
-        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        if content_type.startswith("text/") or content_type.endswith("javascript"):
+        content_type = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if content_type.startswith("text/") or content_type.endswith("json"):
             content_type += "; charset=utf-8"
         self._send(200, path.read_bytes(), content_type)
 
@@ -150,7 +154,7 @@ def _state(server: EditorServer, _args: dict) -> dict:
         "packs": ws.packs(),
         "defaultPack": server.default_pack,
         "backups": str(ws.backup_folder()),
-        "hints": hints.bundle(),
+        "catalog": catalog.bundle(),
     }
 
 
@@ -175,6 +179,31 @@ def _save(server: EditorServer, args: dict) -> dict:
     with server.write_lock:
         return server.workspace.save(
             args["pack"], args["path"], args["data"], args.get("digest", ""), bool(args.get("force")),
+        )
+
+
+def _project(server: EditorServer, args: dict) -> dict:
+    return server.workspace.project(args["pack"])
+
+
+def _check_many(server: EditorServer, args: dict) -> dict:
+    with server.write_lock:
+        return server.workspace.check_many(args["pack"], dict(args.get("changes") or {}), list(args.get("deleted") or []))
+
+
+def _save_many(server: EditorServer, args: dict) -> dict:
+    with server.write_lock:
+        return server.workspace.save_many(
+            args["pack"], dict(args.get("changes") or {}), dict(args.get("digests") or {}),
+            bool(args.get("force")), list(args.get("deleted") or []),
+        )
+
+
+def _rename_many(server: EditorServer, args: dict) -> dict:
+    with server.write_lock:
+        return server.workspace.rename_many(
+            args["pack"], dict(args.get("changes") or {}), dict(args.get("digests") or {}),
+            args["collection"], args["old"], args["new"], args.get("scope", ""),
         )
 
 
@@ -223,6 +252,15 @@ def _new_pack(server: EditorServer, args: dict) -> dict:
         return {"pack": server.workspace.new_pack(args["name"], args["base"])}
 
 
+def _new_world(server: EditorServer, args: dict) -> dict:
+    with server.write_lock:
+        return {"pack": server.workspace.new_world(args.get("spec") or {}), "packs": server.workspace.packs()}
+
+
+def _new_world_options(server: EditorServer, _args: dict) -> dict:
+    return {"packs": server.workspace.new_world_options()}
+
+
 def _live_start(server: EditorServer, args: dict) -> dict:
     start = args.get("start")
     seed = args.get("seed")
@@ -241,11 +279,27 @@ def _live_screen(server: EditorServer, _args: dict) -> dict:
     return server.live.screen()
 
 
+def _live_world(server: EditorServer, args: dict) -> dict:
+    return server.live.world(args.get("region") or None)
+
+
+def _live_npc(server: EditorServer, args: dict) -> dict:
+    return server.live.npc(int(args["uid"]))
+
+
+def _live_debug(server: EditorServer, args: dict) -> dict:
+    return server.live.debug(str(args.get("action", "")), args)
+
+
 ROUTES = {
     ("GET", "state"): _state,
     ("GET", "files"): _files,
     ("GET", "file"): _file,
     ("GET", "ids"): _ids,
+    ("GET", "project"): _project,
+    ("POST", "check-many"): _check_many,
+    ("POST", "save-many"): _save_many,
+    ("POST", "rename-many"): _rename_many,
     ("POST", "check"): _check,
     ("POST", "save"): _save,
     ("POST", "new-map"): _new_map,
@@ -257,9 +311,14 @@ ROUTES = {
     ("GET", "backups"): _backups,
     ("GET", "backup"): _backup,
     ("POST", "new-pack"): _new_pack,
+    ("POST", "new-world"): _new_world,
+    ("GET", "new-world-options"): _new_world_options,
     ("POST", "live/start"): _live_start,
     ("POST", "live/command"): _live_command,
     ("GET", "live/screen"): _live_screen,
+    ("GET", "live/world"): _live_world,
+    ("GET", "live/npc"): _live_npc,
+    ("POST", "live/debug"): _live_debug,
 }
 
 

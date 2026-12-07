@@ -13,6 +13,7 @@
     "entities": ["entities.json"],
     "dialogue": ["dialogue.json"],
     "jobs":     ["jobs.json"],
+    "comms":    ["comms.json"],
     "maps":     ["maps/*.json"]
   },
 

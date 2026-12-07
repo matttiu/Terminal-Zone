@@ -16,6 +16,8 @@ from ..model.world import Location
 from ..sim.actors import Npc
 from ..sim.combat import reload_weapon
 from ..sim.environment import probe_anomaly
+from rich.text import Text
+
 from .render import group_items
 from .style import join
 
@@ -46,10 +48,37 @@ def command_inventory(game: "Game", argument: str) -> None:
     game.show(lambda w, h: game.render.inventory(game.player), "inventory", full=True)
 
 
+PDA_ALIASES = {
+    "": "comms", "comms": "comms", "chat": "comms", "radio": "comms", "messages": "comms", "msg": "comms",
+    "log": "log", "events": "log", "signals": "log",
+    "contacts": "contacts", "people": "contacts", "friends": "contacts",
+    "sos": "sos", "help": "sos", "distress": "sos",
+    "notes": "notes", "note": "notes", "read": "notes",
+}
+
+
 def command_pda(game: "Game", argument: str) -> None:
-    lines = int(argument) if argument.isdigit() else game.content.balance.pda.default_lines
-    events = game.engine.player_feed(lines)
-    game.show(lambda w, h: game.render.pda(events, game.player), "pda", full=True)
+    words = argument.lower().split()
+    count = next((int(w) for w in words if w.isdigit()), 0)
+    names = [w for w in words if not w.isdigit()]
+    if names and names[0] in ("quiet", "loud"):
+        from .. import settings
+
+        settings.put("pda_popups", names[0] == "loud")
+        game._pda_popups = names[0] == "loud"
+        game.say("New PDA messages will " + ("show in the log." if names[0] == "loud" else
+                                            "wait in the PDA; only calls for help and notices still show."))
+        return
+    if not names and getattr(game, "_raw", "").split()[:1] == ["log"]:
+        names = ["log"]  # the old 'log' command still opens the signal log
+    tab = PDA_ALIASES.get(names[0] if names else "")
+    if tab is None:
+        raise CommandError("PDA tabs: comms, log, contacts, sos, notes. 'pda quiet' or 'pda loud' for popups.")
+    lines = count or (game.content.balance.pda.default_lines if tab == "log" else 40)
+    engine = game.engine
+    game.show(lambda w, h: game.render.pda_screen(engine, tab, lines, w), "pda", full=True)
+    if tab == "comms":
+        engine.comms.mark_read()
 
 
 def command_examine(game: "Game", argument: str) -> None:
@@ -111,11 +140,23 @@ def perform_move(game: "Game", destination: Location, crossing: bool) -> None:
     open having spent the money for nothing.
     """
     origin = game.player.location
+    player = game.player
+    if player.inventory.overloaded:
+        # Too much on your back: it takes a turn to get going.
+        game.say(game.palette.warning("You stagger under the load. It takes twice as long to get anywhere."))
+        player.fatigue = min(100.0, player.fatigue + game.content.balance.survival.overload_fatigue)
+        game.advance()
+        if not game.running:
+            return
     enter_location(game, destination, crossing)
     for npc in game.engine.pursue_player(origin, destination):
         game.say(game.palette.hostile(f"{npc.display_name} comes after you!"))
+    game.engine.comms.player_arrived(game.engine)
     game.advance()
     if game.running:
+        line = game.engine.stories.ambience(game.engine, destination)
+        if line:
+            game.say(Text(line, style="italic grey66"))
         game.show(game.location_view, "here")
         if crossing:
             game.autosave(f"entered {game.content.zone(destination.map_id).name}")
@@ -161,10 +202,15 @@ def command_wait(game: "Game", argument: str) -> None:
     game.say(game.palette.faint("You wait, and listen." if turns == 1 else f"You wait ({turns} turns)."))
     for _ in range(turns):
         health = game.player.health
+        calls = len(game.engine.comms.open_distress())
         game.advance()
         if not game.running or game.player.health < health or game.in_combat():
             if turns > 1 and game.running:
                 game.warn("Something interrupts your wait.")
+            break
+        if len(game.engine.comms.open_distress()) > calls:
+            if turns > 1:
+                game.warn("A call for help cuts through the static. 'pda sos' to see it.")
             break
 
 
@@ -179,13 +225,27 @@ def command_scavenge(game: "Game", argument: str) -> None:
     game.player.scavenge_attempts[location.id] = attempts + 1
 
     stash = game.engine.jobs.search_stash(game.engine)
+    hidden = game.engine.stories.stash_at(location)
     if stash is not None:
         names = ", ".join(item.label() for item in stash) or "nothing - somebody beat you to it"
         game.say(game.palette.friendly(f"You find the stash: {names}."))
+    elif hidden is not None:
+        hidden.found = True
+        kept, dropped = [], []
+        for item in hidden.items:
+            (kept if game.player.inventory.add(item) else dropped).append(item)
+        location.ground_items.extend(dropped)
+        names = ", ".join(item.label() for item in kept + dropped) or "nothing - somebody beat you to it"
+        game.say(game.palette.friendly(f"Right where the note said: {names}."))
+        if dropped:
+            game.warn("Some of it is too heavy to carry; it's on the ground.")
     elif not location.has_resources:
         game.say(game.palette.faint("Picked clean. Nothing left worth carrying."))
     else:
         found = game.engine.scavenge_node(game.player, location)
+        note = game.engine.stories.find_note(game.engine, "scavenge")
+        if note is not None:
+            _announce_note(game, note)
         if found is not None:
             game.player.scavenge_luck = 0.0
             game.say(game.palette.friendly(f"You find {found.label()}."))
@@ -207,6 +267,52 @@ def command_scavenge(game: "Game", argument: str) -> None:
             else:
                 game.say("Nothing.")
     game.advance()
+
+
+def _loot_rank(player, item) -> tuple:
+    """Which things matter most when you can't carry everything.
+
+    Story items, rounds for your guns, medicine, food and relics first; after
+    that, whatever is worth the most per kilogram.
+    """
+    d = item.definition
+    ammo = {w.definition.weapon.ammo for w in player.inventory.weapons() if w.definition.weapon.ammo}
+    ops = {effect.op for effect in d.effects}
+    if d.category == "quest":
+        tier = 0
+    elif d.id in ammo:
+        tier = 1
+    elif ops & {"heal", "stop_bleeding", "reduce_rads"}:
+        tier = 2
+    elif "feed" in ops:
+        tier = 3
+    elif d.passive is not None:
+        tier = 4
+    elif d.throwable is not None or d.detector is not None:
+        tier = 5
+    else:
+        tier = 6
+    density = d.value / max(0.05, d.weight)
+    return (tier, -density)
+
+
+def _leftovers(location) -> list[tuple[str, list, "object"]]:
+    """Everything still lying here: (where it is, the list holding it, the item)."""
+    out = []
+    for corpse in location.corpses:
+        for item in corpse.items:
+            out.append((corpse.name, corpse.items, item))
+    for item in location.ground_items:
+        out.append(("ground", location.ground_items, item))
+    return out
+
+
+def _show_leftovers(game: "Game") -> None:
+    location = game.player.location
+    entries = [(source, item) for source, _holder, item in _leftovers(location)]
+    if entries:
+        engine = game.engine
+        game.show(lambda w, h: game.render.leftovers(engine, entries), "left here", full=False)
 
 
 def command_loot(game: "Game", argument: str) -> None:
@@ -240,31 +346,148 @@ def command_loot(game: "Game", argument: str) -> None:
                 raise CommandError(f"No body matching '{argument}'. Here: {here}")
             selected = named
 
-    taken, left = [], []
+    player = game.player
+    engine = game.engine
+    junk = player.junk_ids
+    cash = 0
     for corpse in selected:
-        for item in list(corpse.items):
-            if game.player.inventory.add(item):
-                corpse.items.remove(item)
-                taken.append(item.label())
-            else:
-                left.append(item.label())
-        if corpse.is_empty and corpse in corpses:
-            corpses.remove(corpse)
-    if take_ground:
-        for item in list(ground):
-            if game.player.inventory.add(item):
-                ground.remove(item)
-                taken.append(item.label())
-            else:
-                left.append(item.label())
+        if corpse.cash:
+            cash += corpse.cash
+            corpse.money = 0
+    player.money += cash
 
+    pool = [(corpse.items, item) for corpse in selected for item in corpse.items]
+    if take_ground:
+        pool += [(ground, item) for item in ground]
+    skipped = [item for _holder, item in pool if item.id in junk]
+    wanted = sorted(
+        ((holder, item) for holder, item in pool if item.id not in junk),
+        key=lambda pair: _loot_rank(player, pair[1]),
+    )
+    # Looting fills the bag to its normal capacity, never into overload: that
+    # costs turns and stamina, so it takes a deliberate 'take'.
+    bag = player.inventory
+    taken, left = [], []
+    for holder, item in wanted:
+        if bag.total_weight + item.weight <= bag.capacity + 1e-9 and bag.add(item):
+            holder.remove(item)
+            taken.append(item.label())
+        else:
+            left.append(item)
+
+    notes = []
+    for corpse in selected:
+        if engine.stories.first_search(corpse) and game.content.is_person(corpse.faction):
+            note = engine.stories.find_note(engine, "corpse", corpse.name)
+            if note is not None:
+                notes.append(note)
+    for corpse in list(corpses):
+        if corpse.is_empty:
+            corpses.remove(corpse)
+
+    currency = game.content.balance.economy.currency_name
+    if cash:
+        game.say(game.palette.friendly(f"{cash} {currency} in their pockets."))
     if taken:
         game.say(game.palette.friendly("You take: " + ", ".join(taken)))
     if left:
-        game.warn("Too heavy to carry: " + ", ".join(sorted(set(left))))
-    if not taken and not left:
+        weight = sum(item.weight for item in left)
+        hint = ("'take <#>' picks from what's left" + (", even if it overloads you" if bag.overload > 0 else ""))
+        game.warn(f"No room for {len(left)} more ({weight:.1f} kg). The best of it is in your bag; {hint}.")
+    if skipped:
+        game.say(game.palette.faint(f"Left the junk: {', '.join(sorted({i.name for i in skipped}))}."))
+    if not taken and not left and not cash and not skipped:
         game.say(game.palette.faint("Nothing worth taking."))
+    for note in notes:
+        _announce_note(game, note)
     game.advance()
+    if game.running and left:
+        _show_leftovers(game)
+
+
+def _announce_note(game: "Game", note) -> None:
+    game.say(game.palette.info(f"You find something written down: {note.title}."))
+    game.say(Text(note.text, style="italic"))
+    if note.stash is not None:
+        zone = game.content.maps.get(note.stash.map_id)
+        node = zone.get(note.stash.location_id) if zone else None
+        game.say(game.palette.warning(
+            f"{game.render.glyphs.cache} Marked on your map: a stash at {node.name if node else '?'}. "
+            "Scavenge there to dig it up. 'pda notes' keeps what you've read."))
+
+
+def command_take(game: "Game", argument: str) -> None:
+    location = game.player.location
+    entries = _leftovers(location)
+    if not entries:
+        raise CommandError("There is nothing lying here to take.")
+    if not argument:
+        _show_leftovers(game)
+        return
+    query, wanted = _split_quantity(argument)
+    if query.isdigit():
+        index = int(query)
+        if not 1 <= index <= len(entries):
+            raise CommandError(f"Take which? 1 to {len(entries)}. 'take' alone lists them.")
+        source, holder, item = entries[index - 1]
+    else:
+        q = query.lower()
+        match = next((e for e in entries if e[2].name.lower() == q), None) or next(
+            (e for e in entries if q in e[2].name.lower() or q in e[2].id), None)
+        if match is None:
+            raise CommandError(f"Nothing called '{query}' here. 'take' alone lists what is.")
+        source, holder, item = match
+    player = game.player
+    piece = item.split(min(wanted, item.count)) if item.definition.stackable and wanted < item.count else item
+    if not player.inventory.add(piece):
+        if piece is not item:
+            item.merge(piece)
+        free = player.inventory.limit - player.inventory.total_weight
+        raise CommandError(f"Too heavy: {piece.weight:.1f} kg and you have room for {max(0.0, free):.1f}. "
+                           "Drop something, or mark it junk and sell it.")
+    if piece is item:
+        holder.remove(item)
+    for corpse in list(location.corpses):
+        if corpse.is_empty:
+            location.corpses.remove(corpse)
+    game.say(game.palette.friendly(f"You take {piece.label()}" + (f" from {source}." if source != "ground" else ".")))
+    game.advance()
+    if game.running:
+        _show_leftovers(game)
+
+
+def command_junk(game: "Game", argument: str) -> None:
+    player = game.player
+    junk = player.junk_ids
+    if not argument:
+        if not junk:
+            raise CommandError("Nothing marked as junk. 'junk <item>' marks a kind of item: "
+                               "'loot' leaves it, 'sell junk' sells it all, 'drop junk' and 'store junk' too.")
+        names = sorted(game.content.items[i].name for i in junk if i in game.content.items)
+        game.say("Junk: " + ", ".join(names) + ". 'junk <item>' again unmarks one.")
+        return
+    try:
+        definition = game.item_carried(argument).definition
+    except CommandError:
+        here = [item for _s, _h, item in _leftovers(player.location)]
+        q = argument.lower()
+        found = next((i for i in here if q in i.name.lower() or q == i.id), None)
+        if found is None:
+            raise
+        definition = found.definition
+    if definition.category == "quest":
+        raise CommandError(f"You might need the {definition.name}. It can't be junk.")
+    if definition.id in junk:
+        junk.discard(definition.id)
+        game.say(f"{definition.name} is no longer junk.")
+    else:
+        junk.add(definition.id)
+        game.say(f"{definition.name} marked as junk: 'loot' will leave it, 'sell junk' sells every one.")
+
+
+def _junk_items(player) -> list:
+    keep = {id(player.equipped_weapon)} | {id(i) for i in player.worn_items()} | {id(i) for i in player.belt_items()}
+    return [item for item in player.inventory if item.id in player.junk_ids and id(item) not in keep]
 
 
 # --- gear ------------------------------------------------------------------
@@ -353,6 +576,15 @@ def command_reload(game: "Game", argument: str) -> None:
 def command_drop(game: "Game", argument: str) -> None:
     if not argument:
         raise CommandError("Drop what?")
+    if argument.strip().lower() == "junk":
+        items = _junk_items(game.player)
+        if not items:
+            raise CommandError("You carry nothing marked as junk.")
+        for item in items:
+            game.player.inventory.remove(item)
+            game.player.location.ground_items.append(item)
+        game.say(f"You dump the junk: {', '.join(item.label() for item in items)}.")
+        return
     query, wanted = _split_quantity(argument)
     item = game.item_carried(query)
     player = game.player
@@ -433,7 +665,7 @@ def command_talk(game: "Game", argument: str) -> None:
 def command_trade(game: "Game", argument: str) -> None:
     trader = game.trader_here()
     game.trading_with = trader
-    game.show(lambda w, h: game.render.trade(trader, game.player, w, game.engine.buy_price), "trade")
+    game.show(game.trade_view(trader), "trade")
 
 
 def _split_quantity(argument: str) -> tuple[str, int]:
@@ -496,6 +728,8 @@ def command_sell(game: "Game", argument: str) -> None:
     trader = game.trader_here()
     game.trading_with = trader
     economy = game.content.balance.economy
+    if argument.strip().lower() == "junk":
+        return _sell_junk(game, trader)
     query, wanted = _split_quantity(argument)
     batch = _pick_group(group_items(game.player.inventory), query, "an item")
     if batch is None:
@@ -507,8 +741,17 @@ def command_sell(game: "Game", argument: str) -> None:
     if item is player.equipped_weapon and len(player.inventory.weapons()) == 1:
         raise CommandError("You will not sell your only weapon.")
 
-    unit_price = economy.sell_price(item.definition.value)
-    quantity = min(wanted, item.count) if item.definition.stackable else 1
+    unit_price = game.engine.sell_price(trader, item)
+    if unit_price <= 0 < economy.sell_price(item.definition.value):
+        raise CommandError(f"{trader.name} won't buy {item.name}. Try another trader.")
+    if item.definition.stackable:
+        quantity = min(wanted, item.count)
+        sold_items = [item]
+    else:
+        # 'sell 3 4' sells four of a kind of thing that doesn't stack.
+        spare = [it for it in batch if it is not player.equipped_weapon or len(player.inventory.weapons()) > 1]
+        sold_items = spare[: max(1, wanted)]
+        quantity = len(sold_items)
 
     # The trader's purse is finite. Sell them what they can actually pay for.
     if unit_price > 0:
@@ -517,30 +760,176 @@ def command_sell(game: "Game", argument: str) -> None:
             raise CommandError(f"{trader.name} is out of cash. Come back after the next convoy.")
         quantity = min(quantity, affordable)
 
-    profile = trader.template.trade
-    if profile is not None and len(trader.stock) >= profile.max_stock:
-        if not any(existing.id == item.id and existing.definition.stackable for existing in trader.stock):
-            raise CommandError(f"{trader.name}'s shelves are full.")
-
+    total = 0
+    labels = []
     if item.definition.stackable:
         sold = item.split(quantity)
         if item.count <= 0:
             player.inventory.remove(item)
+        total = _hand_over(game, trader, sold, unit_price)
+        labels.append(sold.label())
     else:
-        sold = item
-        player.inventory.remove(item)
-        if player.equipped_weapon is item:
-            player.equip_best_weapon()
+        for piece in sold_items[:quantity]:
+            player.inventory.remove(piece)
+            if player.equipped_weapon is piece:
+                player.equip_best_weapon()
+            total += _hand_over(game, trader, piece, unit_price)
+        labels.append(item.name + (f" x{quantity}" if quantity > 1 else ""))
+    game.say(game.palette.friendly(f"You sell {', '.join(labels)} for {total} {economy.currency_name}."))
 
+
+def _hand_over(game: "Game", trader, sold, unit_price: int) -> int:
+    """Move a sold stack onto the trader's shelf and the money into your pocket."""
     price = unit_price * sold.count
-    player.money += price
+    game.player.money += price
     trader.money = max(0, trader.money - price)
     for existing in trader.stock:
         if existing.merge(sold):
             break
     else:
         trader.stock.append(sold)
-    game.say(game.palette.friendly(f"You sell {sold.label()} for {price} {economy.currency_name}."))
+    return price
+
+
+def _sell_junk(game: "Game", trader) -> None:
+    economy = game.content.balance.economy
+    items = _junk_items(game.player)
+    if not items:
+        raise CommandError("You carry nothing marked as junk. 'junk <item>' marks a kind of item.")
+    total, sold, kept = 0, [], []
+    for item in items:
+        unit = game.engine.sell_price(trader, item)
+        if unit <= 0:
+            kept.append(item.name)
+            continue
+        count = min(item.count, trader.money // unit)
+        if count <= 0:
+            kept.append(item.name)
+            continue
+        if item.definition.stackable and count < item.count:
+            piece = item.split(count)
+        else:
+            piece = item
+            game.player.inventory.remove(item)
+        total += _hand_over(game, trader, piece, unit)
+        sold.append(piece.label())
+    if sold:
+        game.say(game.palette.friendly(f"You sell the junk ({', '.join(sold)}) for {total} {economy.currency_name}."))
+    if kept:
+        reason = "is out of cash for" if trader.money <= 0 else "won't take"
+        game.warn(f"{trader.name} {reason}: {', '.join(sorted(set(kept)))}.")
+
+
+# --- stashes ---------------------------------------------------------------
+
+def _stash_here(game: "Game"):
+    location = game.player.location
+    if not getattr(location, "stash", False):
+        places = [
+            loc.name for loc in game.engine.zone if getattr(loc, "stash", False) and game.player.has_visited(loc)
+        ]
+        where = f" Yours on this map: {', '.join(places)}." if places else " Camps and safe houses have them."
+        raise CommandError(f"There's nowhere safe to leave things here.{where}")
+    if game.in_combat():
+        raise CommandError("Not with people shooting at you.")
+    return location
+
+
+def command_stash(game: "Game", argument: str) -> None:
+    location = _stash_here(game)
+    engine = game.engine
+    game.show(lambda w, h: game.render.stash(engine, location, w), "stash", full=True)
+
+
+def command_store(game: "Game", argument: str) -> None:
+    location = _stash_here(game)
+    player = game.player
+    engine = game.engine
+    if not argument:
+        raise CommandError("Store what? 'store 3', 'store bullets 20', 'store junk' or 'store all'.")
+    keep = {id(player.equipped_weapon)} | {id(i) for i in player.worn_items()} | {id(i) for i in player.belt_items()}
+    word = argument.strip().lower()
+    if word in ("all", "junk"):
+        items = [i for i in player.inventory if id(i) not in keep and i.definition.category != "quest"]
+        if word == "junk":
+            items = [i for i in items if i.id in player.junk_ids]
+        moving = [(item, item.count) for item in items]
+    else:
+        query, wanted = _split_quantity(argument)
+        batch = _pick_group(group_items(player.inventory), query, "an item")
+        if batch is None:
+            raise CommandError(f"You are not carrying a '{query}'.")
+        free = [it for it in batch if id(it) not in keep] or batch
+        if free[0].definition.stackable:
+            moving = [(free[0], min(wanted, free[0].count))]
+        else:
+            moving = [(it, 1) for it in free[: max(1, wanted)]]
+    if not moving:
+        raise CommandError("Nothing to store: what you're using stays on you.")
+    cap = game.content.balance.world.stash_capacity
+    stored, full = [], False
+    for item, count in moving:
+        piece = item.split(count) if item.definition.stackable and count < item.count else item
+        if cap > 0 and engine.stashes.weight(location) + piece.weight > cap + 1e-9:
+            if piece is not item:
+                item.merge(piece)
+            full = True
+            continue
+        if piece is item:
+            player.inventory.remove(item)
+            if player.equipped_weapon is item:
+                player.equipped_weapon = None
+            if item in player.worn_items():
+                del player.worn[item.definition.armor.slot]
+        engine.stashes.put(location, piece)
+        stored.append(piece.label())
+    if stored:
+        game.say(game.palette.friendly(f"You stash: {', '.join(stored)}."))
+    if full:
+        game.warn(f"The stash is full ({cap:.0f} kg). Take something out, or use another one.")
+    game.show(lambda w, h: game.render.stash(engine, location, w), "stash", full=True)
+
+
+def command_retrieve(game: "Game", argument: str) -> None:
+    location = _stash_here(game)
+    player = game.player
+    engine = game.engine
+    box = engine.stashes.at(location)
+    if not box:
+        raise CommandError("Your stash here is empty.")
+    if not argument:
+        raise CommandError("Take what out? 'retrieve 2', 'retrieve bullets 20' or 'retrieve all'.")
+    if argument.strip().lower() == "all":
+        moving = [(item, item.count) for item in list(box)]
+    else:
+        query, wanted = _split_quantity(argument)
+        batch = _pick_group(group_items(box), query, "an item")
+        if batch is None:
+            raise CommandError(f"There's no '{query}' in the stash.")
+        if batch[0].definition.stackable:
+            moving = [(batch[0], min(wanted, batch[0].count))]
+        else:
+            moving = [(it, 1) for it in batch[: max(1, wanted)]]
+    bag = player.inventory
+    everything = argument.strip().lower() == "all"
+    taken, heavy = [], False
+    for item, count in moving:
+        piece = item.split(count) if item.definition.stackable and count < item.count else item
+        # 'retrieve all' stops at your normal load; naming an item can overload you.
+        roomy = not everything or bag.total_weight + piece.weight <= bag.capacity + 1e-9
+        if not roomy or not bag.add(piece):
+            if piece is not item:
+                item.merge(piece)
+            heavy = True
+            continue
+        if piece is item:
+            box.remove(item)
+        taken.append(piece.label())
+    if taken:
+        game.say(game.palette.friendly(f"You take out: {', '.join(taken)}."))
+    if heavy:
+        game.warn("You can't carry the rest.")
+    game.show(lambda w, h: game.render.stash(engine, location, w), "stash", full=True)
 
 
 def command_leave(game: "Game", argument: str) -> None:
@@ -654,6 +1043,9 @@ def command_sleep(game: "Game", argument: str) -> None:
             return
         if game.in_combat() or game.player.health < health or game.engine.storm_phase != "calm":
             game.warn("You wake with a start.")
+            break
+        if any(call.started == game.engine.turn for call in game.engine.comms.open_distress()):
+            game.warn("Your PDA wakes you: somebody is calling for help.")
             break
     game.say(game.palette.friendly(f"You wake {'rested' if slept == turns else 'early'}."))
     game.autosave("rested")
@@ -824,14 +1216,16 @@ def build_commands() -> list["Command"]:
         C(("look", "l"), "[thing]", "Look around, or at something.", command_look, "looking", "target"),
         C(("map", "m"), "", "The map of this area.", command_map, "looking"),
         C(("examine", "x"), "<thing>", "Inspect a person here or an item you carry.", command_examine, "looking", "target"),
-        C(("pda", "log"), "[n]", "Signals your PDA has picked up.", command_pda, "looking"),
+        C(("pda", "log"), "[tab] [n]", "Your PDA: radio chatter, log, contacts, calls for help, notes.", command_pda, "looking", details="'pda' shows what people are saying on the radio: deaths, fights, storms, deals, calls for help. Tabs: 'pda log' (raw signals), 'pda contacts' (people you've talked to; you hear them anywhere), 'pda sos' (who's asking for help and what they pay), 'pda notes' (things you've found written down). 'pda quiet' stops new messages appearing in the log; calls for help still do."),
         C(("status", "st"), "", "Your condition and standing.", command_status, "looking"),
         C(("bolt", "b"), "", "Throw a bolt to test for anomalies.", command_bolt, "looking"),
 
         C(("go", "move", "g"), "<exit>", "Walk to a connected place.", command_move, "moving", "exit"),
         C(("wait", "z"), "[turns]", "Let time pass (stops if trouble comes).", command_wait, "moving"),
         C(("scavenge", "search", "s"), "", "Search this place for supplies.", command_scavenge, "moving", details='Each place holds a limited amount that slowly comes back, and you get a few tries per visit. Searching is also how you dig up a stash for a job.'),
-        C(("loot",), "[# or all]", "Strip bodies and pick up what's on the ground.", command_loot, "moving", "corpse", details="'loot 1' strips the first body, 'loot all' takes everything from every body and the ground, as far as your carry limit allows."),
+        C(("loot",), "[# or all]", "Strip bodies and pick up what's on the ground.", command_loot, "moving", "corpse", details="'loot 1' strips the first body, 'loot all' takes everything from every body and the ground. When you can't carry it all you take the best first: story items, rounds for your guns, medicine, food, relics, then whatever is worth most per kilo. Cash goes straight into your pocket and anything marked junk is left behind. What's left is listed so 'take' can pick from it."),
+        C(("take", "pick"), "[#] [n]", "Pick one thing up from the bodies or the ground here.", command_take, "moving", "ground", details="'take' alone lists what's lying here, numbered; 'take 3' picks up one of them, 'take rounds 20' part of a stack."),
+        C(("junk",), "[item]", "Mark a kind of item as junk (or list your junk).", command_junk, "moving", "item", details="Junk is left behind by 'loot', and 'sell junk', 'drop junk' and 'store junk' deal with all of it at once. 'junk' on something already marked unmarks it."),
 
         C(("fire", "shoot", "f"), "[target]", "Shoot somebody here.", command_fire, "fighting", "npc", details="'fire' alone shoots the only hostile here; otherwise 'fire 2' or a name. Shots can miss: 'cover' and 'aim' first improve your odds. Shooting someone who isn't hostile asks first and turns their faction against you."),
         C(("aim", "a"), "", "Spend a turn aiming; your next shot is likelier to hit.", command_aim, "fighting"),
@@ -843,7 +1237,7 @@ def build_commands() -> list["Command"]:
         C(("use", "u"), "<item>", "Use a carried item.", command_use, "gear", "item", details="Eat, drink, bandage or inject. 'x <item>' shows exactly what it does. Field dressings and trauma kits stop bleeding."),
         C(("equip", "wield"), "[item]", "Hold a weapon, or the best one.", command_equip, "gear", "item", details="You hold one weapon at a time; 'equip' alone picks the best one you carry. 'x <weapon>' shows its damage, magazine and accuracy. Free unless enemies are present."),
         C(("wear",), "[item]", "Put on armour (or the best you have), or belt an artifact.", command_wear, "gear", "item", details="You wear one piece per slot (head, body...), and the layers combine. 'wear' alone puts on the best piece you carry for every slot. Wearing a relic clips it to your belt, where it works every turn; the belt has limited slots. Free unless enemies are present."),
-        C(("drop",), "<item> [n]", "Leave something on the ground.", command_drop, "gear", "item"),
+        C(("drop",), "<item> [n]", "Leave something on the ground.", command_drop, "gear", "item", details="'drop junk' leaves everything you've marked as junk."),
         C(("remove", "unequip"), "<item>", "Take off armour or a belted artifact.", command_remove, "gear", "item"),
         C(("scan",), "", "Sweep for artifacts with a detector.", command_scan, "gear"),
         C(("sleep", "rest"), "[hours]", "Sleep in a shelter to recover.", command_sleep, "moving", details='Only in a shelter, and not with enemies around. Default 6 hours, at most 12. Recovers fatigue and some health. You wake early if attacked or if a storm starts.'),
@@ -851,8 +1245,11 @@ def build_commands() -> list["Command"]:
         C(("talk", "t"), "[person]", "Speak to somebody here.", command_talk, "people", "npc"),
         C(("trade",), "", "Deal with a trader here.", command_trade, "people"),
         C(("buy",), "<item> [n]", "Buy from the trader.", command_buy, "people", "stock"),
-        C(("sell",), "<item> [n]", "Sell to the trader.", command_sell, "people", "item"),
+        C(("sell",), "<item|junk> [n]", "Sell to the trader.", command_sell, "people", "item", details="'sell 3' sells item 3 from your side of the trade screen, 'sell rounds 30' part of a stack, 'sell junk' everything you've marked as junk. Traders pay more for what they want and less (or nothing) for what they don't; the trade screen says which."),
         C(("leave",), "", "Stop trading.", command_leave, "people"),
+        C(("stash",), "", "Open your stash box (at camps and safe houses).", command_stash, "people", details="Places marked STASH (camps, safe houses) have a box only you use. 'store' puts things in, 'retrieve' takes them out; neither takes a turn. Each place has its own box, and the stash screen lists what you keep elsewhere."),
+        C(("store", "deposit"), "<item|junk|all> [n]", "Put something in your stash here.", command_store, "people", "item"),
+        C(("retrieve", "withdraw"), "<#|all> [n]", "Take something out of your stash here.", command_retrieve, "people"),
         C(("jobs", "work"), "[person]", "See what work somebody here offers.", command_jobs, "jobs", "npc", details="Shows a job board of up to three offers, which changes over time; 'accept 2' takes one. Come back and type 'jobs' again to be paid for finished work. Story jobs are yellow."),
         C(("accept",), "<#>", "Take a job from the board.", command_accept, "jobs", details="Use the numbers on the job board you just opened with 'jobs'."),
         C(("journal", "j"), "", "Your jobs, rank and renown.", command_journal, "jobs"),

@@ -67,6 +67,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--port", type=int, default=None,
         help="port for --editor (default 8765, or any free one)",
     )
+    parser.add_argument(
+        "--export-schemas", metavar="DIR", default=None,
+        help="write JSON Schema files for pack files to DIR (for code editor autocomplete), and exit",
+    )
     parser.add_argument("--version", action="version", version=f"Terminal Zone {__version__}")
     return parser.parse_args(argv)
 
@@ -124,6 +128,14 @@ def simulate(content, turns: int, seed: int | None) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     configure()
+
+    if args.export_schemas:
+        from engine.editor import schemas
+
+        written = schemas.export(Path(args.export_schemas))
+        print(f"Wrote {len(written) - 1} schemas to {Path(args.export_schemas)}.")
+        print(f"For VS Code, copy the 'json.schemas' list from {written[-1].name} into .vscode/settings.json.")
+        return 0
 
     pack = Path(args.content)
     if args.new_pack:

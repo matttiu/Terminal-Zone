@@ -213,12 +213,16 @@ class Brain:
         hour later.
         """
         location = npc.location
-        corpses = [corpse for corpse in location.corpses if corpse.items]
+        corpses = [corpse for corpse in location.corpses if not corpse.is_empty]
         if not corpses:
             return None
 
         corpse = corpses[0]
         taken: list[str] = []
+        if corpse.cash:
+            npc.money += corpse.cash
+            corpse.money = 0
+            taken.append("cash")
         for item in list(corpse.items):
             if npc.inventory.add(item):
                 corpse.items.remove(item)
@@ -264,15 +268,16 @@ class Brain:
 
         sold: list[str] = []
         earned = 0
+        profile = trader.template.trade
+        # Locals leave part of the purse alone, so the player can still sell.
+        reserve = int((profile.purse if profile else 0) * economy.trader_reserve)
         for item in list(npc.inventory):
             if self._is_kept(npc, item):
                 continue
-            price = economy.sell_price(item.definition.value)
-            if price <= 0 or trader.money < price:
+            rate = profile.rate_for(item.id, item.definition.category) if profile else 1.0
+            price = int(round(economy.sell_price(item.definition.value) * rate)) * item.count
+            if price <= 0 or trader.money - price < reserve:
                 continue
-            profile = trader.template.trade
-            if profile is not None and len(trader.stock) >= profile.max_stock:
-                break
             npc.inventory.remove(item)
             trader.money -= price
             npc.money += price
