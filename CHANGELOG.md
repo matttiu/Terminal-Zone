@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- **The PDA is a radio.** Stalkers talk on it in their own faction's voice:
+  small talk, warnings about nearby gangs, fights, deaths, finds, restocks and
+  storms, and they answer each other. The lines come from the real simulation
+  (if someone reports a death at the Bus Depot, the body is there). Tabs:
+  `pda` (radio), `pda log`, `pda contacts`, `pda sos`, `pda notes`. Radio lines
+  also appear in the log; `pda quiet` turns that off.
+- **Contacts.** Anyone you talk to joins your contacts: you hear them from
+  anywhere and are told when one dies.
+- **Calls for help.** A friendly stalker losing a fight on your map may call
+  for help. Get there in time and they pay, with goodwill and a new contact.
+- **Places remember.** Graves, blood trails, fresh brass and footprints show
+  what happened where, and fade with time. Arriving somewhere sometimes gives
+  a line of atmosphere.
+- **Notes.** Bodies and scavenged corners can hold a last entry, a letter or
+  a dead drop; some mark a real hidden stash on your map.
+- **Stashes.** Camps marked `STASH` hold your things: `store`, `retrieve`,
+  `stash`. Free, no turn spent.
+- **Junk.** `junk <item>` marks a kind of item: `loot` leaves it, and
+  `sell junk`, `drop junk` and `store junk` deal with all of it at once.
+- **Smarter looting.** `loot` takes cash, then what matters (story items, your
+  ammo, medicine, food, relics, then value per kilo), stops at a full pack and
+  lists what's left; `take` picks from it.
+- **Overload.** You can carry up to 30% more than your capacity, at the cost of
+  an extra turn and extra fatigue per move.
+- **Traders have tastes.** Each pays more for some things, less for others, and
+  refuses some outright; the trade screen shows offers per item. Full shelves
+  no longer refuse sales (surplus ships out at restock), and traders keep half
+  their purse back from NPC sellers so you can still sell. Fixed: NPCs selling
+  a stack were paid for one.
+- **Bodies carry cash, and armour is often too shot up to take.**
+- **Modding:** a new `comms` section (`comms.json`), the location field
+  `stash`, `trade.buys`, and new balance fields (`comms`, `stash_capacity`,
+  `overload_allowance`, `corpse_cash`, `corpse_armor_survival`,
+  `trader_reserve`). All optional; old packs and saves keep working.
+- **Survivor bot:** it no longer reports a stuck bot as a survivor (it could
+  stand at a trader with a full shelf, waiting, for the whole run), it runs for
+  it properly, and it warns if it ever had to wait because it was stuck.
+
 ## 2.1.0
 
 - **Content editor:** `python main.py --editor` (or **Content Editor.bat** in

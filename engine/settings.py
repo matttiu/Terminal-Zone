@@ -12,6 +12,7 @@ DEFAULTS = {
     "hints": True,    # one-time tips the first time something happens
     "ascii": False,   # same as --ascii
     "plain": False,   # same as --plain
+    "pda_popups": True,  # show new radio messages in the log as they come in
 }
 
 

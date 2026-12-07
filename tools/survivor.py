@@ -44,6 +44,7 @@ class Survivor:
         self.fights = 0
         self.enemies: set = set()       # everyone who has fought the bot in the current fight
         self.outcomes: Counter = Counter()  # how each enemy's fight ended
+        self.flee_to: int | None = None     # the exit chosen when running for it
 
     @property
     def player(self):
@@ -61,6 +62,8 @@ class Survivor:
         if player.health < 45 and _best(game, "heal"):
             return f"use {_best(game, 'heal').name}"
 
+        if not threats:
+            self.flee_to = None
         if threats:
             self.fights += 1
             weapon = player.ensure_weapon()
@@ -101,7 +104,9 @@ class Survivor:
             step = self._toward_market()
             if step:
                 return step
-        if player.location.has_resources and self.rng.random() < 0.6:
+        searched = player.scavenge_attempts.get(player.location.id, 0)
+        if (player.location.has_resources and searched < game.content.balance.world.player_scavenge_attempts_per_visit
+                and self.rng.random() < 0.6):
             return "scavenge"
         if player.location.artifacts and any(i.definition.detector for i in player.inventory):
             return "scan"
@@ -132,7 +137,11 @@ class Survivor:
         exits = self.game.exits()
         safe = [i for i, (loc, _c) in enumerate(exits, 1)
                 if not any(self.game.engine.is_hostile_to_player(n) for n in self.game.engine.npcs_at(loc))]
-        return f"go {self.rng.choice(safe or list(range(1, len(exits) + 1)))}"
+        # Running past enemies needs the same 'go' twice, so stick to one exit.
+        options = safe or list(range(1, len(exits) + 1))
+        if self.flee_to not in options:
+            self.flee_to = self.rng.choice(options)
+        return f"go {self.flee_to}"
 
     def _toward_shelter(self) -> str:
         zone = self.game.engine.zone
@@ -179,7 +188,12 @@ class Survivor:
 
     # --- trade ---
     def _has_salvage(self) -> bool:
-        return any(self._sellable(item) for item in self.player.inventory)
+        return any(self._sellable(item) and self._wanted(item) for item in self.player.inventory)
+
+    def _wanted(self, item) -> bool:
+        """Whether the trader here will pay anything for the item."""
+        trader = self.game.engine.traders_at(self.player.location)[0]
+        return self.game.engine.sell_price(trader, item) > 0
 
     def _sellable(self, item) -> bool:
         d = item.definition
@@ -191,7 +205,7 @@ class Survivor:
         return d.value > 0
 
     def _sell(self) -> str:
-        item = next(i for i in self.player.inventory if self._sellable(i))
+        item = next(i for i in self.player.inventory if self._sellable(i) and self._wanted(i))
         return f"sell {item.name}"
 
     def _ammo_wanted(self, trader):
@@ -233,8 +247,9 @@ def run(pack: str, seed: int, turns: int, verbose: bool = False) -> dict:
     game = Game.headless(loader.load(ROOT / "content" / pack), seed=seed)
     bot = Survivor(game, random.Random(seed))
     steps = 0
-    last_turn = -1
+    last = None
     stuck = 0
+    stuck_waits = 0
     while game.running and game.engine.turn < turns and steps < turns * 4:
         command = bot.act()
         game.execute(command)
@@ -243,14 +258,19 @@ def run(pack: str, seed: int, turns: int, verbose: bool = False) -> dict:
         if game.conversation is not None:
             game.execute("0")
         steps += 1
-        if game.engine.turn == last_turn:
+        # Free actions (selling, buying) take no turn, so only a command that
+        # changed nothing at all counts as stuck.
+        inv = game.player.inventory
+        state = (game.engine.turn, game.player.money, len(inv.items), round(inv.total_weight, 2))
+        if state == last:
             stuck += 1
             if stuck > 3:
                 game.execute("wait")
+                stuck_waits += 1
                 stuck = 0
         else:
             stuck = 0
-        last_turn = game.engine.turn
+        last = state
         if verbose:
             print(game.engine.turn, command, game.player.health)
     player = game.player
@@ -264,6 +284,7 @@ def run(pack: str, seed: int, turns: int, verbose: bool = False) -> dict:
         "explored": len(player.visited),
         "fights": bot.fights,
         "outcomes": bot.outcomes,
+        "stuck": stuck_waits,
     }
 
 
@@ -302,6 +323,10 @@ def main() -> int:
         sum(r["money"] for r in results) / len(results),
         sum(r["fights"] for r in results) / len(results),
     ))
+    stuck = sum(r["stuck"] for r in results)
+    if stuck:
+        # A bot that cannot act waits in place; that inflates survival, so say so.
+        print(f"warning: the bot was stuck and waited {stuck} times; survival above is inflated")
     return 0
 
 

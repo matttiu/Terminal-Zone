@@ -19,6 +19,8 @@ from .actors import Actor, Corpse, Npc, Player
 from .clock import Time, time_at
 from .storms import ACTIVE, CALM, WARNING, StormSystem
 from .ai import Brain, WorldView
+from .comms import Comms
+from .stories import PersonalStashes, Stories
 from .combat import AttackResult, resolve_attack, should_break_contact
 from .population import Population
 from .spawner import Spawner
@@ -77,6 +79,7 @@ class SimulationEngine:
         # story is finished.
         self.job_news: list[str] = []
         self.ending: str | None = None
+        self._install_late_state(seed)
 
     # --- setup ---
     def start(self) -> Player:
@@ -98,6 +101,8 @@ class SimulationEngine:
             self.player.inventory.add(item)
         self.player.equip_best_weapon()
         self.player.wear_best_armor()
+        self.player.inventory.overload = self.balance.survival.overload_allowance
+        self.comms.regions.add(self.player.map_id)
 
         # Nobody who would shoot the player starts within a step of them.
         start_location = self.player.location
@@ -127,6 +132,25 @@ class SimulationEngine:
     def restore(self) -> None:
         """Re-attach what a save cannot hold: callbacks into this engine."""
         self.spawner.name_taken = self._name_taken
+        if hasattr(self, "jobs"):  # a loaded save, not a fresh engine mid-__init__
+            self._install_late_state(getattr(self.rng, "seed", None))
+
+    def _install_late_state(self, seed: int | None) -> None:
+        """Systems added after saves existed: give an old save a fresh, empty one.
+
+        Each has its own random stream (seeded from the run), so chatter and
+        place signs never change how the rest of a seeded world plays out.
+        """
+        if not hasattr(self, "comms"):
+            self.comms = Comms(seed)
+        if not hasattr(self, "stories"):
+            self.stories = Stories(seed)
+        if not hasattr(self, "stashes"):
+            self.stashes = PersonalStashes()
+        if not hasattr(self, "side_rng"):
+            self.side_rng = Rng(None if seed is None else seed ^ 0xC0FFEE)
+        if self.player is not None:
+            self.player.inventory.overload = self.balance.survival.overload_allowance
 
     def _name_taken(self, name: str) -> bool:
         return any(npc.name == name for npc in self.npcs)
@@ -255,7 +279,11 @@ class SimulationEngine:
         if bonus is not None:
             extra.append(bonus)
 
-        corpse = victim.make_corpse(self.turn, extra)
+        cash = 0
+        if isinstance(victim, Npc):
+            cash = self._pocket_money(victim)
+            self._wear_out_armor(victim)
+        corpse = victim.make_corpse(self.turn, extra, cash)
         if location is not None:
             location.corpses.append(corpse)
 
@@ -290,11 +318,44 @@ class SimulationEngine:
                 "faction": victim.faction or "",
                 "place": place,
                 "kind": getattr(victim, "type_name", ""),
+                "uid": str(victim.uid),
+                "plain": victim.name,
+                "killer_uid": str(killer.uid) if killer is not None else "",
+                "killer_faction": (killer.faction or "") if killer is not None else "",
+                "by_player": "yes" if isinstance(killer, Player) else "",
             },
             location.id if location else None,
         )
         if isinstance(killer, Player):
             killer.kills += 1
+
+    def _pocket_money(self, victim: Npc) -> int:
+        """What a dead person had on them: their earnings, plus some change."""
+        if not self.content.is_person(victim.faction):
+            return 0
+        low, high = self.balance.combat.corpse_cash
+        if victim.is_trader:
+            # A trader's purse is the Ledger's money and goes back to it.
+            return max(0, victim.template.money) + (self.side_rng.randint(low, high) if high > 0 else 0)
+        return max(0, victim.money) + (self.side_rng.randint(low, high) if high > 0 else 0)
+
+    def _wear_out_armor(self, victim: Npc) -> None:
+        """Armour that stopped the bullets that killed you is rarely worth taking."""
+        survival = self.balance.combat.corpse_armor_survival
+        if survival >= 1.0:
+            return
+        for item in victim.worn_items():
+            if not self.side_rng.chance(survival):
+                victim.inventory.remove(item)
+
+    def sell_price(self, trader: Npc | None, item: Item) -> int:
+        """What a trader pays the player for one of ``item``: the going rate,
+        adjusted for what this trader wants. Zero means they won't buy it."""
+        base = self.balance.economy.sell_price(item.definition.value)
+        profile = trader.template.trade if trader is not None else None
+        if profile is None:
+            return base
+        return int(round(base * profile.rate_for(item.id, item.definition.category)))
 
     def buy_price(self, value: int) -> int:
         """What a trader charges the player, after the difficulty preset."""
@@ -452,6 +513,8 @@ class SimulationEngine:
 
         if self.jobs is not None:
             self.jobs.update(self)
+        self.stories.step(self)
+        self.comms.step(self)
 
         if self.player is not None and not self.player.alive:
             report.player_died = True
@@ -550,6 +613,8 @@ class SimulationEngine:
                 ):
                     report.fled.append((npc, npc.location))
                 if npc.location is not previous and previous is not None:
+                    if npc.map_id == map_id:
+                        self.stories.footsteps(self, npc, previous, npc.location)
                     self.pda.log(
                         pda.MOVEMENT,
                         f"{npc.display_name} moved from {previous.name} to {npc.location.name}.",
@@ -563,9 +628,15 @@ class SimulationEngine:
                     if npc.map_id == map_id:
                         view.occupancy.setdefault(npc.location_id, []).append(npc)
                 elif action.startswith("found "):
+                    found = next(
+                        (d for d in self.content.items.values() if d.name == action[len("found "):]), None
+                    )
                     self.pda.log(
                         pda.SCAVENGE, f"{npc.display_name} {action} at {npc.location.name}.",
-                        map_id, location_id=npc.location_id,
+                        map_id,
+                        {"item": found.name, "value": str(found.value),
+                         "finder": str(npc.uid), "place": npc.location.name} if found else None,
+                        location_id=npc.location_id,
                     )
 
     def _phase_engagement(self, report: TickReport) -> None:
@@ -636,6 +707,7 @@ class SimulationEngine:
                         pda.COMBAT,
                         f"{npc.display_name} breaks contact and falls back to {retreat.name}.",
                         npc.map_id,
+                        {"place": npc.location.name, "retreat": retreat.name},
                         location_id=npc.location_id,
                     )
                     npc.location = retreat
@@ -651,7 +723,9 @@ class SimulationEngine:
                     result.describe(npc.display_name, target.display_name)
                     + f" ({npc.location.name})",
                     npc.map_id,
-                    {"place": npc.location.name, "faction": npc.faction or ""},
+                    {"place": npc.location.name, "faction": npc.faction or "",
+                     "attacker": str(npc.uid), "target_faction": target.faction or "",
+                     "target_kind": getattr(target, "type_name", "") if isinstance(target, Npc) else ""},
                     npc.location_id,
                 )
             if result.killed:
@@ -693,6 +767,7 @@ class SimulationEngine:
                     f"{npc.display_name} has fresh stock at "
                     f"{npc.location.name if npc.location else 'their post'}.",
                     npc.map_id,
+                    {"restock": str(npc.uid), "place": npc.location.name if npc.location else ""},
                 )
 
         if self.turn % self.balance.population.check_every_turns == 0:

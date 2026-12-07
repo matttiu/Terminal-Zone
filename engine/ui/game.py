@@ -172,9 +172,12 @@ class Game:
         if self._overlay is not None:
             return self._overlay
         if self.trading_with is not None:
-            trader = self.trading_with
-            return (lambda w, h: self.render.trade(trader, self.player, w, self.engine.buy_price)), "trade", False
+            return self.trade_view(self.trading_with), "trade", False
         return self.location_view, "here", False
+
+    def trade_view(self, trader: Npc) -> ViewFn:
+        engine = self.engine
+        return lambda w, h: self.render.trade(trader, self.player, w, engine.buy_price, engine.sell_price)
 
     def location_view(self, width: int = 0, height: int = 0) -> RenderableType:
         return self.render.location_view(self.player, self.engine, self.exits(), self.present(), width, height)
@@ -284,9 +287,36 @@ class Game:
         for news in self.engine.job_news:
             self.say(p.info(news))
 
+        self._show_messages()
+
         lost = health_before - self.player.health
         if lost > 0 and self.player.alive:
             self.say(p.faint(f"You are at {self.player.health} HP."))
+
+    @property
+    def pda_popups(self) -> bool:
+        if not hasattr(self, "_pda_popups"):
+            from .. import settings
+
+            self._pda_popups = bool(settings.get("pda_popups"))
+        return self._pda_popups
+
+    def _show_messages(self) -> None:
+        """New radio messages in the log: calls for help and notices always,
+        chatter up to the pack's limit per turn unless the player muted it."""
+        from ..sim.comms import ALWAYS_SHOWN
+
+        fresh = self.engine.comms.take_fresh()
+        if not fresh:
+            return
+        limit = self.content.balance.comms.notify_lines if self.pda_popups else 0
+        shown = 0
+        for message in fresh:
+            if message.flag in ALWAYS_SHOWN:
+                self.say(self.render.message_line(message))
+            elif shown < limit:
+                self.say(self.render.message_line(message))
+                shown += 1
 
     def _gunfire_nearby(self, turn: int) -> list[str]:
         """Places within earshot, other than here, where shots were fired this turn."""
@@ -442,6 +472,9 @@ class Game:
 
         conversation = Conversation(npc, dialogue, self.engine.rng, self.engine, self.player)
         self.say(join((f"{npc.display_name}: ", "bold"), (f'"{conversation.opening}"', "italic")))
+        if conversation.is_interactive and not self.engine.is_hostile_to_player(npc):
+            self.engine.comms.add_contact(self.engine, npc)
+            self._show_messages()
         if conversation.is_interactive:
             self.conversation = conversation
             self.pending_passage = passage_target
@@ -484,7 +517,7 @@ class Game:
                 self.warn("Not now - there is shooting.")
                 return
             self.trading_with = conversation.npc
-            self.show(lambda w, h: self.render.trade(conversation.npc, self.player, w, self.engine.buy_price), "trade")
+            self.show(self.trade_view(conversation.npc), "trade")
             return
         if outcome.start_fight:
             npc = conversation.npc

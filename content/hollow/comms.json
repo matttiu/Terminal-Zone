@@ -1,0 +1,475 @@
+{
+  "player_handle": "the new runner",
+  "chatter": {
+    "ambient": {
+      "lines": [
+        {"text": "Anyone got a spare filter? Mine's whistling like a kettle.", "factions": ["runner"]},
+        {"text": "Counter's been clicking all morning and I can't find what at. Hate that.", "factions": ["runner"]},
+        {"text": "Third day out. If my boots get any wetter they'll be fish.", "factions": ["runner"]},
+        {"text": "Who keeps leaving bolts in a line at the crossroads? Is that a message or a joke?", "factions": ["runner"]},
+        {"text": "Mother Hask says the Hollow takes the greedy first. Then the slow. Then everybody else.", "factions": ["runner"]},
+        {"text": "Saw a light out in the reeds last night. Didn't follow it. You never follow it.", "factions": ["runner"]},
+        {"text": "If anyone finds a green tin with a knife scratched on the lid, that's mine. Leave the stew.", "factions": ["runner"]},
+        {"text": "Pell put the price of dressings up again. Old crook says it's the Corps. It's always the Corps.", "factions": ["runner"]},
+        {"text": "Quiet on {here}. Too quiet. Moving on.", "factions": ["runner"]},
+        {"text": "Anybody know a song that isn't about dying? Asking for the whole camp.", "factions": ["runner"]},
+        {"text": "Twelve years since the Lantern and the Station's still humming. You'd think it'd get tired.", "factions": ["runner"]},
+        {"text": "Rule one: don't sit on anything that's warm. Learned that today.", "factions": ["runner"]},
+        {"text": "Shelves at the Bazaar are full of dead men's boots. Business is good, then.", "factions": ["runner", "ledger"]},
+        {"text": "Ledger frequency. Buying relics, tags, clean batteries. Selling the means to stay alive.", "factions": ["ledger"]},
+        {"text": "Reminder: the Ledger extends no credit to the deceased. Plan accordingly.", "factions": ["ledger"]},
+        {"text": "Prices are fair. The Hollow isn't. Don't confuse the two.", "factions": ["ledger"]},
+        {"text": "If you're carrying scrap, carry it here. If you're carrying Corps tags, carry them quietly.", "factions": ["ledger"]},
+        {"text": "Fence Control, Patrol Four. Sector quiet. Requesting relief, it's been two shifts.", "factions": ["corps"]},
+        {"text": "Patrol Two to all units: unidentified movement in the wire. Probably dogs. Probably.", "factions": ["corps"]},
+        {"text": "Reminder from command: the valley is closed. Anyone inside is trespassing. Act accordingly.", "factions": ["corps"]},
+        {"text": "Who took the last ration crate from the blockhouse? Sergeant's counting.", "factions": ["corps"]},
+        {"text": "Twelve weeks to rotation. Eleven if the dam doesn't fall on us.", "factions": ["corps"]},
+        {"text": "This is your frequency, runner? Ours now. Your stuff's ours too, when we find you.", "factions": ["jackal"]},
+        {"text": "Kesh says double share for whoever brings in a Corps rifle. With or without the soldier.", "factions": ["jackal"]},
+        {"text": "Road toll's going up. Inflation, innit.", "factions": ["jackal"]},
+        {"text": "Anyone seen Fat Ludo? Owes me a bottle and his life, in that order.", "factions": ["jackal"]},
+        {"text": "Bored. Somebody walk down the north road with something shiny.", "factions": ["jackal"]},
+        {"text": "Containment team, status check. Asset recovery remains priority one.", "factions": ["meridian"]},
+        {"text": "Reminder: all relic finds are company property under the original charter. Report them.", "factions": ["meridian"]},
+        {"text": "Dosimeter logs are due at shift end. No exceptions. Dr. Brandt is reading every one.", "factions": ["meridian"]},
+        {"text": "The Station hum dropped two hertz overnight. Logging it. Somebody upstairs will care.", "factions": ["meridian"]},
+        {"text": "The Light was bright last night. Did you feel it? I felt it in my teeth.", "factions": ["choir"]},
+        {"text": "We are all going home, brothers and sisters. Some of us are just walking slower.", "factions": ["choir"]},
+        {"text": "Leave a token at the glass if you pass it. The Lantern remembers who was kind.", "factions": ["choir"]},
+        {"text": "The Cantor says the singing in the Glasslands is a hymn. I believe it. Hum along.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Copy that, {to}.", "factions": ["runner", "ledger"]},
+        {"text": "Go to sleep, {to}.", "factions": ["runner"]},
+        {"text": "{to}, nobody asked.", "factions": ["runner", "jackal"]},
+        {"text": "Ha. Keep your head down, {to}.", "factions": ["runner"]},
+        {"text": "Clear the channel, {to}. Some of us are working.", "factions": ["ledger", "corps"]},
+        {"text": "Patrol Four, stay off the open net.", "factions": ["corps"]},
+        {"text": "Shut it, {to}, they listen to this.", "factions": ["jackal"]},
+        {"text": "Noted, {to}. Logged.", "factions": ["meridian"]},
+        {"text": "The Light keeps you, {to}.", "factions": ["choir"]}
+      ]
+    },
+    "ambient_night": {
+      "lines": [
+        {"text": "Anyone else awake? Something's walking round the hut and it doesn't knock.", "factions": ["runner"]},
+        {"text": "Night shift. Counting shots in the distance to keep from counting anything else.", "factions": ["runner"]},
+        {"text": "Can't sleep. The Station's brighter at night, have you noticed? Or I'm going funny.", "factions": ["runner"]},
+        {"text": "If you're out after dark, you're either brave, stupid or a Jackal. Say which.", "factions": ["runner"]},
+        {"text": "Dark as a pocket out here. Fire's low. Talk to me, somebody.", "factions": ["runner"]},
+        {"text": "Shop's shut. Knock if you're bleeding, don't knock if you're broke.", "factions": ["ledger"]},
+        {"text": "Night watch, Fence Control. Visibility nil. Something howling at grid seven.", "factions": ["corps"]},
+        {"text": "All units, night protocol. Shoot what moves, ask the paperwork later.", "factions": ["corps"]},
+        {"text": "Good night for it, lads. They can't see us, we can see their fires.", "factions": ["jackal"]},
+        {"text": "Containment, night log: light bloom over the reactor hall again. Third time this week.", "factions": ["meridian"]},
+        {"text": "Look north. Look at it. How can anyone see that and not want to go?", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Go to sleep, {to}. It can't get in.", "factions": ["runner"]},
+        {"text": "I'm up, {to}. Not for the same reasons.", "factions": ["runner"]},
+        {"text": "Hold it together, {to}. Dawn's coming.", "factions": ["runner", "ledger"]},
+        {"text": "Grid seven is dogs, {to}. It's always dogs.", "factions": ["corps"]}
+      ]
+    },
+    "warning": {
+      "lines": [
+        {"text": "Heads up: {count} {enemy} sitting at {place}. Go round.", "factions": ["runner"]},
+        {"text": "{enemy} dug in at {place}, {count} at least. Don't be a hero.", "factions": ["runner"]},
+        {"text": "Whoever's heading past {place}: don't. {count} {enemy} there and bored.", "factions": ["runner"]},
+        {"text": "Counted {count} {enemy} at {place}. Business is closed that way.", "factions": ["ledger"]},
+        {"text": "Fence Control, hostiles at {place}. Count {count}. Advise all friendlies to steer clear.", "factions": ["corps"]},
+        {"text": "Survey team, avoid {place}. {count} {enemy}. Not worth the paperwork.", "factions": ["meridian"]},
+        {"text": "The unenlightened gather at {place}. {count} of them. Walk the long way, friends.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Thanks, {to}. Owe you one.", "factions": ["runner", "ledger"]},
+        {"text": "Copy, going round.", "factions": ["runner", "corps", "meridian"]},
+        {"text": "Bless you, {to}.", "factions": ["choir"]}
+      ]
+    },
+    "firefight": {
+      "lines": [
+        {"text": "Contact at {place}! {enemy}, a lot of them!", "factions": ["runner"]},
+        {"text": "Taking fire at {place}. {enemy}. Anyone close?", "factions": ["runner"]},
+        {"text": "{place}, shooting! Stay off the road!", "factions": ["runner"]},
+        {"text": "Ledger post at {place} under fire. {enemy}. This is bad for business.", "factions": ["ledger"]},
+        {"text": "Contact, contact, {place}! {enemy} hostiles, engaging!", "factions": ["corps"]},
+        {"text": "Fence Control, Patrol at {place} engaged with {enemy}. Request support.", "factions": ["corps"]},
+        {"text": "We've got a live one at {place}! {enemy}! Get over here!", "factions": ["jackal"]},
+        {"text": "Security incident at {place}. {enemy}. Protect the equipment first.", "factions": ["meridian"]},
+        {"text": "The {enemy} raise their hands against us at {place}! Sing, and fight!", "factions": ["choir"]},
+        {"text": "Shots fired at {place}. {enemy}. Somebody's having a bad day, might be me.", "factions": ["runner"]},
+        {"text": "{place} is hot! {enemy}! I'm pinned behind a wall that's getting smaller!", "factions": ["runner"]},
+        {"text": "Engaging {enemy} at {place}. Weapons free.", "factions": ["corps"]},
+        {"text": "Patrol at {place}, troops in contact. {enemy}. Keep the net clear.", "factions": ["corps"]},
+        {"text": "Fence Control, we have {enemy} at {place}. Returning fire.", "factions": ["corps"]},
+        {"text": "{enemy} at {place}! Light 'em up!", "factions": ["jackal"]},
+        {"text": "Somebody's trying it on at {place}. {enemy}. Not for long.", "factions": ["jackal"]},
+        {"text": "Shots at {place}. {enemy}. Protect the samples.", "factions": ["meridian"]},
+        {"text": "The {enemy} at {place} will not keep us from the Light!", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "On my way, {to}. Hold on.", "factions": ["runner"]},
+        {"text": "Too far, {to}. Sorry. Keep your head down.", "factions": ["runner"]},
+        {"text": "{to}, pull back to cover, don't trade shots in the open!", "factions": ["runner", "corps"]},
+        {"text": "Copy {place}. Support is... somewhere. Hold.", "factions": ["corps"]},
+        {"text": "Leave some for me, {to}!", "factions": ["jackal"]}
+      ]
+    },
+    "death_ally": {
+      "lines": [
+        {"text": "{short}'s down. {place}. Somebody go get the boots before the Jackals do.", "factions": ["runner"]},
+        {"text": "Lost {name} at {place}. I was talking to {short} an hour ago.", "factions": ["runner"]},
+        {"text": "{short} isn't answering. Last heard near {place}. ...Yeah. Yeah, I know.", "factions": ["runner"]},
+        {"text": "{name} bought it at {place}. Raise a cup tonight.", "factions": ["runner"]},
+        {"text": "Mark {short} off the board. {place}. {killer} got there first.", "factions": ["runner"]},
+        {"text": "Ledger notice: account of {name} closed. {place}. Outstanding debts are forgiven. Mostly.", "factions": ["ledger"]},
+        {"text": "Man down, {place}. {name}. Fence Control, update the roster.", "factions": ["corps"]},
+        {"text": "We lost {name} at {place}. Somebody tell the sergeant. I'm not doing it again.", "factions": ["corps"]},
+        {"text": "They did {short} at {place}! Find who did it and do them twice!", "factions": ["jackal"]},
+        {"text": "{short}'s gone. {place}. That share's up for grabs, I suppose.", "factions": ["jackal"]},
+        {"text": "Personnel loss: {name}, {place}. Recover the dosimeter if possible.", "factions": ["meridian"]},
+        {"text": "{name} has gone into the Light at {place}. Don't grieve. Envy.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Rest easy, {short}.", "factions": ["runner", "ledger"]},
+        {"text": "Damn it. {short} owed me money, and I liked {short} anyway.", "factions": ["runner"]},
+        {"text": "Nobody goes to {place} alone till we know what happened.", "factions": ["runner"]},
+        {"text": "Copy. Roster updated.", "factions": ["corps"]},
+        {"text": "{short}'ll be missed. The boots won't.", "factions": ["jackal"]},
+        {"text": "We sing for {short} tonight.", "factions": ["choir"]}
+      ]
+    },
+    "death_enemy": {
+      "lines": [
+        {"text": "One less {victim_faction} at {place}. Nobody cry.", "factions": ["runner"]},
+        {"text": "Dropped a {victim_faction} at {place}. Anybody want the gear before the crows do?", "factions": ["runner"]},
+        {"text": "Hostile neutralised at {place}. {victim_faction}. Resuming patrol.", "factions": ["corps"]},
+        {"text": "Got one! {place}! Dirty {victim_faction} went down like a sack!", "factions": ["jackal"]},
+        {"text": "Threat removed at {place}. Bag the gear, log the time.", "factions": ["meridian"]},
+        {"text": "The {victim_faction} at {place} has been shown the Light. Not gently.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Good shooting, {to}.", "factions": ["runner", "corps", "jackal"]},
+        {"text": "Don't celebrate yet, {to}. They come in threes.", "factions": ["runner"]}
+      ]
+    },
+    "beast_kill": {
+      "lines": [
+        {"text": "Put down a {kind} at {place}. There'll be more. There's always more.", "factions": ["runner"]},
+        {"text": "{kind} at {place}, dead now. If you hear the rest of the pack, it's not me.", "factions": ["runner"]},
+        {"text": "Mutant down at {place}. A {kind}. Somebody send a cleaner, it stinks.", "factions": ["corps"]},
+        {"text": "Shot a {kind} at {place}. Anybody buying pelts? No? Fine.", "factions": ["jackal"]},
+        {"text": "Specimen terminated at {place}. {kind}. Requesting sample kit.", "factions": ["meridian"]}
+      ]
+    },
+    "find": {
+      "lines": [
+        {"text": "Found a {item} at {place}. Today's a good day. Don't jinx it.", "factions": ["runner"]},
+        {"text": "{place} still had a {item} in it. Somebody wasn't looking properly.", "factions": ["runner"]},
+        {"text": "Picked up a {item} at {place}. Mine. Finders keepers.", "factions": ["jackal", "runner"]},
+        {"text": "Recovered a {item} at {place}. Logging for requisition.", "factions": ["corps", "meridian"]}
+      ]
+    },
+    "restock": {
+      "lines": [
+        {"text": "Delivery's in at {place}. Ammo, meds, things that keep you breathing. Cash only.", "factions": ["ledger"]},
+        {"text": "Fresh stock at {place}. And I'm buying, if you've hauled anything worth hauling.", "factions": ["ledger", "runner"]},
+        {"text": "Convoy made it through to {place}. Shelves are full, purse is fat. Come see me.", "factions": ["ledger"]},
+        {"text": "Quartermaster: resupply landed at {place}. Authorised personnel only. And paying customers.", "factions": ["corps"]},
+        {"text": "Company supply drop received at {place}. Equipment available to cooperative parties.", "factions": ["meridian"]},
+        {"text": "The faithful have brought offerings to {place}. Come and share them, for a token.", "factions": ["choir"]}
+      ]
+    },
+    "storm_warning": {
+      "lines": [
+        {"text": "Counter's singing. Tide's coming. Everybody under a roof, now!", "factions": ["runner"]},
+        {"text": "Tide! Tide! Get inside, I'm not scraping anyone off the road tomorrow!", "factions": ["runner"]},
+        {"text": "Sky's going green at the edges. That's your warning. That's the only one.", "factions": ["runner"]},
+        {"text": "Ledger posts are closing doors for the Tide. Knock fast or not at all.", "factions": ["ledger"]},
+        {"text": "All units, emission warning! Get to hard cover, that is an order!", "factions": ["corps"]},
+        {"text": "Tide's coming, lads. Find a hole and hug it.", "factions": ["jackal"]},
+        {"text": "Emission precursors detected. All personnel to shielded areas.", "factions": ["meridian"]},
+        {"text": "The Lantern breathes out! Stand in the open, brothers, and be seen! ...Or don't, the Cantor says don't.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Copy, moving!", "factions": ["runner", "corps", "ledger", "meridian"]},
+        {"text": "I'm three moves from anything with a roof. Pray for me.", "factions": ["runner"]},
+        {"text": "Make room, I'm coming in hot!", "factions": ["runner", "jackal"]}
+      ]
+    },
+    "storm_start": {
+      "lines": [
+        {"text": "It's here. God. Listen to it.", "factions": ["runner"]},
+        {"text": "Anybody still outside, I'm sorry.", "factions": ["runner", "ledger"]},
+        {"text": "Tide's on us. Everyone keep talking so I know who made it.", "factions": ["runner"]},
+        {"text": "Emission in progress. Radio discipline. Stay put.", "factions": ["corps", "meridian"]},
+        {"text": "Haha! Listen to it scream!", "factions": ["jackal"]},
+        {"text": "The Light sings! Can you hear the words? I can almost hear the words.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Made it. Barely.", "factions": ["runner", "jackal", "corps"]},
+        {"text": "Here. Inside. Shaking.", "factions": ["runner"]},
+        {"text": "Shut up and keep your head down.", "factions": ["runner", "jackal"]}
+      ]
+    },
+    "storm_end": {
+      "lines": [
+        {"text": "It's passing. Roll call, who's still with us?", "factions": ["runner"]},
+        {"text": "Tide's gone north. Relics'll be up. Get moving before the vultures do.", "factions": ["runner"]},
+        {"text": "All clear. Doors open. Prices unchanged. Mostly.", "factions": ["ledger"]},
+        {"text": "Emission over. Patrols resume. Report casualties.", "factions": ["corps"]},
+        {"text": "Storm's done. Who wants to go shopping on the roads?", "factions": ["jackal"]},
+        {"text": "Post-emission survey teams, deploy. Fresh anomalous growth expected.", "factions": ["meridian"]},
+        {"text": "The Lantern has spoken and gone quiet. Go and gather what it left.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Still here.", "factions": ["runner", "corps", "jackal", "ledger"]},
+        {"text": "Alive. Don't sound so surprised.", "factions": ["runner"]},
+        {"text": "Here, {to}. Lost my hat though.", "factions": ["runner"]}
+      ]
+    },
+    "sos": {
+      "lines": [
+        {"text": "Help! Pinned down at {place}, {enemy} all over me! I'll pay {reward}, just get here!", "factions": ["runner"]},
+        {"text": "Anyone near {place}? {enemy}, I'm hit, I can't break away. {reward} {currency} to whoever comes.", "factions": ["runner"]},
+        {"text": "This is {me} at {place}, I need help, {enemy}! Please! {reward} {currency}, everything I've got!", "factions": ["runner"]},
+        {"text": "Ledger courier under attack at {place}! {enemy}! The Ledger pays {reward} for my safe return!", "factions": ["ledger"]},
+        {"text": "Mayday, {place}, {enemy} contact, wounded! Any friendly, assist! {reward} from the quartermaster!", "factions": ["corps"]},
+        {"text": "Emergency at {place}! {enemy}! The company will pay {reward} for assistance, I'll sign anything!", "factions": ["meridian"]},
+        {"text": "Brothers, sisters, anyone! {enemy} at {place}, I'm not ready for the Light yet! {reward} tokens' worth, I swear!", "factions": ["choir"]}
+      ]
+    },
+    "sos_thanks": {
+      "lines": [
+        {"text": "You came. You actually came. Here, {reward}, it's yours. I won't forget this.", "factions": ["runner"]},
+        {"text": "Thanks. I mean it. {reward} {currency}, and if you need a hand, call me.", "factions": ["runner"]},
+        {"text": "The Ledger honours its promises. {reward} {currency}. And I honour mine: I owe you.", "factions": ["ledger"]},
+        {"text": "Appreciated, civilian. {reward} {currency}, and I'll tell the sergeant you're one of the good ones.", "factions": ["corps"]},
+        {"text": "Your assistance has been noted, favourably. {reward} {currency}. Thank you. Really.", "factions": ["meridian"]},
+        {"text": "The Light sent you. Don't argue, it did. Take {reward}, with my blessing.", "factions": ["choir"]}
+      ]
+    },
+    "sos_lost": {
+      "lines": [
+        {"text": "{short}'s gone quiet at {place}. Nobody got there in time.", "factions": ["runner"]},
+        {"text": "We heard {short} calling. We all heard it. Nobody went.", "factions": ["runner"]},
+        {"text": "Lost the signal from {name}. {place}. Logging as gone.", "factions": ["ledger", "corps", "meridian"]},
+        {"text": "{short} called and we did not answer. The Light forgive us.", "factions": ["choir"]}
+      ]
+    },
+    "player_kill": {
+      "lines": [
+        {"text": "Hear that? {player} dropped {name} at {place}. Maybe the fresh ones aren't all useless.", "factions": ["runner"]},
+        {"text": "Word is {player} put {short} in the dirt at {place}. Good riddance.", "factions": ["runner", "ledger"]},
+        {"text": "Civilian took out a hostile at {place}. {name}. Not bad. Don't tell the sergeant I said so.", "factions": ["corps"]},
+        {"text": "Somebody tell {player} the company appreciates the tidy-up at {place}.", "factions": ["meridian"]}
+      ]
+    },
+    "player_murder": {
+      "lines": [
+        {"text": "{player} shot {short} at {place}. In cold blood. Everyone hear that?", "factions": ["runner", "ledger"]},
+        {"text": "It was {player}. At {place}. {name} is dead and {player} did it. Find them.", "factions": ["jackal"]},
+        {"text": "Hostile civilian at {place}, killed {name}. All units, shoot on sight.", "factions": ["corps"]},
+        {"text": "Incident report: {player} killed {name} at {place}. Escalating.", "factions": ["meridian"]},
+        {"text": "{player} put out {short}'s light at {place}. The Choir remembers.", "factions": ["choir"]}
+      ],
+      "replies": [
+        {"text": "Kesh'll want that one alive. For a while.", "factions": ["jackal"]},
+        {"text": "Copy. Shoot on sight.", "factions": ["corps"]}
+      ]
+    },
+    "player_region": {
+      "lines": [
+        {"text": "Look who made it to {map}. {player}. Welcome. Don't touch anything glowing.", "factions": ["runner"]},
+        {"text": "Fresh face in {map}. That'd be {player}. Rules here are the same: don't die.", "factions": ["runner", "ledger"]},
+        {"text": "Fence Control, unknown civilian entering {map}. Probably {player}. Monitor.", "factions": ["corps"]},
+        {"text": "{player} has arrived in {map}. The Light grows nearer to you, friend.", "factions": ["choir"]},
+        {"text": "Survey note: {player} sighted in {map}. Assess for cooperation.", "factions": ["meridian"]}
+      ]
+    },
+    "player_rank": {
+      "lines": [
+        {"text": "People are talking about {player}. {rank}, they're calling them now.", "factions": ["runner"]},
+        {"text": "Heard {player} earned their name. {rank}. Buy them a drink if you see them.", "factions": ["runner", "ledger"]},
+        {"text": "That {player}? {rank} now. Watch yourselves.", "factions": ["jackal"]}
+      ]
+    }
+  },
+  "traces": {
+    "firefight": [
+      "Spent casings everywhere, still bright. A fight here {ago}: {factions}.",
+      "Fresh bullet scars in the brick at chest height, {ago}. The brass says {factions}.",
+      "The air still smells of cordite. Shots were traded here {ago} ({factions}).",
+      "A dropped magazine, half full, and a smear of somebody's blood. A fight, {ago}: {factions}."
+    ],
+    "grave": [
+      "A cairn of broken brick with a rifle sling tied round the top. Someone scratched '{short}' into a stone.",
+      "A shallow grave, the earth still loose. A helmet on top and a name in marker: {name}.",
+      "Somebody planted a stick here with a dog tag on it. It says {name}.",
+      "Bolts laid out on the ground in the shape of a cross. A runner's way of saying {short} died here.",
+      "An empty bottle and a lit stub of candle. Whoever buried {short} came back."
+    ],
+    "carcass": [
+      "What's left of a {kind}, opened up by something with more teeth. Dead {ago}.",
+      "A {kind} carcass, buzzing with flies. Shot {ago}, and something's been eating it since.",
+      "The bones of a {kind}, picked clean. Something here was hungrier than it was."
+    ],
+    "blood": [
+      "A blood trail, drops and then smears, heading toward {toward}. Somebody left here hurt {ago}.",
+      "Bloody handprints on the wall and a dropped bandage wrapper. Whoever it was went toward {toward}.",
+      "Drag marks and blood, made {ago}, leading off to {toward}."
+    ],
+    "tracks": [
+      "Fresh boot prints in the mud, several sets, heading for {toward}.",
+      "Prints going toward {toward}. The tread is {faction} issue, or was stolen from them.",
+      "A cigarette end still warm on the ground. Whoever dropped it went toward {toward}.",
+      "Somebody passed through here not long ago, heading for {toward}. They weren't trying to be quiet."
+    ]
+  },
+  "ambience": {
+    "map:fenline": [
+      "Somewhere south, the fence hums. You can feel it in your fillings.",
+      "A crow lands, looks at you with too many eyes, and leaves.",
+      "The potato fields hiss in the wind. Nothing grows in rows any more."
+    ],
+    "map:saltmarsh": [
+      "Something big moves through the reeds, then stops when you do.",
+      "A light bobs out in the bog. It's not a lantern. Don't follow it.",
+      "The water is perfectly still, and then it isn't."
+    ],
+    "map:yards": [
+      "A boxcar door bangs in the wind, over and over, like somebody knocking.",
+      "Rust flakes fall like snow from the gantries.",
+      "You hear laughter from far down the tracks. Jackal laughter."
+    ],
+    "map:ashwood": [
+      "The burnt trees creak. None of them have leaves, and all of them are moving.",
+      "Ash drifts up from the ground with every step, grey as old snow.",
+      "Somewhere in the forest, someone is singing. It sounds like a hymn."
+    ],
+    "map:hollowtown": [
+      "A child's bicycle leans against a lamppost, exactly where it was left twelve years ago.",
+      "A window on the third floor is open. They all were closed yesterday.",
+      "An evacuation notice flaps on a noticeboard: PLEASE TAKE ONLY WHAT YOU CAN CARRY."
+    ],
+    "map:underworks": [
+      "Water drips somewhere ahead, in a rhythm that is almost a word.",
+      "Your torch finds a handprint on the tunnel wall. It's on the ceiling.",
+      "Far off, a train horn. There are no trains."
+    ],
+    "map:glasslands": [
+      "The glass sings under your boots, a different note with every step.",
+      "Your reflection in the ground is a beat behind you.",
+      "The wind crosses the glass and the whole field hums like a struck glass."
+    ],
+    "map:spillway": [
+      "The reservoir is the colour of slate and smells like a coin.",
+      "Somewhere inside the dam, something groans like a ship.",
+      "Spray drifts off the spillway, and your counter ticks when it touches you."
+    ],
+    "map:meridian": [
+      "The cooling towers breathe out a thin, warm haze.",
+      "The hum is louder here. It's not in your ears now. It's in your chest.",
+      "A door down the corridor swings shut on its own, gently, like somebody being polite."
+    ],
+    "map:deep": [
+      "The rock is warm to the touch, and pulses.",
+      "Light where there should be none, coming from nowhere you can point at."
+    ],
+    "tag:anomalous": [
+      "The air ahead bends like heat over a road. Bolts are cheap.",
+      "Leaves spin in a circle above one patch of ground, and never land."
+    ],
+    "tag:mutant_den": [
+      "Gnawed bones and a smell like wet dog and copper. Something lives here.",
+      "Claw marks on everything at knee height. Fresh."
+    ],
+    "tag:hotspot": [
+      "Your counter wakes up and starts complaining."
+    ],
+    "night": [
+      "Out there in the dark, something calls, and something else answers.",
+      "The Station glows on the northern horizon like a second moon.",
+      "Your own breathing is the loudest thing for a mile. You hope."
+    ],
+    "day": [
+      "A grey sky, a grey wind. The Hollow doesn't do weather, it does moods."
+    ]
+  },
+  "notes": {
+    "runner_last_entry": {
+      "title": "A runner's PDA, last entry",
+      "source": "corpse",
+      "loot": "stash_small",
+      "text": "\"Day 9. Cached the extra kit at {place} before the dogs found me. If anyone reads this, it's yours. Tell Hask I made it further than the bet.\" The entry is signed {short}."
+    },
+    "jackal_drop": {
+      "title": "A Jackal's scrawled note",
+      "source": "corpse",
+      "loot": "stash_small",
+      "text": "Pencil on a cigarette packet: \"Ludo's cut is at {place}, under the blue thing. Don't tell Kesh. Don't tell Ludo.\""
+    },
+    "corps_cache": {
+      "title": "Corps patrol orders",
+      "source": "corpse",
+      "loot": "stash_good",
+      "text": "\"Patrol Six: emergency resupply cached at {place}. Recover if passing. Do not log it with the quartermaster. -- Sgt. V.\""
+    },
+    "meridian_dropbox": {
+      "title": "A Meridian dead-drop slip",
+      "source": "any",
+      "loot": "stash_good",
+      "text": "A company slip, half burned: \"Field team drop point: {place}. Contents: priority. Authorisation: retrieve before Corps sweep.\""
+    },
+    "choir_offering": {
+      "title": "A Choir prayer card",
+      "source": "any",
+      "loot": "stash_small",
+      "text": "A card with a lantern drawn on it: \"We left gifts for the walkers at {place}. Take what you need. Leave what you can. Go toward the Light.\""
+    },
+    "generic_stash": {
+      "title": "A crumpled map",
+      "source": "any",
+      "loot": "stash_small",
+      "repeatable": true,
+      "text": "A hand-drawn map of {map} with a circle around {place}, and one word underneath: \"SAFE\"."
+    },
+    "lantern_night": {
+      "title": "Diary page: the night of the Lantern",
+      "source": "scavenge",
+      "text": "\"It wasn't loud. Everyone thinks it was loud. It was quiet, and then it was day, at two in the morning, and every dog in Hollowtown started howling at once. We were told to pack one bag. I packed the wrong one.\""
+    },
+    "corps_letter": {
+      "title": "An unsent letter",
+      "source": "any",
+      "text": "\"Mum, they say we're here to keep people out. Nobody tells you the fence faces both ways. Some nights I think we're the ones being kept in. Don't worry. Send socks.\""
+    },
+    "meridian_memo": {
+      "title": "Meridian internal memo",
+      "source": "scavenge",
+      "text": "\"RE: Lantern event. Under no circumstances is the word 'accident' to appear in external communications. The Station performed as designed. The design was incomplete.\""
+    },
+    "choir_hymn": {
+      "title": "A page of a hymn book",
+      "source": "any",
+      "text": "Handwritten verses: \"We were the moths, and it was the flame / and when it called, it called us by name / not to burn us, brother, but to bring us home.\""
+    },
+    "runner_ledger": {
+      "title": "A runner's tally",
+      "source": "corpse",
+      "text": "A notebook with a tally in it: relics found, 11. Friends lost, 6. Days until I leave, crossed out and rewritten many times. The last number is 3."
+    },
+    "hask_warning": {
+      "title": "A note pinned to a post",
+      "source": "scavenge",
+      "text": "\"To the new ones: if you hear singing in the Glasslands, it's the glass. If you hear singing in the Underworks, run.\" -- H."
+    },
+    "teodor_rumour": {
+      "title": "A torn page",
+      "source": "any",
+      "text": "\"...Teodor kept saying the light under the Station isn't a light. Said it's an eye, and it opened. Nobody laughed. That's how you know.\""
+    }
+  }
+}

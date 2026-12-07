@@ -53,6 +53,9 @@ out, if you're careful.
   grenade or run for it, knowing they get a shot at your back.
 - **Survival that matters.** Radiation, anomalies, bleeding, hunger, sleep, and
   the **Tide**: a storm every couple of days that kills anyone caught in the open.
+- **A PDA that talks.** Stalkers chat, warn, brag and call for help over the
+  radio, all about things that really happened. Places keep the signs: graves,
+  blood trails, spent brass, notes on the dead that lead to hidden stashes.
 - **Relics** grow in anomalous places. Find them with a detector, wear them on
   your belt, or sell them.
 - **A story with three endings.** The Corps want the Heart under the Station

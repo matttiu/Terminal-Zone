@@ -17,6 +17,7 @@ from typing import Any, Iterable, Mapping
 
 from ..errors import ContentError
 from ..model.balance import parse_balance
+from ..model.comms import parse_comms
 from ..model.dialogue import parse_dialogue
 from ..model.factions import parse_factions
 from ..model.items import parse_item
@@ -30,7 +31,7 @@ from . import schema as s
 from .registry import Content, StartConfig
 
 MANIFEST = "manifest.json"
-SECTIONS = ("balance", "factions", "items", "loot", "entities", "dialogue", "maps", "jobs")
+SECTIONS = ("balance", "factions", "items", "loot", "entities", "dialogue", "maps", "jobs", "comms")
 
 
 def _read_json(path: Path) -> Any:
@@ -83,6 +84,7 @@ class _RawPack:
         self.dialogue: dict = {}
         self.maps: dict[str, tuple[dict, str]] = {}
         self.jobs: list = []
+        self.comms: dict = {}
         self.start: dict = {}
         self.pack_ids: list[str] = []
         # The name and description of the pack the player asked for (the last
@@ -292,6 +294,18 @@ def _cross_validate(content: Content) -> list[str]:
             for entry in template.trade.stock:
                 if entry.item not in content.items:
                     raise ContentError(f"trade stock names unknown item '{entry.item}'", where)
+            categories = {item.category for item in content.items.values()}
+            for key, _rate in template.trade.buys:
+                if key not in content.items and key not in categories:
+                    raise ContentError(
+                        f"trade.buys names '{key}', which is neither an item nor an item category; "
+                        "categories are: " + ", ".join(sorted(categories)),
+                        where,
+                    )
+
+    for note in content.comms.notes.values():
+        if note.loot:
+            content.loot.require(note.loot, f"{content.source}/comms.json.notes[{note.id}]")
 
     for weapon in (item for item in content.items.values() if item.is_weapon):
         if weapon.weapon.ammo and weapon.weapon.ammo not in content.items:
@@ -504,6 +518,7 @@ def load(pack_path: str | Path, root: str | Path | None = None) -> Content:
         start=_parse_start(raw.start, f"{source}/manifest.json"),
         source=source,
         jobs=parse_jobs({"jobs": raw.jobs}, f"{source}/jobs.json"),
+        comms=parse_comms(raw.comms, f"{source}/comms.json"),
         name=raw.name,
         description=raw.description,
     )

@@ -306,6 +306,7 @@
     },
     {
       "id": "lowgate",
+      "stash": true,
       "truce": true,
       "pos": [
         2,

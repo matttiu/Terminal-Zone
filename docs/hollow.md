@@ -50,7 +50,7 @@ valley. Anyone caught outside a shelter when it breaks doesn't come back.
 | **Runners** (your faction) | Freelance relic hunters. They hold Lowgate, Meeker's hut and the Ranger Station, and look out for each other. | everyone but Jackals | Jackals, creatures |
 | **Jackals** | Bandits. They run the Yards from Kesh's Yard and rob runners on the roads south. | Ledger (business is business) | Runners, Corps, Meridian, creatures |
 | **Quarantine Corps** | The soldiers who hold the fence. A garrison on the Spillway dam and a blockhouse in Hollowtown. They want the valley sealed for good. | Runners, Ledger, Meridian | Jackals, the Choir, creatures |
-| **The Ledger** | Traders. They keep the Bazaar in the Yards, the Exchange in Hollowtown and a stall at Lowgate. They buy anything and sell to anyone. | everyone | creatures |
+| **The Ledger** | Traders. They keep the Bazaar in the Yards, the Exchange in Hollowtown and a stall at Lowgate. They sell to anyone, and each pays best for different things (see *Traders* below). | everyone | creatures |
 | **Meridian** | The company that ran the Station, back with guns and lab coats. They want what is under the Station, intact. | Runners, Corps, Ledger | Jackals, the Choir, creatures |
 | **The Choir** | A cult that worships the Lantern. They hand out tokens of fused glass, sing in the Glasslands and believe the light under the Station is calling them home. | Runners, Ledger | Corps, Meridian, creatures |
 | **Creatures** | Everything the Lantern changed. Most are immune to radiation and storms. | nobody | everyone |
@@ -235,6 +235,25 @@ person or creature that is out there now.
 | Dr. Ilse Brandt | Buying relics |
 | The Cantor | Buying relics |
 
+## Traders
+
+Every trader pays the usual price for most things, more for what they want and
+less (or nothing) for what they don't. The trade screen shows each offer.
+
+| Trader | Where | Pays well for | Pays little for or refuses |
+| --- | --- | --- | --- |
+| Old Pell | Lowgate, Fenline | food x1.2, medicine x1.1 | relics x0.8 |
+| Mags | the Bazaar, Yards | salvage x1.25, weapons x1.2, ammo x1.1 | |
+| Quill | the Exchange, Hollowtown | tools x1.2, relics x1.15, armour x1.1 | |
+| Quartermaster Dunn | Spillway Garrison | Corps dog tags x1.6, weapons x1.1 | won't touch relics or Choir tokens |
+| Dr. Ilse Brandt | Meridian Annex, Hollowtown | relics x1.4, tools x1.3, salvage x1.2 | food x0.5 |
+| The Cantor | Chapel of Glass, Ashwood | Choir tokens x1.5, relics x1.25 | weapons x0.6, won't touch Corps tags |
+| Old Meeker | Meeker's Hut, Saltmarsh | hound pelts x1.6, food x1.3 | relics x0.9 |
+
+**Stashes** for your things are at Lowgate (Fenline), Meeker's Hut
+(Saltmarsh), the Bazaar (Yards), the Ranger Station (Ashwood) and the Exchange
+(Hollowtown), 150 kg each.
+
 ## Weapons
 
 | Weapon | Damage | Ammo | Magazine | Accuracy | Weight | Price |
@@ -349,11 +368,13 @@ radiation or storms, so a storm is no protection from them.
 | --- | --- |
 | One turn | 10 minutes |
 | Night | 21:00 to 05:00 (harder to hit anything) |
-| Carry limit | 32 kg |
+| Carry limit | 32 kg, up to 30% more overloaded (each move then costs an extra turn and fatigue) |
 | Belt slots | 3 |
 | Radiation sickness starts at | 12 rads |
 | Storm (the Tide) | every 180-300 turns (30-50 hours), 12 turns' warning, lasts 5 turns, 18 damage a turn outside |
-| Trader prices | you pay 125% of an item's value, and get 55% when selling (before difficulty) |
+| Trader prices | you pay 125% of an item's value, and get 55% when selling (before difficulty and each trader's tastes) |
+| Cash on the dead | 4-40 scrip per person; worn armour survives half the time |
+| Calls for help | pay 60-180 scrip, plus goodwill with the caller's faction |
 
 **Ranks** (renown comes from jobs and from killing people who were hostile to
 you):

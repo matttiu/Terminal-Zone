@@ -23,7 +23,13 @@ MAX_DAMAGE_REDUCTION = 0.9
 
 
 class Inventory:
-    """A weight-limited bag that merges stackable items automatically."""
+    """A weight-limited bag that merges stackable items automatically.
+
+    ``overload`` lets the bag take more than ``capacity`` (as a fraction of it):
+    the player can stagger on under too much, at a price the game charges.
+    """
+
+    overload = 0.0  # class default, so bags from older saves have it too
 
     def __init__(self, capacity: float = 30.0) -> None:
         self.capacity = float(capacity)
@@ -42,8 +48,17 @@ class Inventory:
     def load_ratio(self) -> float:
         return self.total_weight / self.capacity if self.capacity > 0 else 1.0
 
+    @property
+    def limit(self) -> float:
+        """The most this bag can hold at all, overloaded."""
+        return self.capacity * (1.0 + max(0.0, self.overload))
+
+    @property
+    def overloaded(self) -> bool:
+        return self.total_weight > self.capacity + 1e-9
+
     def can_fit(self, item: Item) -> bool:
-        return self.total_weight + item.weight <= self.capacity
+        return self.total_weight + item.weight <= self.limit + 1e-9
 
     # --- mutation ---
     def add(self, item: Item) -> bool:
@@ -133,21 +148,29 @@ class Inventory:
 class Corpse:
     """What is left at a node when an actor dies, and what can be looted from it."""
 
-    __slots__ = ("name", "faction", "items", "turn")
+    __slots__ = ("name", "faction", "items", "turn", "money")
 
-    def __init__(self, name: str, faction: str | None, items: Iterable[Item], turn: int) -> None:
+    def __init__(
+        self, name: str, faction: str | None, items: Iterable[Item], turn: int, money: int = 0
+    ) -> None:
         self.name = name
         self.faction = faction
         self.items: list[Item] = list(items)
         self.turn = turn
+        # Cash in their pockets; corpses from older saves have none.
+        self.money = max(0, int(money))
 
     @property
     def label(self) -> str:
         return f"Corpse of {self.name}"
 
     @property
+    def cash(self) -> int:
+        return getattr(self, "money", 0)
+
+    @property
     def is_empty(self) -> bool:
-        return not self.items
+        return not self.items and not self.cash
 
     def __repr__(self) -> str:
         return f"<Corpse {self.name} ({len(self.items)} items)>"
@@ -300,10 +323,10 @@ class Actor:
     def heal_to_max(self) -> None:
         self.health = self.max_health
 
-    def make_corpse(self, turn: int, extra: Iterable[Item] = ()) -> Corpse:
+    def make_corpse(self, turn: int, extra: Iterable[Item] = (), money: int = 0) -> Corpse:
         self.worn = {}
         self.equipped_weapon = None
-        return Corpse(self.name, self.faction, self.inventory.take_all() + list(extra), turn)
+        return Corpse(self.name, self.faction, self.inventory.take_all() + list(extra), turn, money)
 
     @property
     def display_name(self) -> str:
@@ -429,7 +452,14 @@ class Player(Actor):
         self.base_capacity = float(carry_capacity)
         # Standing earned by deeds; ranks are thresholds of it.
         self.renown = 0
+        # Item ids the player has marked as junk: 'loot' leaves them, 'sell junk' sells them.
+        self.junk: set[str] = set()
         self.visit(location)
+
+    @property
+    def junk_ids(self) -> set[str]:
+        """Junk marks; players from older saves start with none."""
+        return self.__dict__.setdefault("junk", set())
 
     def visit(self, location: Location | None) -> None:
         if location is not None:
