@@ -1,13 +1,18 @@
 """The content editor: ``terminal-zone --editor``.
 
-A local web page for editing a content folder's JSON with forms, a map view
-and a live test run of the game, all checked by the real loader before
+A local web page for building and editing worlds without writing JSON: the
+whole pack organised by concept, explained forms, graphs for maps, dialogue
+and the story, a new-world wizard, and a live run of the game that shows
+the simulation underneath. Everything is checked by the real loader before
 anything is written. See docs/editor.md.
 
     workspace.py  packs, files, checks, saves and backups (no web code)
     jsontext.py   writes edits back without reformatting the file
-    hints.py      which fields name ids, take fixed words, or are long text
-    live.py       a real game drawn to HTML for the play tab
+    catalog.py    every field the engine reads: forms, help, refs, schemas
+    refs.py       finds and renames every reference to an id
+    newworld.py   the new world wizard: a mod or a standalone world
+    schemas.py    JSON Schema files from the catalog (--export-schemas)
+    live.py       a real game drawn to HTML, plus a snapshot of its world
     server.py     the 127.0.0.1 HTTP server and its JSON API
     static/       the page itself (plain HTML, CSS and JavaScript)
 """
