@@ -20,6 +20,7 @@ import play from "./views/play.js";
 import guide from "./views/guide.js";
 import files from "./views/files.js";
 import wizard from "./views/wizard.js";
+import { ARTICLES } from "./guide/articles.js";
 
 const VIEWS = [world, places, people, factions, items, loot, dialogue, story, rules, play, guide, files, wizard];
 const byId = Object.fromEntries(VIEWS.map((v) => [v.id, v]));
@@ -105,7 +106,7 @@ function drawSidebar() {
         count !== null && count !== undefined ? el("span", { class: "nav-count" }, count) : null);
     }),
     el("div", { class: "nav-spacer" }),
-    el("a", { href: "#/new", class: "nav-item new-world" }, el("span", { class: "nav-icon" }, "✦"), el("span", { class: "nav-label" }, "New world…")),
+    el("a", { href: "#/new", class: "nav-item new-world" + (current === wizard ? " active" : "") }, el("span", { class: "nav-icon" }, "✦"), el("span", { class: "nav-label" }, "New world…")),
     S.advanced ? el("a", { href: "#/files", class: "nav-item" + (current === files ? " active" : "") }, el("span", { class: "nav-icon" }, "▤"), el("span", { class: "nav-label" }, "Files")) : null,
     el("label", { class: "nav-toggle", title: "Show the files behind everything, and rarely used fields" },
       el("input", { type: "checkbox", checked: S.advanced, onchange: (e) => { S.advanced = e.target.checked; localStorage.setItem("tz-advanced", S.advanced ? "1" : "0"); drawSidebar(); render(); } }),
@@ -273,6 +274,7 @@ function palette() {
   const add = (coll, sub, icon) => { for (const e of M.all(coll)) entries.push({ label: M.label(e), sub: `${sub} · ${e.id}${e.base ? " · " + e.pack : ""}`, hash: routeFor({ coll, id: e.id }), icon }); };
   add("items", "Item", "⚒"); add("templates", "Character", "☺"); add("factions", "Faction", "⚑"); add("jobs", "Job", "✎");
   add("dialogues", "Dialogue", "❝"); add("loot", "Loot table", "⛁"); add("roles", "Role", "⚙"); add("maps", "Region", "⌖");
+  for (const a of ARTICLES) entries.push({ label: a.title, sub: `Guide · ${a.summary}`, hash: `#/guide/${a.id}`, icon: "?" });
   for (const r of M.all("maps")) for (const l of M.places(r.id)) entries.push({ label: l.name || l.id, sub: `Place · ${r.value.name || r.id}`, hash: routeFor({ coll: "places", map: r.id, id: lower(l.id) }), icon: "◉" });
   const actions = [
     { label: "Save all", sub: "Action · Ctrl+S", run: () => save(), icon: "💾" },

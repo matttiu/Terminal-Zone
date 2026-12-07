@@ -252,6 +252,15 @@ def _new_pack(server: EditorServer, args: dict) -> dict:
         return {"pack": server.workspace.new_pack(args["name"], args["base"])}
 
 
+def _new_world(server: EditorServer, args: dict) -> dict:
+    with server.write_lock:
+        return {"pack": server.workspace.new_world(args.get("spec") or {}), "packs": server.workspace.packs()}
+
+
+def _new_world_options(server: EditorServer, _args: dict) -> dict:
+    return {"packs": server.workspace.new_world_options()}
+
+
 def _live_start(server: EditorServer, args: dict) -> dict:
     start = args.get("start")
     seed = args.get("seed")
@@ -290,6 +299,8 @@ ROUTES = {
     ("GET", "backups"): _backups,
     ("GET", "backup"): _backup,
     ("POST", "new-pack"): _new_pack,
+    ("POST", "new-world"): _new_world,
+    ("GET", "new-world-options"): _new_world_options,
     ("POST", "live/start"): _live_start,
     ("POST", "live/command"): _live_command,
     ("GET", "live/screen"): _live_screen,

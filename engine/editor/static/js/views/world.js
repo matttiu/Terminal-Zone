@@ -12,6 +12,11 @@ import { appearances, dialogueDefault } from "./people.js";
 export default {
   id: "world", label: "World", icon: "◈",
   help: "Your world at a glance: what it is, where the player starts and what it still needs.",
+  onCheck() {
+    // Only the checklist depends on the loader's answer; leave the forms alone.
+    const panel = document.querySelector(".world-health");
+    if (panel) panel.replaceChildren(el("h3", { class: "section-title" }, "World health"), health());
+  },
   render(root) {
     const m = M.manifest();
     root.append(viewHeader(S.info.name || S.pack, M.isMod()
@@ -22,11 +27,12 @@ export default {
     }));
     const body = el("div", { class: "world-grid scroll", "data-scroll": "world" });
     root.append(body);
+    if (sessionStorage.getItem("tz-fresh") === S.pack) body.append(nextSteps());
     body.append(
       el("section", { class: "panel span2" }, el("h3", { class: "section-title" }, "Regions"),
         regionGraph({ onPick: (id) => go({ coll: "maps", id }), height: 300 }),
         el("div", { class: "stat-tiles" }, statTiles())),
-      el("section", { class: "panel" }, el("h3", { class: "section-title" }, "World health"), health()),
+      el("section", { class: "panel world-health" }, el("h3", { class: "section-title" }, "World health"), health()),
       el("section", { class: "panel" }, el("h3", { class: "section-title" }, "About this pack"),
         el("p", { class: "hint" }, "Shown on the title screen."),
         form("manifest", m, { commit: commitFor(), open: go, flat: true, mergeKey: "manifest", only: S.advanced ? ["name", "version", "description", "requires", "engine_api", "files"] : ["name", "version", "description"] })),
@@ -34,6 +40,22 @@ export default {
     );
   },
 };
+
+/** Shown once after the wizard made this pack: where to go from here. */
+function nextSteps() {
+  const region = M.own("maps")[0];
+  const step = (glyph, title, text, href) => el("a", { class: "next-step", href }, el("span", { class: "ns-glyph" }, glyph), el("span", {}, el("strong", {}, title), el("span", { class: "ns-text" }, text)));
+  return el("section", { class: "panel span2 next-steps" },
+    el("div", { class: "ns-head" },
+      el("div", {}, el("h3", { class: "ns-title" }, "✦ Your world is ready"), el("p", { class: "hint" }, "It loads and plays as it is. Here is where to take it next; the health list below keeps track of what is missing.")),
+      el("button", { class: "btn small ghost", onclick: (e) => { sessionStorage.removeItem("tz-fresh"); e.currentTarget.closest(".next-steps").remove(); } }, "Dismiss")),
+    el("div", { class: "ns-grid" },
+      step("⌖", "Shape the region", "Drag places, link them, double-click to add more.", region ? routeFor({ coll: "maps", id: region.id }) : "#/places"),
+      step("☺", "Add creatures and people", "Characters, what they carry and how they behave.", "#/people"),
+      step("⚒", "Make items", "Weapons, food, relics. Edit them in a table.", "#/items"),
+      step("✎", "Write a job", "Work characters offer, and a story to follow.", "#/story"),
+      step("▶", "Play it", "Walk around and watch the world move.", "#/play/start")));
+}
 
 function statTiles() {
   const n = (c) => M.all(c).length;

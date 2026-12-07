@@ -628,6 +628,21 @@ class Workspace:
             raise WorkspaceError(str(error)) from error
         return folder
 
+    def new_world(self, spec: dict) -> str:
+        """Create a pack from the New world wizard's answers (see newworld.py)."""
+        from . import newworld
+
+        try:
+            return newworld.create(self.root, spec, self.root)
+        except newworld.WizardError as error:
+            raise WorkspaceError(str(error)) from error
+
+    def new_world_options(self) -> dict:
+        """Per pack: its factions, start, items and places, for the wizard's choices."""
+        from . import newworld
+
+        return newworld.options(self.root, self.root)
+
 
 def _section_guess(rel: str, data: Any) -> str:
     """The section of a file the page made but hasn't saved yet."""

@@ -207,6 +207,68 @@ def test_new_pack_is_a_working_mod(ws):
     assert ws.check(pack, "items.json", ws.read(pack, "items.json")["data"])["ok"]
 
 
+# --- new world wizard ----------------------------------------------------------
+
+def _wizard_spec(kind, base, **extra):
+    spec = {
+        "name": "Ash Reach", "kind": kind, "base": base,
+        "factions": [{"name": "Wardens", "color": "cyan", "playable": True}, {"name": "Raiders", "color": "red"}],
+        "player_faction": "wardens", "relations": {"wardens|raiders": -1},
+        "region": {"name": "Ash Fields", "layout": "loop", "places": [
+            {"name": "Gate"}, {"name": "Camp", "shelter": True, "start": True}, {"name": "Mill"}, {"name": "Ford"}]},
+        "start": {"money": 222},
+        "start_here": True,
+    }
+    spec.update(extra)
+    return spec
+
+
+@pytest.mark.parametrize("base", ["hollow", "core"])
+@pytest.mark.parametrize("kind", ["mod", "standalone"])
+def test_wizard_worlds_load_and_play(ws, root, kind, base):
+    from engine.ui.game import Game
+
+    pack = ws.new_world(_wizard_spec(kind, base))
+    assert pack == "ash_reach"
+    content = loader.load(root / pack, root=root)
+    assert not content.warnings
+    assert (content.start.map_id, content.start.location_id) == ("ash_fields", "camp")
+    assert content.start.faction == "wardens" and content.start.money == 222
+    assert content.factions.is_hostile("wardens", "raiders")
+    assert "ash_reach_trader" in content.templates and "ash_reach_first_job" in content.jobs
+    manifest = json.loads((root / pack / "manifest.json").read_text(encoding="utf-8"))
+    assert ("requires" in manifest) == (kind == "mod")
+    game = Game.headless(content, seed=3)
+    for _ in range(25):
+        game.advance()
+
+
+def test_wizard_mod_joins_the_base_world_and_can_keep_its_start(ws, root):
+    pack = ws.new_world(_wizard_spec("mod", "hollow", start_here=False, factions=[], starter=False,
+                                     connect={"map": "saltmarsh", "location": "heron_tower"}))
+    content = loader.load(root / pack, root=root)
+    assert (content.start.map_id, content.start.location_id) == ("fenline", "lowgate")
+    gate = content.maps["ash_fields"].locations["gate"]
+    assert (gate.transition.map_id, gate.transition.entry) == ("saltmarsh", "heron_tower")
+    assert not (root / pack / "factions.json").exists() and not (root / pack / "jobs.json").exists()
+
+
+def test_wizard_refuses_a_taken_id_and_an_unknown_base(ws):
+    with pytest.raises(WorkspaceError, match="already exists"):
+        ws.new_world(_wizard_spec("mod", "hollow", name="Hollow"))
+    with pytest.raises(WorkspaceError, match="pick a pack"):
+        ws.new_world(_wizard_spec("mod", "nowhere"))
+
+
+def test_wizard_options_describe_each_pack(ws):
+    options = ws.new_world_options()
+    assert {"hollow", "core"} <= set(options)
+    hollow = options["hollow"]
+    assert hollow["start"]["map"] == "fenline"
+    assert any(f["id"] == "runner" for f in hollow["factions"])
+    assert any(p["id"] == "lowgate" for p in hollow["places"])
+
+
 def test_ids_survive_a_half_edited_pack(ws, root):
     (root / "hollow" / "jobs.json").write_text("{ not json", encoding="utf-8")
     ids = ws.ids("hollow")
@@ -410,6 +472,17 @@ def test_api_round_trip(server, root):
     _, body = _call(server, "api/save", {"pack": "hollow", "path": "items.json", "data": opened["data"], "digest": opened["digest"]})
     assert json.loads(body)["saved"]
     assert "777" in (root / "hollow" / "items.json").read_text(encoding="utf-8")
+
+
+def test_api_new_world(server, root):
+    status, body = _call(server, "api/new-world-options")
+    assert status == 200 and "hollow" in json.loads(body)["packs"]
+    status, body = _call(server, "api/new-world", {"spec": _wizard_spec("mod", "core")})
+    out = json.loads(body)
+    assert out["pack"] == "ash_reach" and any(p["id"] == "ash_reach" for p in out["packs"])
+    with pytest.raises(urllib.error.HTTPError) as error:
+        _call(server, "api/new-world", {"spec": _wizard_spec("mod", "core")})
+    assert error.value.code == 409  # the id is taken now
 
 
 def test_live_run_through_the_api(server):

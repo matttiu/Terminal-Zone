@@ -23,8 +23,9 @@ export function regionGraph({ selected = "", onPick, height = 320 } = {}) {
   const W = 900, H = height;
   const xs = [...pos.values()].map((p) => p.x), ys = [...pos.values()].map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const sx = (x) => 90 + ((x - minX) / Math.max(1e-6, maxX - minX || 1)) * (W - 180);
-  const sy = (y) => 40 + ((y - minY) / Math.max(1e-6, maxY - minY || 1)) * (H - 80);
+  // A single region (or a column of them) sits in the middle, not at an edge.
+  const sx = (x) => (maxX - minX < 1 ? W / 2 : 90 + ((x - minX) / (maxX - minX)) * (W - 180));
+  const sy = (y) => (maxY - minY < 1 ? H / 2 : 40 + ((y - minY) / (maxY - minY)) * (H - 80));
   const subOf = (r) => { const n = M.places(r.id).length; return `${n} place${n === 1 ? "" : "s"}${r.base ? " · " + r.pack : ""}${r.value.underground ? " · underground" : ""}`; };
   const boxW = (r) => Math.max(96, String(r.value.name || r.id).length * 7.6 + 26, subOf(r).length * 6.2 + 22);
   const at = untangle(regions.map((r) => ({ id: r.id, w: boxW(r), x: sx(pos.get(r.id).x), y: sy(pos.get(r.id).y) })), W, H);

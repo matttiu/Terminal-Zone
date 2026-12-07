@@ -61,6 +61,7 @@ export async function openPack(pack) {
   S.base = project.base;
   S.history = [];
   S.future = [];
+  S.check = { state: "busy", result: null, seq: (S.check?.seq || 0) + 1 }; // the last pack's result no longer applies
   cache = snapshot();
   localStorage.setItem("tz-pack", pack);
   emit("pack");
