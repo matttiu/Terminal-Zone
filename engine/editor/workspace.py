@@ -223,17 +223,94 @@ class Workspace:
 
     # --- checking and saving --------------------------------------------------
 
-    def check(self, pack: str, rel: str, data: Any) -> dict:
-        """Load the pack (and the packs built on it) as if ``data`` were saved."""
-        path = self.file_path(pack, rel)
-        original = _read(path)
-        text = jsontext.update(original, data)
-        result = self._check_texts(pack, {(pack, rel): text})
-        result["changed"] = text != original
+    def project(self, pack: str) -> dict:
+        """The whole pack at once: every file of it, and (read-only) every file
+        of the packs it builds on, so the page can show what a mod inherits."""
+        files = []
+        for entry in self.files(pack):
+            opened = self.read(pack, entry["path"])
+            files.append({key: opened[key] for key in ("path", "section", "data", "digest", "error")})
+        base = []
+        for name in self.chain(pack)[:-1]:
+            pack_dir = self._locate(name)
+            for entry in self._files_in(pack_dir):
+                data = _load_json(pack_dir / entry["path"])
+                if data is not None:
+                    base.append({"pack": name, "path": entry["path"], "section": entry["section"], "data": data})
+        info = next((p for p in self.packs() if p["id"] == pack), {})
+        return {"pack": pack, "files": files, "base": base, "chain": self.chain(pack), "info": info}
+
+    def _texts(self, pack: str, changes: dict[str, Any], digests: dict[str, str] | None,
+               deleted: list[str] = ()) -> tuple[dict, dict]:
+        """New text for each changed file, and what each held before (None if new).
+
+        With ``digests`` (a save), a file that changed on disk since the page
+        read it is refused, and so is a "new" file that already exists.
+        """
+        texts: dict[tuple[str, str], str] = {}
+        originals: dict[tuple[str, str], str | None] = {}
+        for rel, data in changes.items():
+            path = self.file_path(pack, rel)
+            if path.exists():
+                original = self._guard(pack, rel, digests.get(rel, "")) if digests is not None else _read(path)
+                if digests is not None and rel not in digests:
+                    raise WorkspaceError(f"{pack}/{rel} already exists on disk; reload to see it")
+                text = jsontext.update(original, data)
+            else:
+                original, text = None, jsontext.format_new(data)
+            texts[(pack, rel)], originals[(pack, rel)] = text, original
+        for rel in deleted:
+            path = self.file_path(pack, rel)
+            if path.exists():
+                originals[(pack, rel)] = self._guard(pack, rel, digests.get(rel, "")) if digests is not None else _read(path)
+        return texts, originals
+
+    def check_many(self, pack: str, changes: dict[str, Any], deleted: list[str] = ()) -> dict:
+        """Load the pack (and the packs built on it) as if ``changes`` were saved."""
+        texts, originals = self._texts(pack, changes, None, deleted)
+        result = self._check_texts(pack, texts, {(pack, rel) for rel in deleted})
+        result["changed"] = sorted(rel for (_, rel), text in texts.items() if text != originals[(pack, rel)])
         return result
 
-    def _check_texts(self, pack: str, texts: dict[tuple[str, str], str]) -> dict:
-        """Load ``pack`` and its dependents with ``texts`` ({(pack, rel): text}) in place."""
+    def save_many(self, pack: str, changes: dict[str, Any], digests: dict[str, str],
+                  force: bool = False, deleted: list[str] = ()) -> dict:
+        """Write every changed file together if the pack loads (or ``force``).
+
+        Each replaced file is backed up first; a file that changed on disk
+        since the page read it stops the whole save.
+        """
+        texts, originals = self._texts(pack, changes, digests, deleted)
+        result = self._check_texts(pack, texts, {(pack, rel) for rel in deleted})
+        if not result["ok"] and not force:
+            result["saved"] = False
+            return result
+        written = {}
+        for (name, rel), text in texts.items():
+            original = originals[(name, rel)]
+            if text != original:
+                if original is not None:
+                    self._backup(name, rel, original)
+                _write(self.file_path(name, rel), text)
+            written[rel] = _digest(text)
+        for rel in deleted:
+            original = originals.get((pack, rel))
+            if original is not None:
+                self._backup(pack, rel, original)
+                self.file_path(pack, rel).unlink()
+        result.update(saved=True, digests=written, deleted=list(deleted),
+                      changed=sorted(rel for (_, rel), t in texts.items() if t != originals[(pack, rel)]))
+        return result
+
+    def check(self, pack: str, rel: str, data: Any) -> dict:
+        """Load the pack (and the packs built on it) as if ``data`` were saved."""
+        result = self.check_many(pack, {rel: data})
+        result["changed"] = bool(result["changed"])
+        return result
+
+    def _check_texts(self, pack: str, texts: dict[tuple[str, str], str],
+                     removed: set[tuple[str, str]] = frozenset()) -> dict:
+        """Load ``pack`` and its dependents with ``texts`` ({(pack, rel): text}) in place
+        and the ``removed`` files gone."""
         affected = [pack] + self.dependents(pack)
         with tempfile.TemporaryDirectory(prefix="tz-editor-") as temp:
             # Same folder name, so error messages read exactly like --validate's.
@@ -241,6 +318,8 @@ class Workspace:
             shutil.copytree(self.root, copy, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
             for (name, rel), text in texts.items():
                 _write(copy / name / rel, text)
+            for name, rel in removed:
+                (copy / name / rel).unlink(missing_ok=True)
             for name in affected:
                 try:
                     content = loader.load(copy / name, root=copy)
@@ -266,16 +345,9 @@ class Workspace:
 
     def save(self, pack: str, rel: str, data: Any, digest: str, force: bool = False) -> dict:
         """Write ``data`` back if it loads (or ``force``) and nobody else changed the file."""
-        original = self._guard(pack, rel, digest)
-        text = jsontext.update(original, data)
-        result = self._check_texts(pack, {(pack, rel): text})
-        if not result["ok"] and not force:
-            result["saved"] = False
-            return result
-        if text != original:
-            self._backup(pack, rel, original)
-            _write(self.file_path(pack, rel), text)
-        result.update(saved=True, changed=text != original, digest=_digest(text))
+        result = self.save_many(pack, {rel: data}, {rel: digest}, force)
+        if result.get("saved"):
+            result.update(changed=bool(result["changed"]), digest=result["digests"][rel])
         return result
 
     # --- backups --------------------------------------------------------------
@@ -355,11 +427,19 @@ class Workspace:
 
     def rename(self, pack: str, rel: str, data: Any, digest: str, collection: str,
                old: str, new: str, scope: str = "") -> dict:
+        """Rename with one open file's unsaved data; see :meth:`rename_many`."""
+        result = self.rename_many(pack, {rel: data}, {rel: digest}, collection, old, new, scope)
+        if result.get("saved"):
+            result.update(data=result["data"].get(rel, data), digest=result["digests"].get(rel, digest))
+        return result
+
+    def rename_many(self, pack: str, changes: dict[str, Any], digests: dict[str, str], collection: str,
+                    old: str, new: str, scope: str = "") -> dict:
         """Rename an id and every reference to it, as one checked save.
 
         Covers the pack and every pack built on it, since they refer to its
-        ids too. ``data`` is the open file as the page has it, unsaved changes
-        included; it is saved along with the other files.
+        ids too. ``changes`` are the page's unsaved files ({rel: data}); they
+        are renamed and saved along with the rest.
         """
         if collection not in refs.RENAMEABLE:
             raise WorkspaceError(f"{collection} can't be renamed")
@@ -368,26 +448,32 @@ class Workspace:
             raise WorkspaceError("an id uses only a-z, 0-9 and _")
         ids = self.ids(pack)
         taken = ids["locations"].get(scope.lower(), []) if collection == "locations" else ids.get(collection, [])
-        if new in taken:
+        if new in taken or any(_defines(data, collection, new, scope) for data in changes.values()):
             raise WorkspaceError(f"'{new}' is already used; pick another id")
-        open_text = self._guard(pack, rel, digest)
         texts: dict[tuple[str, str], str] = {}
-        originals: dict[tuple[str, str], str] = {}
+        originals: dict[tuple[str, str], str | None] = {}
+        renamed: dict[str, Any] = {}
         count = 0
-        renamed_data = data
+        own = {e["path"]: e["section"] for e in self.files(pack)}
+        for rel in changes:
+            own.setdefault(rel, _section_guess(rel, changes[rel]))
         for name in [pack] + self.dependents(pack):
-            for entry in self.files(name):
-                key = (name, entry["path"])
-                is_open = key == (pack, rel)
-                path = self.file_path(name, entry["path"])
-                original = open_text if is_open else _read(path)
-                current = data if is_open else _load_json(path)
+            sections = own if name == pack else {e["path"]: e["section"] for e in self.files(name)}
+            for file_rel, section in sections.items():
+                key = (name, file_rel)
+                path = self.file_path(name, file_rel)
+                if name == pack and file_rel in changes:
+                    original = self._guard(pack, file_rel, digests.get(file_rel, "")) if path.exists() else None
+                    current = json.loads(json.dumps(changes[file_rel]))
+                else:
+                    original = _read(path)
+                    current = _load_json(path)
                 if current is None:
                     continue
-                count += refs.rename(entry["section"], current, collection, old, new, scope)
-                text = jsontext.update(original, current)
-                if is_open:
-                    renamed_data = current
+                count += refs.rename(section, current, collection, old, new, scope)
+                text = jsontext.update(original, current) if original is not None else jsontext.format_new(current)
+                if name == pack:
+                    renamed[file_rel] = current
                 if text != original:
                     texts[key], originals[key] = text, original
         if not count:
@@ -396,12 +482,16 @@ class Workspace:
         if not result["ok"]:
             result.update(saved=False)
             return result
+        written = {}
         for (name, file_rel), text in texts.items():
-            self._backup(name, file_rel, originals[(name, file_rel)])
+            if originals[(name, file_rel)] is not None:
+                self._backup(name, file_rel, originals[(name, file_rel)])
             _write(self.file_path(name, file_rel), text)
-        final = texts.get((pack, rel), open_text)
+            if name == pack:
+                written[file_rel] = _digest(text)
         result.update(
-            saved=True, count=count, data=renamed_data, digest=_digest(final),
+            saved=True, count=count, digests=written,
+            data={rel: renamed[rel] for rel in changes if rel in renamed},
             files=[f"{name}/{file_rel}" for name, file_rel in sorted(texts)],
         )
         return result
@@ -537,6 +627,28 @@ class Workspace:
             shutil.rmtree(self.root / folder, ignore_errors=True)
             raise WorkspaceError(str(error)) from error
         return folder
+
+
+def _section_guess(rel: str, data: Any) -> str:
+    """The section of a file the page made but hasn't saved yet."""
+    if rel.startswith("maps/"):
+        return "maps"
+    stem = rel.removesuffix(".json")
+    return stem if stem in loader.SECTIONS else "other"
+
+
+def _defines(data: Any, collection: str, ident: str, scope: str) -> bool:
+    """Whether unsaved ``data`` already defines ``ident`` (so a rename would clash)."""
+    if not isinstance(data, dict):
+        return False
+    if collection == "locations":
+        return _norm_id(data) == scope.lower() and any(
+            isinstance(e, dict) and str(e.get("id", "")).lower() == ident for e in data.get("locations", []) or []
+        )
+    for section in refs.DEFINES:
+        if ident in _defined_here(section, data, collection):
+            return True
+    return False
 
 
 def _norm_id(data: Any) -> str:

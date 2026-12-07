@@ -3,7 +3,7 @@
 An id is defined in one place (an item's ``"id"``, a loot table's key, a
 location in a map) and referred to from many: loot entries, loadouts, jobs,
 map links, borders, the manifest's start. Both directions use the field rules
-in :mod:`.hints`, so "what refers to the revolver?" and "rename the revolver
+in :mod:`.catalog`, so "what refers to the revolver?" and "rename the revolver
 everywhere" agree with the dropdowns the forms show.
 
 Locations are only unique within their map, so a location is always named
@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Any, Iterator
 
 # DEFINES: where each collection's ids are defined, section -> {key: collection}.
-from .hints import DEFINES, FILE_REFS, KEY_REFS, REFS
+from .catalog import DEFINES, FILE_REFS, KEY_REFS, REFS
 
 # Collections whose ids can be renamed (free-form tags and categories can't).
 RENAMEABLE = {"items", "jobs", "factions", "templates", "roles", "name_generators", "loot", "dialogues", "maps", "locations"}
@@ -164,7 +164,7 @@ def describe(data: Any, path: list) -> str:
 
 
 def entry_of(data: Any, path: list) -> dict | None:
-    """Which entry of the editor's list a path falls in (mirrors editor.js groups)."""
+    """Which entry of the editor's list a path falls in (the editor groups entries the same way)."""
     if not path or not isinstance(data, dict):
         return None
     group = path[0]

@@ -381,8 +381,11 @@ def _call(srv, route, body=None, token=True, host=None):
 def test_page_carries_the_token(server):
     status, page = _call(server, "", token=False)
     assert status == 200 and server.token in page
-    status, script = _call(server, "static/editor.js", token=False)
-    assert status == 200 and "TOKEN" in script
+    status, script = _call(server, "static/js/core/api.js", token=False)
+    assert status == 200 and "X-TZ-Token" in script
+    request = urllib.request.Request(server.url + "static/js/app.js")
+    with urllib.request.urlopen(request, timeout=30) as response:
+        assert "javascript" in response.headers["Content-Type"]
 
 
 def test_api_needs_the_token_and_a_local_host(server):
@@ -400,7 +403,7 @@ def test_api_needs_the_token_and_a_local_host(server):
 def test_api_round_trip(server, root):
     _, body = _call(server, "api/state")
     state = json.loads(body)
-    assert state["defaultPack"] == "hollow" and state["hints"]["enums"]["kind"]
+    assert state["defaultPack"] == "hollow" and state["catalog"]["kinds"]["job"]
     _, body = _call(server, "api/file?pack=hollow&path=items.json")
     opened = json.loads(body)
     opened["data"]["items"][1]["value"] = 777
