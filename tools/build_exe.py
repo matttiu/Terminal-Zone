@@ -67,11 +67,11 @@ PLAY
   folder, so you can replace this folder with a newer version safely.
 
 EDIT
-  Double-click "Content Editor.bat". The editor opens in your browser: forms
-  for every item, character, job and dialogue, a map you can drag places
-  around on, and a Play tab that runs your changes on the spot. To change
-  The Hollow without touching it, use "+ New pack" to make a mod. Every
-  save is checked first, and the old file is backed up to
+  Double-click "Content Editor.bat". The editor opens in your browser: build
+  a world or a mod with "New world...", edit every part of it with explained
+  forms, maps, dialogue and story graphs, and watch it run in the Play tab.
+  To change The Hollow without touching it, make a mod. Every save is
+  checked first, and the old file is backed up to
   %USERPROFILE%\\.terminal_zone\\editor_backups. Close the black window to
   stop the editor.
 

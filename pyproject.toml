@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "terminal-zone"
-version = "2.1.0"
+version = "2.2.0"
 description = "A terminal survival sim whose whole world is JSON: scavenge, fight and choose a side in a quarantined valley."
 readme = "readme.md"
 license = {text = "GPL-3.0-or-later (engine); CC-BY-NC-SA-4.0 (content/)"}

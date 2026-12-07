@@ -54,7 +54,9 @@ methods.
 
 **`engine/editor/`** — `--editor`, the browser content editor. Standard
 library only; it edits the JSON and leans on `content/loader.py` to check every
-change. See the [editor guide](editor.md#how-it-works).
+change. Its field list, `editor/catalog.py`, must know every field the loader
+reads (`tests/test_catalog.py` fails otherwise): when you add a content field,
+add it there too. See the [editor guide](editor.md#how-it-works).
 
 **Top-level modules:** `save.py` (save files), `settings.py` (player
 preferences), `scaffold.py` (`--new-pack`), `paths.py` (finds `content/` from a
@@ -404,7 +406,9 @@ python main.py --simulate 500 --seed 1                     # A-Life is stable
 | `test_product.py` | Difficulty, hints, settings, `--new-pack`, saves. |
 | `test_playtest.py` | Regressions from real playtests: paging, help, saves, quest markers, fights. |
 | `test_monkey.py` | A short monkey run in the suite. |
-| `test_editor.py` | The content editor: format-preserving writes, checks, saves and backups, rename and references, mods, the web API and live runs. |
+| `test_editor.py` | The content editor: format-preserving writes, checks, saves and backups, rename and references, mods, the wizard, the web API and live runs. |
+| `test_catalog.py` | The editor's field list matches the loader's key lists and rule dataclasses. |
+| `test_schemas.py` | Every shipped pack file fits its exported JSON Schema and uses only fields the editor knows. |
 
 **The tools.** All three take `--pack <folder under content/>` (default
 `hollow`) and a `--seed`.

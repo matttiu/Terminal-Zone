@@ -31,8 +31,12 @@ and field, layering mods on other packs, and recipes. Back to the
 > `python main.py`. The `content` folder sits next to the exe.
 
 > **Prefer forms to JSON?** `python main.py --editor` opens the
-> [content editor](editor.md) in your browser. It edits the same files, so
+> [content editor](editor.md) in your browser: every part of a world by what it
+> is, forms that explain each field, a wizard that starts a new world or mod,
+> and a Play tab that shows the simulation running. It edits the same files, so
 > everything in this guide still applies: the forms just fill in the JSON.
+> Editing by hand? `python main.py --export-schemas schemas` gives your code
+> editor autocomplete and help for every file ([how](editor.md#editing-json-by-hand)).
 
 ```bash
 python main.py --new-pack content/my_mod
@@ -168,13 +172,15 @@ engine/                     THE RULES: knows how, never what
     engine.py               the tick
 
   editor/                   --editor: the browser content editor (see docs/editor.md)
+    catalog.py              every field the engine reads: forms, help, refs, schemas
     workspace.py            packs, files, checks, saves, backups, renames
     jsontext.py             writes edits back without reformatting the file
-    hints.py                which fields name ids or take fixed values
     refs.py                 finds and renames every reference to an id
-    live.py                 a real game drawn to HTML for the Play tab
+    newworld.py             the new world wizard
+    live.py                 a real game drawn to HTML, plus a snapshot of its world
+    schemas.py              JSON Schema files (--export-schemas)
     server.py               the 127.0.0.1 web server and its JSON API
-    static/                 the page: HTML, CSS, JavaScript
+    static/                 the page: HTML, CSS, JavaScript modules
 
   ui/                       presentation only
     session.py              title menu, new game, load, death
@@ -1294,8 +1300,9 @@ python main.py --content content/dark_valley
 `content/core` (small, most systems off) to `content/mine`, change
 `manifest.json`'s `id` and `name`, and edit. **Starting a mod:** use
 `--new-pack`, or make a folder with a manifest declaring `"requires": ["hollow"]`
-and add only your files. In the [content editor](editor.md#mods-changing-a-pack-without-touching-it),
-**+ New pack** does the same, and **Copy from…** copies an entry to override.
+and add only your files. In the [content editor](editor.md#mods-changing-a-world-without-touching-it),
+**✦ New world…** makes either kind, and **Override** on any entry of the base
+world copies it into your mod to change.
 
 **Saves and mods.** A save contains the whole world, so changing a pack never
 breaks an existing save; the change shows up in new games. Saves are listed

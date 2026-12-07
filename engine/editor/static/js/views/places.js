@@ -230,7 +230,7 @@ function mapCanvas(host, region, selectedId) {
       if (layer === "loot" && (l.resources || l.artifact_cap)) node.append(svg("rect", { class: "node-heat", width: NW, height: NH, rx: 6, fill: `rgba(224,173,46,${Math.min(0.4, Number(l.resources || 0) * 0.06 + Number(l.artifact_cap || 0) * 0.1)})` }));
       const name = String(l.map_label || l.name || l.id || "?");
       node.append(svg("text", { x: 11, y: 18, class: "nname" }, name.length > 18 ? name.slice(0, 17) + "…" : name));
-      const icons = [isStart ? "★" : "", l.shelter ? "⌂" : "", Number(l.radiation) > 0 ? "☢" : "", Number(l.anomaly_risk) >= 0.1 ? "✦" : "", placedTemplates(l).some((t) => t.value.trade) ? "⚖" : "", (l.entities || []).length ? `☺${(l.entities || []).length}` : "", l.truce ? "☮" : "", l.restricted ? "⛔" : ""].filter(Boolean).join(" ");
+      const icons = [isStart ? "★" : "", l.shelter ? "⌂" : "", Number(l.radiation) > 0 ? "☢" : "", Number(l.anomaly_risk) >= 0.1 ? "✦" : "", placedTemplates(l).some((t) => t.value.trade) ? "⚖" : "", (l.entities || []).length ? `☺${(l.entities || []).length}` : "", l.truce ? "☮" : "", l.restricted ? "⛔" : "", l.stash ? "▣" : ""].filter(Boolean).join(" ");
       node.append(svg("text", { x: 11, y: 33, class: "nicons" }, icons || String(l.id)));
       node.append(svg("title", {}, `${l.name || l.id} (${l.id})${l.owner ? "\nowner: " + l.owner : ""}${l.description ? "\n" + l.description : ""}`));
       if (!ro) node.append(svg("circle", { class: "handle", cx: NW, cy: NH / 2, r: 6, "data-handle": i }, svg("title", {}, "Drag to another place to join or unjoin them")));
@@ -264,7 +264,7 @@ function mapCanvas(host, region, selectedId) {
     if (layer === "owner") {
       const owners = [...new Set(locs().map((l) => lower(l.owner)).filter(Boolean))];
       legend.replaceChildren(...owners.map((o) => { const f = M.find("factions", o); return el("span", { class: "legend-item" }, el("span", { class: "swatch", style: { background: S.catalog.colors[f?.value.color] || "#888" } }), M.label(f) || o); }),
-        el("span", { class: "legend-item dim" }, "★ start ⌂ shelter ☢ radiation ✦ anomalies ⚖ trader ☺ characters ⇢ border"));
+        el("span", { class: "legend-item dim" }, "★ start ⌂ shelter ☢ radiation ✦ anomalies ⚖ trader ▣ stash ☺ characters ⇢ border"));
     } else if (layer === "danger") legend.replaceChildren(el("span", { class: "legend-item" }, "Brighter green = more radiation and anomaly risk"));
     else legend.replaceChildren(el("span", { class: "legend-item" }, "Brighter amber = more finds and relics"));
   }

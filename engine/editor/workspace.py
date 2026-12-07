@@ -502,7 +502,7 @@ class Workspace:
         """Entries the packs this one builds on define for ``section``.
 
         A mod overrides one by defining an entry with the same id, so these are
-        what "Copy from ..." offers. Later packs in the chain win, as in the loader.
+        what the editor shows greyed with an Override button. Later packs in the chain win, as in the loader.
         """
         found: dict[tuple, dict] = {}
         for name in self.chain(pack)[:-1]:

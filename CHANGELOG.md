@@ -1,7 +1,40 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
+- **Content editor 2: build a world without writing JSON.** The editor is
+  rebuilt around the parts of a world instead of its files: regions and
+  places, people and creatures, factions, items, loot, dialogue, story and
+  jobs, the radio and the rules, each with two lines on how the engine uses
+  it and a Guide of short articles behind it. Every field explains itself,
+  and an empty one shows the default the engine will use.
+  - **New world wizard:** a mod of an existing world or a new standalone one,
+    with factions, a first region, the player start and optionally a starter
+    trader, checked and ready to play in a minute.
+  - **The whole pack is open at once.** Undo and redo across everything, and
+    **Save all** checks and saves every changed file in one step. Hand
+    formatting and line endings survive, and each file is backed up as before.
+  - **Graphs and tables:** a map you link by dragging, a region graph, each
+    conversation as a graph with an in-game preview, the storyline as a graph
+    (drag to add a requirement), a faction relations grid, item tables you
+    edit in place, loot odds with a test roll.
+  - **Mods:** the base world's entries appear greyed; **Override** copies one
+    into your mod and **Use hollow's** goes back. Base packs are never written.
+  - **A health checklist** on the World view (no shelter, no trader, a place
+    nobody can reach, a job nobody offers, ...), each item linking to the fix.
+  - **Ctrl+K** jumps to anything.
+  - **Play shows the heart beating:** beside the terminal, a pulse line that
+    beats every turn, spikes on fights and flatlines on deaths; a live map of
+    any region with every character moving on it; an inspector for any
+    character or place; the world feed, radio included; population by faction.
+    Let the world run by itself, skip 10 or 100 turns, heal, give items, spawn
+    characters, teleport.
+  - **Radio pages** for `comms.json`: chatter by kind with faction voices and
+    replies, signs, ambience and notes.
+  See [docs/editor.md](docs/editor.md).
+- **`--export-schemas DIR`** writes JSON Schema files for every kind of pack
+  file, built from the editor's field list, plus a VS Code snippet: autocomplete,
+  help on hover and typo warnings when editing JSON by hand.
 - **The PDA is a radio.** Stalkers talk on it in their own faction's voice:
   small talk, warnings about nearby gangs, fights, deaths, finds, restocks and
   storms, and they answer each other. The lines come from the real simulation
