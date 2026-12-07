@@ -154,7 +154,7 @@ function chatterCard(kind, info, cur, voice) {
   };
   showPreview();
   const area = (value, onChange, placeholder) => el("textarea", {
-    class: "rumour-lines", rows: Math.max(2, value.length + 1), placeholder, readonly: inherited,
+    class: "rumour-lines", rows: Math.min(12, Math.max(2, value.length + 1)), placeholder, readonly: inherited,
     oninput: (e) => onChange(parseLines(e.target.value).map(textToLine)),
   }, value.map(lineToText).join("\n"));
   const linesBox = area(lines, (next) => { curLines = next; save(curLines, curReplies); showPreview(); }, "One line per row. [runner] for faction-only lines.");
@@ -209,7 +209,7 @@ function linesCard(blockKey, k, help, holders, cur) {
   const inherited = cur?.base;
   const pv = el("div", { class: "rumour-preview" }, lines.slice(0, 2).map((l) => el("p", { class: "dg-quote" }, fill(l))));
   const area = el("textarea", {
-    class: "rumour-lines", rows: Math.max(2, lines.length + 1), placeholder: "One line per row", readonly: inherited,
+    class: "rumour-lines", rows: Math.min(12, Math.max(2, lines.length + 1)), placeholder: "One line per row", readonly: inherited,
     oninput: (e) => {
       const next = parseLines(e.target.value);
       write(blockKey, k, next.length ? next : undefined, `${blockKey === "traces" ? "Signs" : "Ambience"}: ${k}`);

@@ -597,3 +597,14 @@ def test_live_world_through_the_api(server):
     assert world["turn"] == 3
     _, body = _call(server, "api/live/npc?uid=" + str(world["npcs"][0]["uid"]))
     assert json.loads(body)["uid"] == world["npcs"][0]["uid"]
+
+
+def test_live_feed_carries_the_radio_when_the_engine_has_one(root):
+    pytest.importorskip("engine.model.comms")
+    live = LiveManager(root)
+    live.start(root / "hollow", seed=3)
+    live.debug("skip", {"turns": 200})
+    radio = [e for e in live.world()["events"] if e["category"] == "radio"]
+    assert radio and all(e["text"] for e in radio)
+    turns = [e["turn"] for e in live.world()["events"]]
+    assert turns == sorted(turns)

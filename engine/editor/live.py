@@ -30,6 +30,7 @@ WIDTH, HEIGHT = 120, 40
 _BLOCKED = {"save", "load", "quit", "exit", "q"}
 MAX_SKIP = 500      # turns one "skip" may advance
 FEED = 160          # events sent with each snapshot
+RADIO = 40          # radio lines sent with it, when the engine has a radio
 
 
 class LiveRun:
@@ -146,7 +147,7 @@ class LiveRun:
             "map": e.map_id or "", "place": e.location_id or "",
         } for e in events]
         inbox = getattr(getattr(self.game.engine, "comms", None), "inbox", None) or []
-        for m in inbox[-FEED:]:
+        for m in inbox[-RADIO:]:  # the radio is sparse: keep its last lines even when events are busy
             text = getattr(m, "text", "")
             sender = getattr(m, "sender", "")
             out.append({
@@ -154,8 +155,8 @@ class LiveRun:
                 "text": f"{sender}: {text}" if sender else text,
                 "map": getattr(m, "map_id", None) or "", "place": "",
             })
-        out.sort(key=lambda e: e["turn"])
-        return out[-FEED:]
+        out.sort(key=lambda e: e["turn"])  # stable: within a turn, events keep their order
+        return out
 
     def _npc_brief(self, npc) -> dict:
         engine = self.game.engine
