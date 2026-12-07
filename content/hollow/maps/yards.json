@@ -194,6 +194,7 @@
     },
     {
       "id": "bazaar",
+      "stash": true,
       "truce": true,
       "pos": [
         1,

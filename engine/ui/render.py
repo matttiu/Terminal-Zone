@@ -83,6 +83,8 @@ class Renderer:
             parts.append(p.friendly("SHELTER"))
         if getattr(location, "truce", False):
             parts.append(p.friendly("NEUTRAL GROUND"))
+        if getattr(location, "stash", False):
+            parts.append(p.friendly("STASH"))
         if location.radiation > 0 and self._seen(location, player):
             parts.append(p.hostile("RADIATION"))
         if location.is_gateway:
@@ -152,8 +154,15 @@ class Renderer:
                 threat = engine.hostiles_near(destination)
                 if threat:
                     tags = join(tags, p.hostile(f"{self.glyphs.hostile}{threat} hostile"), sep="  ")
+            extras = []
+            if not crossing and engine.comms.distress_at(destination) is not None:
+                extras.append(Text(f"{self.glyphs.sos} SOS", style="bold yellow"))
+            if not crossing and engine.stories.stash_at(destination) is not None:
+                extras.append(Text(f"{self.glyphs.cache} stash", style="yellow"))
             if marker is not None:
-                tags = join(tags, marker, sep="  ") if tags else marker
+                extras.append(marker)
+            for extra in extras:
+                tags = join(tags, extra, sep="  ") if tags else extra
             table.add_row(p.faint(str(index)), name, tags)
         if exits:
             parts.append(table)
@@ -175,12 +184,28 @@ class Renderer:
         if location.corpses:
             parts.append(Text(""))
             names = ", ".join(
-                f"{i}. {corpse.name} ({len(corpse.items)})" for i, corpse in enumerate(location.corpses, 1)
+                f"{i}. {corpse.name} ({len(corpse.items)}{', cash' if corpse.cash else ''})"
+                for i, corpse in enumerate(location.corpses, 1)
             )
             parts.append(join(p.warning("BODIES  "), names))
         if location.ground_items:
             names = ", ".join(item.label() for item in location.ground_items)
             parts.append(join(p.faint("GROUND  "), names))
+
+        call = engine.comms.distress_at(location)
+        if call is not None:
+            parts.append(Text(""))
+            parts.append(Text(f"{self.glyphs.sos} {call.npc.display_name} called for help here. "
+                              "Deal with whoever is after them.", style="bold yellow"))
+        if engine.stories.stash_at(location) is not None:
+            parts.append(Text(""))
+            parts.append(Text(f"{self.glyphs.cache} A note you found marks a stash here. 'scavenge' to dig it up.",
+                              style="yellow"))
+        signs = engine.stories.signs(engine, location)
+        if signs:
+            parts.append(Text(""))
+            for line in signs:
+                parts.append(join(p.faint("» " if not self.unicode else "› "), Text(line, style="italic grey66")))
 
         hazards = []
         if location.radiation > 0:
@@ -207,6 +232,7 @@ class Renderer:
         needed = 2 + description + 2 + len(exits) + 2 + max(1, len(present)) + 3
         if location.corpses or location.ground_items:
             needed += 2
+        needed += 2  # room for a sign or two left by what happened here
         return needed + extra <= height
 
     def _art_fits(self, location: Location, exits, present, width: int, height: int) -> bool:
@@ -264,7 +290,7 @@ class Renderer:
             gun = p.faint("unarmed")
 
         load = player.inventory.load_ratio
-        load_style = "red" if load > 0.9 else "yellow" if load > 0.7 else "white"
+        load_style = "bold red" if load > 1.0 else "red" if load > 0.9 else "yellow" if load > 0.7 else "white"
         survival = self.content.balance.survival
         flags = []
         if player.bleeding:
@@ -279,6 +305,14 @@ class Renderer:
                 flags.append(("EXHAUSTED", "bold red"))
             elif player.fatigue >= survival.exhausted_at * 0.6:
                 flags.append(("tired", "yellow"))
+        if player.inventory.overloaded:
+            flags.append(("OVERLOADED", "bold red"))
+        comms = getattr(engine, "comms", None)
+        if comms is not None:
+            if comms.open_distress():
+                flags.append((f"{self.glyphs.sos}SOS", "bold black on yellow"))
+            if comms.unread:
+                flags.append((f"PDA {comms.unread}", "bold green"))
         if player.in_cover:
             flags.append(("in cover", "cyan"))
         if player.aiming:
@@ -316,10 +350,18 @@ class Renderer:
         guidance = engine.jobs.guidance(engine)
         target = guidance.map_target if guidance is not None else None
 
+        sos = {id(call.npc.location) for call in engine.comms.open_distress() if call.npc.location is not None}
+
         def markers(location: Location) -> str:
             marks = ""
             if location is target:
                 marks += g.objective
+            if id(location) in sos:
+                marks += g.sos
+            if engine.stories.stash_at(location) is not None:
+                marks += g.cache
+            if getattr(location, "stash", False) and player.has_visited(location):
+                marks += g.stash
             close = location is player.location or location.id in player.location.neighbors
             if close and engine.hostiles_near(location):
                 marks += g.hostile
@@ -343,7 +385,9 @@ class Renderer:
         guidance = engine.jobs.guidance(engine)
         if guidance is not None and guidance.map_target.map_id == zone.id:
             known = set(known) | {guidance.map_target.id}
-        return known
+        extra = {s.location_id for s in engine.stories.open_stashes() if s.map_id == zone.id}
+        extra |= {c.npc.location_id for c in engine.comms.open_distress() if c.npc.map_id == zone.id}
+        return set(known) | extra if extra else known
 
     def minimap(self, zone: ZoneMap, player: Player, engine, width: int, height: int) -> Text:
         known = self._known(zone, player, engine)
@@ -371,6 +415,9 @@ class Renderer:
             p.warning(f"{g.anomaly} anomalies"), "  ",
             p.info(f"{g.border} border"), "  ",
             (f"{g.objective} job", "bold yellow"), "  ",
+            (f"{g.sos} sos", "bold yellow"), "  ",
+            (f"{g.cache} hidden stash", "yellow"), "  ",
+            p.friendly(f"{g.stash} your stash"), "  ",
             p.faint("grey = not yet visited"),
         )
         explored = sum(1 for loc in zone if player.has_visited(loc))
@@ -402,15 +449,18 @@ class Renderer:
                 flag = p.friendly(f"worn ({item.definition.armor.slot})")
             elif item in belt:
                 flag = p.friendly("on belt")
+            elif item.id in player.junk_ids:
+                flag = Text("junk", style="dim red")
             table.add_row(
-                str(index), Text(item.label(), style="bold" if flag.plain else ""), flag,
+                str(index), Text(item.label(), style="bold" if flag.plain and flag.plain != "junk" else ""), flag,
                 self.item_stats(item), f"{item.weight:.1f}", str(item.value),
             )
+        load = f"{player.inventory.total_weight:.1f} / {player.inventory.capacity:.0f} kg"
         header = join(
             ("INVENTORY", "bold"), "   ",
-            p.faint(f"{player.inventory.total_weight:.1f} / {player.inventory.capacity:.0f} kg"),
+            p.hostile(load + "  OVERLOADED: every move takes twice as long") if player.inventory.overloaded else p.faint(load),
         )
-        hint = p.faint("use / equip / wear / drop / examine <# or name>")
+        hint = p.faint("use / equip / wear / drop / examine <# or name>   junk <item> marks things to sell or leave behind")
         return Group(header, Text(""), table, Text(""), hint)
 
     def item_stats(self, item: Item) -> Text:
@@ -550,7 +600,225 @@ class Renderer:
             return Group(head, Text(""), p.faint("Static. Nothing on this frequency."))
         return Group(head, Text(""), body)
 
-    def trade(self, trader: Npc, player: Player, width: int = 100, buy_price=None) -> RenderableType:
+    # --- the PDA ---
+    PDA_TABS = ("comms", "log", "contacts", "sos", "notes")
+
+    def pda_tabs(self, engine, active: str) -> Text:
+        comms = engine.comms
+        calls = len(comms.open_distress())
+        labels = {
+            "comms": f"comms{f' ({comms.unread})' if comms.unread and active != 'comms' else ''}",
+            "log": "log",
+            "contacts": f"contacts ({len(comms.contacts)})",
+            "sos": f"sos ({calls})" if calls else "sos",
+            "notes": f"notes ({len(engine.stories.notes)})" if engine.stories.notes else "notes",
+        }
+        out = join(("PDA", "bold black on green"), "  ")
+        for tab in self.PDA_TABS:
+            style = "reverse bold" if tab == active else ("bold yellow" if tab == "sos" and calls else "dim")
+            out.append(f" {labels[tab]} ", style=style)
+            out.append(" ")
+        return out
+
+    def message_row(self, message) -> tuple[Text, Text, Text, Text]:
+        """(time, flag, who, what) for one radio message."""
+        from ..sim import comms as comms_module
+
+        p = self.palette
+        stamp = p.faint(message.clock or f"T{message.turn}")
+        if message.flag == comms_module.NOTICE:
+            return stamp, Text(""), Text("PDA", style="bold green"), Text(message.text, style="green")
+        who = Text(_short(message.sender, 26), style=f"bold {self.palette.faction_style(message.faction)}")
+        text = Text(message.text)
+        flag = Text("")
+        if message.flag == comms_module.SOS:
+            flag = Text("SOS", style="bold black on yellow")
+            text.stylize("bold yellow")
+        elif message.flag == comms_module.DIRECT:
+            flag = Text("to you", style="bold cyan")
+            text.stylize("cyan")
+        elif message.flag == comms_module.INTERCEPTED:
+            flag = Text("overheard", style="dim red")
+            text.stylize("dim")
+        return stamp, flag, who, text
+
+    def message_line(self, message) -> Text:
+        """One message as a log line."""
+        _stamp, flag, who, text = self.message_row(message)
+        mark = "▸ " if self.unicode else "> "
+        parts = [(mark, "green")] + ([flag, " "] if flag.plain else []) + [who, ": ", text]
+        return join(*parts)
+
+    def pda_screen(self, engine, tab: str, lines: int, width: int = 100) -> RenderableType:
+        p = self.palette
+        head = self.pda_tabs(engine, tab)
+        if tab == "log":
+            events = engine.player_feed(lines)
+            body = self.pda(events, engine.player)
+            return Group(head, Text(""), body)
+        if tab == "contacts":
+            return Group(head, Text(""), self.contacts(engine))
+        if tab == "sos":
+            return Group(head, Text(""), self.distress_calls(engine))
+        if tab == "notes":
+            return Group(head, Text(""), self.notes(engine))
+
+        messages = engine.comms.heard(lines)
+        if not messages:
+            quiet = (
+                "Static. Nobody on this frequency yet." if engine.content.comms.has_chatter
+                else "This world's radio is silent. 'pda log' shows the signals your PDA picks up."
+            )
+            return Group(head, Text(""), p.faint(quiet), Text(""), p.faint(self._pda_hint()))
+        table = Table.grid(padding=(0, 1))
+        table.add_column(no_wrap=True)
+        table.add_column(no_wrap=True)
+        table.add_column(no_wrap=True, max_width=max(12, width // 3))
+        table.add_column()
+        for message in messages:
+            table.add_row(*self.message_row(message))
+        return Group(head, Text(""), table, Text(""), p.faint(self._pda_hint()))
+
+    def _pda_hint(self) -> str:
+        return f"pda log{self.dot}pda contacts{self.dot}pda sos{self.dot}pda notes{self.dot}pda 40 for more"
+
+    def contacts(self, engine) -> RenderableType:
+        p = self.palette
+        contacts = list(engine.comms.contacts.values())
+        if not contacts:
+            return p.faint("No contacts yet. Talk to people: anyone you've spoken to can reach you anywhere, "
+                           "and you'll hear if something happens to them.")
+        table = Table(box=None, padding=(0, 1), header_style="dim", show_edge=False)
+        table.add_column("name")
+        table.add_column("faction")
+        table.add_column("status")
+        table.add_column("where")
+        order = {"alive": 0, "gone": 1, "dead": 2}
+        rows = sorted(((c, *c.status(engine)) for c in contacts), key=lambda r: (order[r[1]], r[0].name))
+        for contact, state, where in rows:
+            style = {"alive": "green", "gone": "grey50", "dead": "red"}[state]
+            table.add_row(
+                Text(contact.name, style="bold" if state == "alive" else "grey50"),
+                p.faction(contact.faction), Text(state, style=style), Text(where, style="" if state == "alive" else "dim"),
+            )
+        return Group(table, Text(""), p.faint("People you talk to are added here."))
+
+    def distress_calls(self, engine) -> RenderableType:
+        p = self.palette
+        calls = engine.comms.open_distress()
+        currency = self.economy.currency_name
+        if not calls:
+            return p.faint("No calls for help right now. When somebody friendly on your map is losing a fight, "
+                           f"they may ask: get to them and they pay. The {self.glyphs.sos} on the map shows where.")
+        table = Table(box=None, padding=(0, 1), header_style="dim", show_edge=False)
+        for column in ("who", "where", "moves", "against", "pays", "time left"):
+            table.add_column(column)
+        player = engine.player
+        for call in calls:
+            npc = call.npc
+            route = self.content.route(player.location, npc.location) if npc.location else None
+            moves = str(len(route) - 1) if route else "?"
+            word, color = condition(npc.health, npc.max_health)
+            table.add_row(
+                join((npc.display_name, "bold yellow"), " ", Text(word, style=color)),
+                Text(npc.location.name if npc.location else "?"), Text(moves),
+                p.hostile(call.enemy), Text(f"{call.reward} {currency}", style="yellow"),
+                Text(f"{max(0, call.expires - engine.turn)} turns"),
+            )
+        return Group(table, Text(""), p.faint(
+            f"Get to them before they die or the call runs out. {self.glyphs.sos} marks them on the map and in the exits."))
+
+    def notes(self, engine) -> RenderableType:
+        p = self.palette
+        notes = engine.stories.notes
+        if not notes:
+            return p.faint("Nothing read yet. The dead sometimes carry notes, and some of them say where things are hidden.")
+        parts: list[RenderableType] = []
+        for note in reversed(notes):
+            parts.append(join((note.title, "bold"), "  ", p.faint(note.clock)))
+            parts.append(Text(note.text, style="italic"))
+            if note.stash is not None:
+                zone = self.content.maps.get(note.stash.map_id)
+                node = zone.get(note.stash.location_id) if zone else None
+                where = f"{zone.name} › {node.name}" if node else "?"
+                state = p.faint("dug up") if note.stash.found else p.warning(
+                    f"{self.glyphs.cache} stash at {where}: 'scavenge' there to dig it up")
+                parts.append(state)
+            parts.append(Text(""))
+        return Group(*parts)
+
+    # --- stash and leftovers ---
+    def stash(self, engine, location, width: int = 100) -> RenderableType:
+        p = self.palette
+        player = engine.player
+        box = engine.stashes.at(location)
+        cap = self.content.balance.world.stash_capacity
+        weight = engine.stashes.weight(location)
+        held = f"{weight:.1f}" + (f" / {cap:.0f} kg" if cap > 0 else " kg")
+        head = join(("STASH", "bold"), "  ", (location.name, "bold cyan"), p.faint(f"   holds {held}"),
+                    p.faint(f"   you carry {player.inventory.total_weight:.1f} / {player.inventory.capacity:.0f} kg"))
+        left = Table(box=None, padding=(0, 1), header_style="dim")
+        left.add_column("#", justify="right", style="dim")
+        left.add_column("in the stash")
+        left.add_column("kg", justify="right", style="dim")
+        for index, batch in enumerate(group_items(box), start=1):
+            first = batch[0]
+            qty = sum(item.count for item in batch)
+            label = first.name + (f" x{qty}" if qty > 1 else "")
+            left.add_row(str(index), label, f"{sum(i.weight for i in batch):.1f}")
+        right = self._carried_table(player, "you carry")
+        if width >= 84:
+            grid = Table.grid(padding=(0, 4))
+            grid.add_row(left, right)
+        else:
+            grid = Group(left, Text(""), right)
+        parts: list[RenderableType] = [head, Text(""), grid]
+        others = engine.stashes.elsewhere(self.content, location)
+        if others:
+            parts += [Text(""), p.faint("ELSEWHERE  " + ", ".join(f"{where} ({count})" for where, count in others))]
+        parts += [Text(""), p.faint(
+            f"store <# or name> [n]{self.dot}store junk{self.dot}store all{self.dot}retrieve <#> [n]{self.dot}retrieve all")]
+        return Group(*parts)
+
+    def _carried_table(self, player, title: str) -> Table:
+        p = self.palette
+        table = Table(box=None, padding=(0, 1), header_style="dim")
+        table.add_column("#", justify="right", style="dim")
+        table.add_column(title)
+        table.add_column("kg", justify="right", style="dim")
+        junk = player.junk_ids
+        for index, batch in enumerate(group_items(player.inventory), start=1):
+            first = batch[0]
+            qty = sum(item.count for item in batch)
+            label = Text(first.name + (f" x{qty}" if qty > 1 else ""))
+            if first.id in junk:
+                label.append(" junk", style="dim red")
+            table.add_row(str(index), label, f"{sum(i.weight for i in batch):.1f}")
+        return table
+
+    def leftovers(self, engine, entries) -> RenderableType:
+        """What's still lying here after looting, numbered for 'take'."""
+        p = self.palette
+        player = engine.player
+        currency = self.economy.currency_name
+        head = join(("LEFT HERE", "bold"), p.faint(
+            f"   you carry {player.inventory.total_weight:.1f} / {player.inventory.capacity:.0f} kg"))
+        table = Table(box=None, padding=(0, 1), header_style="dim")
+        table.add_column("#", justify="right", style="dim")
+        table.add_column("item")
+        table.add_column("on")
+        table.add_column("kg", justify="right")
+        table.add_column(currency, justify="right")
+        for index, (source, item) in enumerate(entries, start=1):
+            junk = item.id in player.junk_ids
+            table.add_row(
+                str(index), Text(item.label(), style="dim" if junk else ""), p.faint(source),
+                f"{item.weight:.1f}", str(item.value),
+            )
+        hint = p.faint(f"take <#> [n]{self.dot}junk <item> marks what 'loot' should skip{self.dot}drop or 'sell junk' to make room")
+        return Group(head, Text(""), table, Text(""), hint)
+
+    def trade(self, trader: Npc, player: Player, width: int = 100, buy_price=None, sell_price=None) -> RenderableType:
         buy_price = buy_price or self.economy.buy_price
         p = self.palette
         currency = self.economy.currency_name
@@ -575,12 +843,17 @@ class Renderer:
         mine.add_column("you have")
         mine.add_column("offer", justify="right")
         mine.add_column("qty", justify="right", style="dim")
+        junk = player.junk_ids
         for index, batch in enumerate(group_items(player.inventory), start=1):
             first = batch[0]
-            price = self.economy.sell_price(first.definition.value)
+            price = sell_price(trader, first) if sell_price else self.economy.sell_price(first.definition.value)
             qty = sum(item.count for item in batch)
-            style = "" if trader.money >= price else "dim"
-            mine.add_row(str(index), Text(first.name, style=style), Text(f"{price}", style=style), str(qty))
+            style = "" if trader.money >= price and price > 0 else "dim"
+            name = Text(first.name, style=style)
+            if first.id in junk:
+                name.append(" junk", style="dim red")
+            offer = Text(f"{price}", style=style) if price > 0 else Text("won't buy", style="dim")
+            mine.add_row(str(index), name, offer, str(qty))
 
         for table in (stock, mine):
             table.columns[1].no_wrap = True
@@ -590,8 +863,27 @@ class Renderer:
             grid.add_row(stock, mine)
         else:
             grid = Group(stock, Text(""), mine)
-        hint = p.faint(f"buy <# or name> [qty]{self.dot}sell <# or name> [qty]{self.dot}leave")
-        return Group(head, Text(""), grid, Text(""), hint)
+        hint = p.faint(f"buy <# or name> [qty]{self.dot}sell <# or name> [qty]{self.dot}sell junk{self.dot}leave")
+        parts: list[RenderableType] = [head]
+        profile = trader.template.trade
+        rates = dict(profile.buys) if profile is not None else {}
+        if rates:
+            keen = [key for key, rate in rates.items() if rate > 1.0]
+            cool = [key for key, rate in rates.items() if 0 < rate < 1.0]
+            never = [key for key, rate in rates.items() if rate <= 0]
+            notes = []
+            if keen:
+                notes.append(p.friendly("pays well for " + ", ".join(self._buy_label(k) for k in keen)))
+            if cool:
+                notes.append(p.faint("pays little for " + ", ".join(self._buy_label(k) for k in cool)))
+            if never:
+                notes.append(p.faint("won't touch " + ", ".join(self._buy_label(k) for k in never)))
+            parts.append(join(*notes, sep=self.dot))
+        return Group(*parts, Text(""), grid, Text(""), hint)
+
+    def _buy_label(self, key: str) -> str:
+        item = self.content.items.get(key)
+        return item.name if item is not None else key
 
     def conversation(self, conversation) -> RenderableType:
         p = self.palette

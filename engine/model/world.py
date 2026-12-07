@@ -19,7 +19,7 @@ LOCATION_KEYS = (
     "id", "name", "description", "owner", "shelter", "restricted",
     "radiation", "anomaly_risk", "resources", "loot_table", "tags",
     "links", "transition", "entities", "pos", "map_label", "art",
-    "cover", "artifact_table", "artifact_cap", "truce",
+    "cover", "artifact_table", "artifact_cap", "truce", "stash",
 )
 MAP_KEYS = ("id", "name", "description", "population", "ambient_spawns", "locations", "underground")
 
@@ -69,7 +69,7 @@ class Location:
         "radiation", "anomaly_risk", "loot_table", "tags", "transition",
         "spawns", "neighbors", "max_resources", "resources", "corpses",
         "ground_items", "pos", "map_label", "art",
-        "cover", "artifact_table", "artifact_cap", "artifacts", "underground", "truce",
+        "cover", "artifact_table", "artifact_cap", "artifacts", "underground", "truce", "stash",
     )
 
     def __init__(
@@ -95,6 +95,7 @@ class Location:
         artifact_table: str | None = None,
         artifact_cap: int = 0,
         truce: bool = False,
+        stash: bool = False,
     ) -> None:
         self.id = location_id
         self.name = name
@@ -122,6 +123,8 @@ class Location:
         self.artifacts: list = []
         # Neutral ground: nobody starts a fight here, the player included.
         self.truce = truce
+        # The player can leave things here and find them again (store/retrieve).
+        self.stash = stash
         # Set from the map: nothing on the surface (storms) reaches down here.
         self.underground = False
 
@@ -408,6 +411,7 @@ def parse_map(raw: Mapping, path: str) -> ZoneMap:
             artifact_table=s.get_id(entry, "artifact_table", where, None),
             artifact_cap=s.get_int(entry, "artifact_cap", where, 0),
             truce=s.get_bool(entry, "truce", where, False),
+            stash=s.get_bool(entry, "stash", where, False),
         )
         zone.add(location)
 

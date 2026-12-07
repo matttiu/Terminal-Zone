@@ -46,6 +46,10 @@ class GameCompleter(Completer):
             return [item.name for item in game.engine.traders_at(player.location)[0].stock]
         if kind == "corpse":
             return [corpse.name for corpse in player.location.corpses]
+        if kind == "ground":
+            return [item.name for corpse in player.location.corpses for item in corpse.items] + [
+                item.name for item in player.location.ground_items
+            ]
         if kind == "command":
             return [name for c in game.commands for name in c.names[:1]]
         return []

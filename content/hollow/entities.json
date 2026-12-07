@@ -573,6 +573,11 @@
           }
         ],
         "purse": 1200,
+        "buys": {
+          "food": 1.2,
+          "medical": 1.1,
+          "relic": 0.8
+        },
         "restock_turns": 50,
         "max_stock": 16
       }
@@ -626,6 +631,11 @@
           }
         ],
         "purse": 2500,
+        "buys": {
+          "weapon": 1.2,
+          "salvage": 1.25,
+          "ammo": 1.1
+        },
         "restock_turns": 50,
         "max_stock": 18
       }
@@ -683,6 +693,11 @@
           }
         ],
         "purse": 4000,
+        "buys": {
+          "relic": 1.15,
+          "tool": 1.2,
+          "armor": 1.1
+        },
         "restock_turns": 45,
         "max_stock": 20
       }
@@ -724,6 +739,12 @@
           }
         ],
         "purse": 3500,
+        "buys": {
+          "corps_tags": 1.6,
+          "weapon": 1.1,
+          "relic": 0,
+          "choir_token": 0
+        },
         "restock_turns": 60,
         "max_stock": 14
       }
@@ -796,6 +817,12 @@
           "filter_mask"
         ],
         "purse": 6000,
+        "buys": {
+          "relic": 1.4,
+          "tool": 1.3,
+          "salvage": 1.2,
+          "food": 0.5
+        },
         "restock_turns": 60,
         "max_stock": 12
       }
@@ -838,6 +865,12 @@
           "relic_thrum"
         ],
         "purse": 2000,
+        "buys": {
+          "relic": 1.25,
+          "choir_token": 1.5,
+          "weapon": 0.6,
+          "corps_tags": 0
+        },
         "restock_turns": 70,
         "max_stock": 10
       }
@@ -902,6 +935,11 @@
           "relic_coldstone"
         ],
         "purse": 700,
+        "buys": {
+          "hound_pelt": 1.6,
+          "food": 1.3,
+          "relic": 0.9
+        },
         "restock_turns": 80,
         "max_stock": 8
       }

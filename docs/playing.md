@@ -250,7 +250,7 @@ Names work too and can be partial: `go potato`, `fire rook`, `use dressing`.
 | `map` | `m` | The whole map of this region, with a legend. |
 | `examine <thing>` | `x` | A person here (health, weapon, armour, attitude) or one of your items (full stats). |
 | `status` | `st` | Health, radiation, protection, hunger, fatigue, rank, renown, difficulty, and how every faction regards you. |
-| `pda [n]` | `log` | Recent news your PDA has picked up; `pda 40` shows more. |
+| `pda [tab]` | `log` | Your PDA: `pda` (radio), `pda log` (news), `pda contacts`, `pda sos` (calls for help), `pda notes`. `pda quiet` stops radio lines appearing in the log; `pda loud` brings them back. |
 | `bolt` | `b` | Throw a bolt to see whether this place has anomalies. Free. |
 
 ### Moving
@@ -260,7 +260,9 @@ Names work too and can be partial: `go potato`, `fire rook`, `use dressing`.
 | `go <exit>` | `g`, `move` | Walk to a connected place: `go 2`, `go bus depot`, or `go` plus a region name to cross a border. You can also use the shorter name printed on the map. |
 | `wait [turns]` | `z` | Let time pass, up to 20 turns. A long wait stops early if trouble arrives. |
 | `scavenge` | `s`, `search` | Search this place. Each place has limited supplies that slowly come back, and you get a few tries per visit. Searching is also how you dig up a stash for a job. |
-| `loot [# or all]` | | Strip a body, or `loot all` for every body and anything on the ground. |
+| `loot [# or all]` | | Strip a body, or `loot all` for every body and anything on the ground. Takes cash, then the most useful things first (story items, your ammo, medicine, food, relics, then whatever is worth most per kilo), stops when your pack is full, and leaves junk behind. |
+| `take [#]` | `pick` | What's still lying here after looting, numbered; `take 3` picks one. This can overload you. |
+| `junk [item]` | | Mark a kind of item as junk: `loot` leaves it, and `sell junk`, `drop junk` and `store junk` deal with all of it at once. Again to unmark. |
 | `sleep [hours]` | `rest` | Sleep in a shelter (default 6 hours, maximum 12). Recovers fatigue and some health. You wake up early if something attacks or a storm starts. |
 
 ### Fighting
@@ -290,9 +292,12 @@ Names work too and can be partial: `go potato`, `fire rook`, `use dressing`.
 | Command | Short | What it does |
 | --- | --- | --- |
 | `talk [person]` | `t` | Start a conversation. Answer with the option numbers; `0` ends it. |
-| `trade` | | Open a trader's shelf next to your pack. |
+| `trade` | | Open a trader's shelf next to your pack, with what this trader pays for each of your things. |
 | `buy <item> [n]` | | Buy, using the numbers on the trade screen: `buy 3`, `buy 2 20` for twenty of item 2. |
-| `sell <item> [n]` | | Sell, the same way. |
+| `sell <item> [n]` | | Sell, the same way. `sell junk` sells everything marked as junk. |
+| `stash` | | At a camp with a stash box, see what you've left there and in your other stashes. |
+| `store <item> [n]` | `deposit` | Put things in this camp's stash: `store 3`, `store junk`, `store all` (keeps what you're using). Free. |
+| `retrieve <item> [n]` | `withdraw` | Take things back out; `retrieve all`. Free. |
 | `leave` | `0` while trading | Close the trade screen. |
 
 ### Jobs
@@ -456,6 +461,22 @@ than they pay. **They have limited money**, refilled over time, and their
 shelves restock from what the world actually sells them. Trading is refused in
 the middle of a fight.
 
+**Each trader wants different things.** The trade screen shows what they pay
+well for, what they pay little for and what they won't touch, and every item
+in your pack shows this trader's offer. Relics fetch far more from a
+researcher than from a camp cook; some traders refuse goods from the wrong
+side altogether. A full shelf doesn't stop a sale: traders ship surplus out
+with the next convoy.
+
+**Stashes.** Camps and safe houses marked `STASH` (`▣` on the map) have a box
+for you. `store` and `retrieve` take no time. `stash` also lists what you've
+left in your other stashes, so you know where your spare armour is.
+
+**Carrying too much.** You can load up to about a third past your capacity,
+but only on purpose (`take` or `retrieve <item>`): `loot` stops at full.
+Overloaded, every move takes an extra turn and tires you, which matters a lot
+when you're running from something. The status bar says `OVERLOADED`.
+
 ---
 
 ## 12. Jobs, rank and reputation
@@ -503,9 +524,32 @@ regard you. Attacking someone of a faction makes it (and its allies) hostile.
 
 ## 13. The PDA and rumours
 
-Your PDA picks up what's happening around you: firefights within earshot (about
-two places away), deaths, the arrival of storms, and faction news. `pda` shows
-it.
+Your PDA is a radio. Stalkers talk on it: small talk, warnings about who's
+camped where, reports of fights and deaths, the odd joke, answers to each
+other. A couple of lines a turn appear in your log (`pda quiet` turns that off;
+they're still on the PDA). The status bar shows `PDA n` for unread messages.
+
+- **Who you hear.** Friendly and neutral people on your map. People you've
+  talked to become **contacts** and you hear them anywhere; `pda contacts`
+  shows whether each is alive and where. Hostile factions you only overhear
+  when they're close, marked *overheard*: that's how you learn a gang is
+  next door.
+- **Calls for help.** When someone friendly on your map is losing a fight,
+  they may call for help (`✚` on the map, `✚SOS` in the status bar,
+  `pda sos` for the list). Get there while they're alive, make sure the fight
+  is over, and they pay what they offered, plus goodwill with their faction
+  and a new contact. Waiting and sleeping stop when a new call comes in.
+- **The news.** `pda log` is the old PDA: firefights within earshot (about
+  two places away), deaths, storms and faction news.
+- **Notes.** Bodies, and now and then a scavenged corner, can hold something
+  written down: a last entry, a dead drop, a letter. Some mark a hidden stash
+  on your map (`✉`); `scavenge` there to dig it up. `pda notes` keeps all of
+  them.
+
+**Places remember.** Walk into a place and you may see what happened there:
+fresh brass from a firefight and whose it was, a grave with a name scratched on
+a board, a blood trail heading for the next place, boot prints. These are real
+events from the simulation, and they fade with time.
 
 It's all real. If it says a runner died at the Bus Depot, that person existed,
 and his body (and gear) is lying there. Ask people "heard anything?" and they

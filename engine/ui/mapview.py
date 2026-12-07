@@ -49,6 +49,9 @@ class Glyphs:
     open_box: str
     close_box: str
     objective: str = "◆"
+    sos: str = "✚"       # somebody calling for help
+    cache: str = "✉"     # a stash a note told you about
+    stash: str = "▣"     # your own stash box
 
 
 UNICODE = Glyphs(
@@ -58,7 +61,7 @@ UNICODE = Glyphs(
 ASCII = Glyphs(
     lines=_ASCII_LINES, player="@", hostile="!", trader="$", radiation="R",
     anomaly="~", shelter="^", border=">", unknown="?", open_box="[", close_box="]",
-    objective="*",
+    objective="*", sos="+", cache="%", stash="#",
 )
 
 

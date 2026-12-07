@@ -31,6 +31,8 @@ class WorldRules:
     night_spawn_multiplier: float = 1.0
     # Chance per turn an artifact regrows in a node below its artifact_cap.
     artifact_regen_chance: float = 0.0
+    # Kilograms one personal stash (a location with "stash": true) holds; 0 = no limit.
+    stash_capacity: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,10 @@ class SurvivalRules:
     bleed_clot_chance: float = 0.1
     # Artifact belt: how many artifacts with passive effects can be worn.
     belt_slots: int = 0
+    # How far past their carry capacity the player may load up, as a fraction
+    # (0.25 = 25% more). Over capacity, every move takes an extra turn.
+    overload_allowance: float = 0.0
+    overload_fatigue: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -107,6 +113,10 @@ class CombatRules:
     night_accuracy_penalty: float = 0.0
     # Renown the player earns per hostile killed (see progression ranks).
     renown_per_kill: int = 1
+    # Cash in a dead person's pockets on top of what they had earned, and the
+    # chance each piece of armour they wore is still worth taking off them.
+    corpse_cash: tuple[int, int] = (0, 0)
+    corpse_armor_survival: float = 1.0
     reinforcement: ReinforcementRules = field(default_factory=ReinforcementRules)
 
 
@@ -115,6 +125,9 @@ class EconomyRules:
     buy_multiplier: float = 1.0
     sell_multiplier: float = 1.0
     currency_name: str = "RU"
+    # The share of a trader's purse NPCs leave alone when they sell, so a
+    # trader still has cash for the player after the locals have been in.
+    trader_reserve: float = 0.0
 
     def buy_price(self, value: int) -> int:
         return max(1, int(round(value * self.buy_multiplier)))
@@ -144,6 +157,38 @@ class PdaRules:
     # How many moves away the player can hear a firefight. Deaths and world news
     # reach the PDA map-wide; gunfire does not. -1 hears the whole map.
     hearing_radius: int = 2
+
+
+@dataclass(frozen=True)
+class CommsRules:
+    """How chatty the radio is. Silent unless the pack has comms.json lines."""
+
+    # Chance per turn somebody on the player's map says something idle.
+    ambient_chance: float = 0.05
+    # Chance somebody comments on a death, a storm, a fight or a find.
+    react_chance: float = 0.6
+    # Chance somebody answers a message, a turn or two later.
+    reply_chance: float = 0.4
+    # The same kind of message from the same map waits this long to repeat.
+    cooldown_turns: int = 6
+    # At most this many messages a turn (notices to the player always get through).
+    max_per_turn: int = 2
+    # How many new messages are shown in the log each turn; the rest wait in the PDA.
+    notify_lines: int = 2
+    max_history: int = 150
+    # Hostile factions talk on their own channel; you overhear it this close.
+    intercept_radius: int = 2
+    # A friendly person losing a fight on your map may call for help.
+    distress_chance: float = 0.35
+    distress_turns: int = 24
+    distress_reward: tuple[int, int] = (60, 180)
+    distress_goodwill: int = 2
+    max_distress: int = 2
+    # A dead person sometimes carries a note or PDA (comms.json notes).
+    note_chance: float = 0.15
+    scavenge_note_chance: float = 0.04
+    # Chance a place says something about itself when you walk in (ambience).
+    ambience_chance: float = 0.3
 
 
 @dataclass(frozen=True)
@@ -226,6 +271,7 @@ class Balance:
     economy: EconomyRules = field(default_factory=EconomyRules)
     population: PopulationRules = field(default_factory=PopulationRules)
     pda: PdaRules = field(default_factory=PdaRules)
+    comms: CommsRules = CommsRules()
     ui: UiRules = field(default_factory=UiRules)
     storms: StormRules = field(default_factory=StormRules)
     progression: ProgressionRules = field(default_factory=ProgressionRules)
@@ -267,6 +313,7 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         night_end_hour=s.get_number(world_block, "night_end_hour", world_path, 5.0),
         night_spawn_multiplier=s.get_number(world_block, "night_spawn_multiplier", world_path, 1.0),
         artifact_regen_chance=s.get_number(world_block, "artifact_regen_chance", world_path, 0.0),
+        stash_capacity=s.get_number(world_block, "stash_capacity", world_path, 0.0),
     )
 
     survival_block = s.get_dict(raw, "survival", path)
@@ -294,6 +341,8 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         bleed_damage=s.get_int(survival_block, "bleed_damage", survival_path, 1),
         bleed_clot_chance=s.get_number(survival_block, "bleed_clot_chance", survival_path, 0.1),
         belt_slots=s.get_int(survival_block, "belt_slots", survival_path, 0),
+        overload_allowance=max(0.0, s.get_number(survival_block, "overload_allowance", survival_path, 0.0)),
+        overload_fatigue=s.get_number(survival_block, "overload_fatigue", survival_path, 0.0),
     )
 
     combat_block = s.get_dict(raw, "combat", path)
@@ -322,6 +371,8 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         wounded_accuracy_penalty=s.get_number(combat_block, "wounded_accuracy_penalty", combat_path, 0.0),
         night_accuracy_penalty=s.get_number(combat_block, "night_accuracy_penalty", combat_path, 0.0),
         renown_per_kill=s.get_int(combat_block, "renown_per_kill", combat_path, 1),
+        corpse_cash=s.get_range(combat_block, "corpse_cash", combat_path, (0, 0)),
+        corpse_armor_survival=s.get_number(combat_block, "corpse_armor_survival", combat_path, 1.0),
         reinforcement=ReinforcementRules(
             enabled=s.get_bool(reinforcement_block, "enabled", reinforcement_path, False),
             on_death_of_factions=tuple(
@@ -338,6 +389,7 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         buy_multiplier=s.get_number(economy_block, "buy_multiplier", economy_path, 1.0),
         sell_multiplier=s.get_number(economy_block, "sell_multiplier", economy_path, 1.0),
         currency_name=s.get_str(economy_block, "currency_name", economy_path, "RU"),
+        trader_reserve=s.get_number(economy_block, "trader_reserve", economy_path, 0.0),
     )
 
     population_block = s.get_dict(raw, "population", path)
@@ -360,6 +412,27 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         log_spawns=s.get_bool(pda_block, "log_spawns", pda_path, False),
         hearing_radius=s.get_int(pda_block, "hearing_radius", pda_path, 2),
     )
+
+    comms_block = s.get_dict(raw, "comms", path)
+    comms_path = s.sub(path, "comms")
+    defaults = CommsRules()
+    comms = CommsRules(**{
+        name: (
+            s.get_range(comms_block, name, comms_path, value) if isinstance(value, tuple)
+            else s.get_int(comms_block, name, comms_path, value) if isinstance(value, int)
+            else s.get_number(comms_block, name, comms_path, value)
+        )
+        for name, value in vars(defaults).items()
+    })
+    unknown = s.unknown_keys(comms_block, list(vars(defaults)), comms_path)
+    if unknown:
+        from ..errors import ContentError
+
+        raise ContentError(
+            "unrecognised field(s): " + ", ".join(unknown)
+            + "; supported fields are: " + ", ".join(vars(defaults)),
+            comms_path,
+        )
 
     ui_block = s.get_dict(raw, "ui", path)
     ui_path = s.sub(path, "ui")
@@ -423,6 +496,7 @@ def parse_balance(raw: Mapping, path: str) -> Balance:
         economy=economy,
         population=population,
         pda=pda,
+        comms=comms,
         ui=ui,
         difficulties=tuple(difficulties) or (NORMAL,),
     )
