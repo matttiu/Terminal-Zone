@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 - **Content editor:** `python main.py --editor` (or **Content Editor.bat** in
   the Windows build) opens a browser page for editing packs with forms: id
