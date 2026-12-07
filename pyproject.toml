@@ -33,6 +33,8 @@ include = ["engine*", "content*"]
 
 [tool.setuptools.package-data]
 content = ["**/*.json", "LICENSE.txt"]
+# The editor's web page (--editor).
+"engine.editor" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

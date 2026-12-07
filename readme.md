@@ -69,6 +69,7 @@ out, if you're careful.
 | **[The Hollow: world guide](docs/hollow.md)** | The setting, factions, regions, people, the story (spoilers folded away), and tables of every item and creature. |
 | **[Quests and story reference](docs/quests.md)** | Every story and side job, all dialogue choices, the three endings and rumours, word for word, with notes on loose ends. Full spoilers. |
 | **[Modding guide](docs/modding.md)** | Your first mod in five minutes, then every content file and field, layering, recipes and troubleshooting. |
+| **[Content editor](docs/editor.md)** | Editing packs in your browser: forms, a draggable map, and a Play tab that runs your changes. |
 | **[Engine guide](docs/engine.md)** | How the code works, how to add features, and how to test them. |
 | **[Changelog](CHANGELOG.md)** | What changed in each version. |
 
@@ -110,10 +111,16 @@ Python.
 python main.py --new-pack content/my_mod     # a small working mod to start from
 python main.py --content content/my_mod      # play it
 python main.py --content content/my_mod --validate
+python main.py --editor                      # edit packs in your browser
 ```
 
 The validator names the file and field of every mistake. Mods layer on top of
 other packs without editing them.
+
+Rather not edit JSON by hand? The editor opens in your browser, with forms for
+every file, a map you can drag places around on, and a Play tab that runs your
+changes on the spot. Every save is checked by the game's own loader first,
+and backed up. See [the editor guide](docs/editor.md).
 
 **[The modding guide](docs/modding.md)** documents every file and field, with
 recipes.
