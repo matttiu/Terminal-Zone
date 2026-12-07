@@ -31,12 +31,21 @@ Field types:
 """
 from __future__ import annotations
 
+import dataclasses
+
+from ..content.loader import SECTIONS as LOADER_SECTIONS
+from ..model import balance as _balance
 from ..model.dialogue import DIALOGUE_ACTIONS, OPTION_KEYS
 from ..model.items import EFFECT_OPS
 from ..model.jobs import JOB_KEYS, JOB_KINDS
 from ..model.roles import ROLE_KEYS, WEIGHT_CONTEXTS
-from ..model.templates import TEMPLATE_KEYS
+from ..model.templates import TEMPLATE_KEYS, TradeProfile
 from ..model.world import LOCATION_KEYS, MAP_KEYS
+
+try:  # the radio (comms.json) arrived with the living-zone engine
+    from ..model import comms as _comms
+except ImportError:  # an engine without it: the editor simply doesn't offer it
+    _comms = None
 
 COLORS = [
     "white", "grey50", "red", "bright_red", "green", "bright_green", "yellow",
@@ -263,7 +272,8 @@ MANIFEST = {
     ],
 }
 
-SECTIONS = ["balance", "factions", "items", "loot", "entities", "dialogue", "jobs", "maps"]
+# Every section the loader reads, so a new one shows up here by itself.
+SECTIONS = list(LOADER_SECTIONS)
 FILES = {
     "label": "Files",
     "fields": [f(name, "lines", name.title(), f"Files (or patterns like maps/*.json) for {name}.")
@@ -740,6 +750,149 @@ DIFFICULTY = {"label": "Difficulty", "help": "A preset the player picks at a new
     f("prices", "number", "Prices ×", "", default=1.0, min=0, step=0.05),
     f("rewards", "number", "Job money ×", "", default=1.0, min=0, step=0.05),
 ]}
+# ------------------------------------------------------ newer engine features
+# Fields added to the engine after the catalog above was written. Each one is
+# offered only when the engine actually reads it, so the editor works with
+# both older and newer engines and lights up as soon as a feature lands.
+
+def _engine_has(cls, name: str) -> bool:
+    return name in {fld.name for fld in dataclasses.fields(cls)}
+
+
+def _add(kind: dict, cls, *specs: dict, before: str | None = None) -> None:
+    """Add the specs the engine knows to ``kind``, before field ``before`` if given."""
+    fields = kind["fields"]
+    for spec in specs:
+        if not _engine_has(cls, spec["key"]) or any(x["key"] == spec["key"] for x in fields):
+            continue
+        at = next((i for i, x in enumerate(fields) if x["key"] == before), len(fields))
+        fields.insert(at, spec)
+
+
+if "stash" in LOCATION_KEYS and not any(x["key"] == "stash" for x in LOCATION["fields"]):
+    LOCATION["fields"].insert(
+        next(i for i, x in enumerate(LOCATION["fields"]) if x["key"] == "radiation"),
+        f("stash", "bool", "Stash box", "The player can store things here and take them back later "
+          "(store / retrieve, no turn spent). Its size is the World rules' stash capacity. "
+          "Put one in camps and safe houses.", default=False, group="Control"))
+
+_add(TRADE_PROFILE, TradeProfile,
+     f("buys", "keyed", "Pays extra for", "What this trader pays more or less for, as a multiplier on "
+       "the sell price: relic 1.4 pays 40% more, food 0.5 half, 0 won't buy it at all. Keys are item "
+       "ids or categories; an item beats its category.", key_ref="goods", value="number", default={}))
+_add(WORLD_RULES, _balance.WorldRules,
+     f("stash_capacity", "number", "Stash capacity (kg)", "What each stash box holds. 0 = no limit.",
+       default=0.0, min=0, step=5))
+_add(SURVIVAL_RULES, _balance.SurvivalRules,
+     f("overload_allowance", "percent", "Overload allowance", "How far past their carry capacity the "
+       "player may load up. Over capacity, every move takes an extra turn.", default=0.0),
+     f("overload_fatigue", "number", "Overload fatigue", "Extra fatigue per move while overloaded.",
+       default=0.0, min=0, step=0.5))
+_add(COMBAT_RULES, _balance.CombatRules,
+     f("corpse_cash", "range", "Cash on bodies", "Money in a dead person's pockets on top of what they "
+       "earned.", default=[0, 0]),
+     f("corpse_armor_survival", "percent", "Armour survives", "Chance each piece a dead person wore is "
+       "still worth taking.", default=1.0),
+     before="reinforcement")
+_add(ECONOMY_RULES, _balance.EconomyRules,
+     f("trader_reserve", "percent", "Trader keeps back", "Share of a trader's purse NPCs leave alone when "
+       "they sell, so there is still cash for the player.", default=0.0))
+
+# The radio: chatter, the signs places keep, ambience and notes (comms.json).
+CHATTER_HELP = {
+    "ambient": ("Idle talk on the open channel, now and then.", []),
+    "ambient_night": ("Idle talk after dark (falls back to ambient).", []),
+    "warning": ("A friend warns about the biggest hostile crowd around.", ["enemy", "faction", "place", "count"]),
+    "firefight": ("Someone calls in a fight.", ["place", "enemy"]),
+    "death_ally": ("One of their own is down.", ["name", "short", "place", "killer"]),
+    "death_enemy": ("They killed someone.", ["name", "short", "place", "victim_faction"]),
+    "beast_kill": ("They put down a creature.", ["kind", "place"]),
+    "find": ("A lucky find while scavenging.", ["item", "place"]),
+    "restock": ("A trader announces a delivery.", ["place"]),
+    "storm_warning": ("The storm is coming.", []),
+    "storm_start": ("The storm hits.", []),
+    "storm_end": ("The storm has passed.", []),
+    "sos": ("A friendly person on the player's map is losing a fight: a call for help.", ["place", "enemy", "reward"]),
+    "sos_thanks": ("The player came in time.", ["place", "reward"]),
+    "sos_lost": ("Nobody came in time.", ["name", "short", "place"]),
+    "player_kill": ("The player killed one of the speaker's enemies.", ["name", "short", "place"]),
+    "player_murder": ("The player killed one of the speaker's friends.", ["name", "short", "place"]),
+    "player_region": ("The player turned up in a new region.", ["map"]),
+    "player_rank": ("The player's name is going round.", ["rank"]),
+}
+CHATTER_COMMON = ["player", "me", "here", "map", "faction", "currency"]
+TRACE_HELP = {
+    "firefight": ("Signs of a gunfight.", ["factions", "ago"]),
+    "grave": ("A person died here and was buried or picked up.", ["name", "short", "ago"]),
+    "carcass": ("A creature died here.", ["kind", "ago"]),
+    "blood": ("Somebody wounded fled.", ["toward", "ago"]),
+    "tracks": ("People passed through.", ["faction", "toward", "count", "ago"]),
+}
+NOTE_SOURCE_HELP = {"any": "On bodies or while scavenging.", "corpse": "On bodies.", "scavenge": "While scavenging."}
+
+if _comms is not None:
+    COMMS_LINE = {"label": "Line", "help": "A line, optionally only said by some factions.", "fields": [
+        f("text", "text", "Text", "What is said. {placeholders} are filled in.", required=True),
+        f("factions", "refs", "Only for", "Only speakers of these factions say it (a faction's voice).",
+          ref="factions", default=[]),
+    ]}
+    CHATTER = {"label": "Chatter", "help": "One kind of radio message.", "fields": [
+        f("lines", "voicelines", "Lines", "One is picked each time.", required=True),
+        f("replies", "voicelines", "Replies", "Somebody answering a turn or two later; {to} is who they answer.",
+          default=[]),
+    ]}
+    NOTE = {"label": "Note", "help": "Something written down and left behind: found on bodies or while "
+            "scavenging, read once. With a loot table it points to a real stash nearby.", "fields": [
+        f("title", "text", "Title", "", default="A note"),
+        f("text", "longtext", "Text", "{place} is where the stash is; also {map}, {name}, {short} and {player}.",
+          required=True),
+        f("loot", "ref", "Stash holds", "Hides a real stash two to six moves away, marked on the map.", ref="loot"),
+        f("source", "enum", "Found", "", options=list(_comms.NOTE_SOURCES), option_help=NOTE_SOURCE_HELP,
+          default="any"),
+        f("repeatable", "bool", "Can turn up again", "", default=False),
+    ]}
+    COMMS_FILE = {"label": "Radio", "help": "What the Zone says: chatter, signs and notes.", "fields": [
+        f("player_handle", "text", "Player's handle", "What people on the radio call the player.",
+          default="the new face"),
+        f("chatter", "keyed", "Chatter", "Lines by kind of message.", key_options=list(_comms.CHATTER_KINDS),
+          value="chatter", default={}),
+        f("traces", "keyed", "Signs", "What a place shows of what happened in it.",
+          key_options=list(_comms.TRACE_KINDS), value="lines", default={}),
+        f("ambience", "keyed", "Ambience", "A line on arriving. Keys: map:<region>, tag:<tag>, night, day, any.",
+          value="lines", default={}),
+        f("notes", "dict", "Notes", NOTE["help"], of="note", default={}),
+    ]}
+    rules = vars(_balance.CommsRules())
+    COMMS_RULES = _rules(
+        "Radio", "How chatty the radio is. Only matters for packs with chatter.",
+        *[spec for spec in (
+            f("ambient_chance", "percent", "Small talk chance", "Per turn.", default=0.05),
+            f("react_chance", "percent", "Reaction chance", "Someone remarks on a death, fight, find or storm.", default=0.6),
+            f("reply_chance", "percent", "Reply chance", "Somebody answers a line.", default=0.4),
+            f("cooldown_turns", "int", "Repeat after (turns)", "Before the same kind repeats on a map.", default=6, min=0),
+            f("max_per_turn", "int", "Most lines per turn", "Calls for help and direct messages don't count.", default=2, min=1),
+            f("notify_lines", "int", "Lines in the log", "Radio lines echoed in the game log per turn.", default=2, min=0),
+            f("max_history", "int", "Messages kept", "", default=150, min=10),
+            f("intercept_radius", "int", "Overhear hostiles within", "Moves away.", default=2, min=0),
+            f("distress_chance", "percent", "Call for help chance", "A friend losing a fight on your map calls for help.", default=0.35),
+            f("distress_turns", "int", "Call stays open (turns)", "", default=24, min=1),
+            f("distress_reward", "range", "Help pays", "", default=[60, 180]),
+            f("distress_goodwill", "int", "Goodwill for helping", "", default=2, min=0),
+            f("max_distress", "int", "Open calls at once", "", default=2, min=0),
+            f("note_chance", "percent", "Note on a body", "", default=0.15),
+            f("scavenge_note_chance", "percent", "Note while scavenging", "", default=0.04),
+            f("ambience_chance", "percent", "Ambience chance", "On arriving somewhere.", default=0.3),
+        ) if spec["key"] in rules],
+        # anything newer than this list still gets a plain field
+        *[f(k, "range" if isinstance(v, tuple) else "int" if isinstance(v, int) and not isinstance(v, bool)
+            else "number", k.replace("_", " ").capitalize(), "", default=list(v) if isinstance(v, tuple) else v)
+          for k, v in rules.items() if k not in {
+              "ambient_chance", "react_chance", "reply_chance", "cooldown_turns", "max_per_turn", "notify_lines",
+              "max_history", "intercept_radius", "distress_chance", "distress_turns", "distress_reward",
+              "distress_goodwill", "max_distress", "note_chance", "scavenge_note_chance", "ambience_chance"}],
+    )
+
+
 BALANCE = {
     "label": "Rules",
     "help": "Every tunable number in the game. Leave a field out to use the engine default.",
@@ -753,6 +906,8 @@ BALANCE = {
         f("progression", "object", "Ranks", PROGRESSION_RULES["help"], of="progression_rules"),
         f("difficulties", "list", "Difficulties", DIFFICULTY["help"], of="difficulty", default=[]),
         f("pda", "object", "PDA", PDA_RULES["help"], of="pda_rules"),
+        *([f("comms", "object", "Radio", COMMS_RULES["help"], of="comms_rules")]
+          if _comms is not None and _engine_has(_balance.Balance, "comms") else []),
         f("ui", "object", "Screen", UI_RULES["help"], of="ui_rules"),
     ],
 }
@@ -777,6 +932,9 @@ KINDS = {
     "storm_rules": STORM_RULES, "progression_rules": PROGRESSION_RULES, "rank": RANK,
     "difficulty": DIFFICULTY,
 }
+if _comms is not None:
+    KINDS.update({"comms_file": COMMS_FILE, "chatter": CHATTER, "comms_line": COMMS_LINE, "note": NOTE,
+                  "comms_rules": COMMS_RULES})
 
 # The engine's own field lists for the kinds that have one; the tests compare.
 ENGINE_KEYS = {
@@ -799,6 +957,8 @@ COLLECTIONS = {
     "jobs": {"section": "jobs", "key": "jobs", "shape": "list", "kind": "job", "label": "Jobs"},
     "maps": {"section": "maps", "key": None, "shape": "file", "kind": "map", "label": "Regions"},
 }
+if _comms is not None:
+    COLLECTIONS["notes"] = {"section": "comms", "key": "notes", "shape": "dict", "kind": "note", "label": "Notes"}
 
 # What a new entry starts as: the smallest entry the loader accepts. "$faction"
 # and friends are filled in by the page with an id that exists.
@@ -813,6 +973,8 @@ NEW_ENTRY = {
     "jobs": {"kind": "visit", "title": "New job", "text": "Describe the job.", "to_tags": ["$tag"], "reward": [50, 100]},
     "locations": {"name": "New Place", "description": "Describe this place.", "tags": [], "links": []},
 }
+if _comms is not None:
+    NEW_ENTRY["notes"] = {"title": "A note", "text": "Write what it says.", "source": "corpse"}
 
 # Field names whose value names an id, wherever they appear (for "Used in" and
 # rename). Derived from the catalog plus the keys of keyed objects.
@@ -833,7 +995,8 @@ def _refs() -> dict:
 
 REFS = _refs()
 # Objects whose keys (not values) are ids.
-KEY_REFS = {"quotas": "templates", "relations": "factions", "faction_defaults": "factions"}
+KEY_REFS = {"quotas": "templates", "relations": "factions", "faction_defaults": "factions",
+            "buys": "items"}  # buys may also name a category, which simply never matches an item
 # The same field name meaning something else in a manifest.
 FILE_REFS = {"manifest": {"requires": "packs", "items": None, "jobs": None, "maps": None,
                           "dialogue": None, "loot": None, "factions": None}}
@@ -847,6 +1010,8 @@ DEFINES = {
     "dialogue": {"dialogues": "dialogues"},
     "maps": {"locations": "locations"},
 }
+if _comms is not None:
+    DEFINES["comms"] = {"notes": "notes"}
 
 
 def bundle() -> dict:
@@ -865,4 +1030,18 @@ def bundle() -> dict:
         "actions": ACTION_HELP,
         "effects": EFFECT_HELP,
         "weightContexts": list(WEIGHT_CONTEXTS),
+        "comms": _comms_bundle(),
+    }
+
+
+def _comms_bundle() -> dict | None:
+    """What the Radio page needs, or None when the engine has no radio."""
+    if _comms is None:
+        return None
+    return {
+        "chatter": {k: {"help": CHATTER_HELP.get(k, ("", []))[0],
+                        "placeholders": CHATTER_COMMON + CHATTER_HELP.get(k, ("", []))[1]} for k in _comms.CHATTER_KINDS},
+        "traces": {k: {"help": TRACE_HELP.get(k, ("", []))[0], "placeholders": TRACE_HELP.get(k, ("", []))[1]}
+                   for k in _comms.TRACE_KINDS},
+        "noteSources": NOTE_SOURCE_HELP,
     }

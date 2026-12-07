@@ -43,6 +43,8 @@ def _check(value, schema: dict, root: dict, path: str) -> list[str]:
         for key, item in value.items():
             if key in props:
                 errors += _check(item, props[key], root, f"{path}.{key}")
+            elif "additionalProperties" not in schema and props:
+                errors.append(f"{path}: '{key}' isn't a field the editor knows (add it to engine/editor/catalog.py)")
             elif "additionalProperties" in schema:
                 if "propertyNames" in schema and key not in schema["propertyNames"]["enum"]:
                     errors.append(f"{path}: unexpected key '{key}'")
@@ -67,7 +69,7 @@ def test_every_shipped_file_fits_its_schema():
     for path in sorted(CONTENT.rglob("*.json")):
         rel = path.relative_to(CONTENT).as_posix()
         name = _schema_for(rel)
-        if name is None:
+        if name is None or name not in all_schemas:
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
         problems += [f"{rel} {e}" for e in _check(data, all_schemas[name], all_schemas[name], "$")]
@@ -89,6 +91,6 @@ def test_export_writes_schemas_and_a_vscode_snippet(tmp_path):
     names = {p.name for p in written}
     assert "manifest.schema.json" in names and "vscode-settings.json" in names
     snippet = json.loads((tmp_path / "schemas" / "vscode-settings.json").read_text(encoding="utf-8"))
-    assert len(snippet["json.schemas"]) == len(schemas.FILE_MATCH)
+    assert len(snippet["json.schemas"]) == len(schemas.schemas())
     for path in written:
         json.loads(path.read_text(encoding="utf-8"))

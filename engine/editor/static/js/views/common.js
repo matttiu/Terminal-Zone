@@ -26,6 +26,8 @@ export function routeFor(at) {
     case "dialogues": return `#/dialogue/${at.id}`;
     case "dialogue-settings": return `#/dialogue/~${at.id}`;
     case "jobs": return `#/story/${at.id}`;
+    case "notes": return at.id ? `#/radio/${at.id}` : "#/radio";
+    case "comms": return "#/radio";
     case "rules": return `#/rules/${at.id || ""}`;
     case "start": return "#/world";
     default: return "#/files";
@@ -94,7 +96,7 @@ export function commitFor(source = "form") {
 }
 
 const KIND_OF = { items: "item", factions: "faction", loot: "loot_table", templates: "template", roles: "role",
-  name_generators: "name_generator", dialogues: "dialogue", jobs: "job", maps: "map" };
+  name_generators: "name_generator", dialogues: "dialogue", jobs: "job", maps: "map", notes: "note" };
 
 /**
  * The inspector for one entry of a collection. opts: {skip, header extras, after}

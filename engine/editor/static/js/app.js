@@ -15,19 +15,20 @@ import items from "./views/items.js";
 import loot from "./views/loot.js";
 import dialogue from "./views/dialogue.js";
 import story from "./views/story.js";
+import radio from "./views/radio.js";
 import rules from "./views/rules.js";
 import play from "./views/play.js";
 import guide from "./views/guide.js";
 import files from "./views/files.js";
 import wizard from "./views/wizard.js";
-import { ARTICLES } from "./guide/articles.js";
+import { available as articles } from "./guide/articles.js";
 
-const VIEWS = [world, places, people, factions, items, loot, dialogue, story, rules, play, guide, files, wizard];
+const VIEWS = [world, places, people, factions, items, loot, dialogue, story, radio, rules, play, guide, files, wizard];
 const byId = Object.fromEntries(VIEWS.map((v) => [v.id, v]));
 const SIDEBAR = [
   { section: "World" }, world, places, people, factions,
   { section: "Stuff" }, items, loot,
-  { section: "Story" }, dialogue, story,
+  { section: "Story" }, dialogue, story, radio,
   { section: "Engine" }, rules, play, guide,
 ];
 
@@ -96,7 +97,7 @@ function drawSidebar() {
   const nav = $("#sidebar");
   const problem = problemView();
   nav.replaceChildren(...[
-    ...SIDEBAR.map((v) => {
+    ...SIDEBAR.filter((v) => !v.available || v.available()).map((v) => {
       if (v.section) return el("div", { class: "nav-section" }, v.section);
       const count = v.count ? v.count() : null;
       return el("a", {
@@ -274,7 +275,8 @@ function palette() {
   const add = (coll, sub, icon) => { for (const e of M.all(coll)) entries.push({ label: M.label(e), sub: `${sub} · ${e.id}${e.base ? " · " + e.pack : ""}`, hash: routeFor({ coll, id: e.id }), icon }); };
   add("items", "Item", "⚒"); add("templates", "Character", "☺"); add("factions", "Faction", "⚑"); add("jobs", "Job", "✎");
   add("dialogues", "Dialogue", "❝"); add("loot", "Loot table", "⛁"); add("roles", "Role", "⚙"); add("maps", "Region", "⌖");
-  for (const a of ARTICLES) entries.push({ label: a.title, sub: `Guide · ${a.summary}`, hash: `#/guide/${a.id}`, icon: "?" });
+  add("notes", "Note", "✉");
+  for (const a of articles(S.catalog)) entries.push({ label: a.title, sub: `Guide · ${a.summary}`, hash: `#/guide/${a.id}`, icon: "?" });
   for (const r of M.all("maps")) for (const l of M.places(r.id)) entries.push({ label: l.name || l.id, sub: `Place · ${r.value.name || r.id}`, hash: routeFor({ coll: "places", map: r.id, id: lower(l.id) }), icon: "◉" });
   const actions = [
     { label: "Save all", sub: "Action · Ctrl+S", run: () => save(), icon: "💾" },

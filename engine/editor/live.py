@@ -121,6 +121,7 @@ class LiveRun:
                         "id": loc.id, "name": loc.map_label or loc.name,
                         "pos": list(pos.get(loc.id, (0, 0))),
                         "owner": loc.owner or "", "shelter": loc.shelter,
+                        "stash": bool(getattr(loc, "stash", False)),
                         "radiation": loc.radiation, "anomaly": loc.anomaly_risk,
                         "resources": loc.resources, "max_resources": loc.max_resources,
                         "artifacts": len(loc.artifacts), "corpses": len(loc.corpses),
@@ -135,11 +136,26 @@ class LiveRun:
                     "id": f.id, "name": f.name, "color": f.color,
                     "stance": factions.stance_toward_player(f.id, player.faction),
                 } for f in factions.all()],
-                "events": [{
-                    "turn": e.turn, "category": e.category, "text": e.text,
-                    "map": e.map_id or "", "place": e.location_id or "",
-                } for e in events],
+                "events": self._feed(events),
             }
+
+    def _feed(self, events) -> list[dict]:
+        """PDA events, plus what the player hears on the radio when the engine has one."""
+        out = [{
+            "turn": e.turn, "category": e.category, "text": e.text,
+            "map": e.map_id or "", "place": e.location_id or "",
+        } for e in events]
+        inbox = getattr(getattr(self.game.engine, "comms", None), "inbox", None) or []
+        for m in inbox[-FEED:]:
+            text = getattr(m, "text", "")
+            sender = getattr(m, "sender", "")
+            out.append({
+                "turn": getattr(m, "turn", 0), "category": "radio",
+                "text": f"{sender}: {text}" if sender else text,
+                "map": getattr(m, "map_id", None) or "", "place": "",
+            })
+        out.sort(key=lambda e: e["turn"])
+        return out[-FEED:]
 
     def _npc_brief(self, npc) -> dict:
         engine = self.game.engine

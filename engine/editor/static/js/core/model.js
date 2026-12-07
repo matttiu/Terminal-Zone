@@ -11,7 +11,7 @@ export const kind = (name) => S.catalog.kinds[name];
 
 const SKELETON = {
   items: { items: [] }, jobs: { jobs: [] }, factions: { factions: [] }, entities: { templates: [] },
-  loot: { tables: {} }, dialogue: { dialogues: {} }, balance: {},
+  loot: { tables: {} }, dialogue: { dialogues: {} }, balance: {}, comms: {},
 };
 
 // ------------------------------------------------------------------ files
@@ -69,6 +69,7 @@ function entriesOf(data, c) {
 /** The entries this pack defines itself. */
 export function own(name) {
   const c = C()[name];
+  if (!c) return []; // a collection this engine doesn't have (the radio's notes on an older engine)
   if (name === "maps") {
     return ownFiles("maps").filter((f) => f.data.id).map((f) => ({
       coll: name, id: lower(f.data.id), value: f.data, file: f.path, pack: S.pack,
@@ -85,6 +86,7 @@ export function own(name) {
 export function inheritedAll(name) {
   const c = C()[name];
   const found = new Map();
+  if (!c) return found;
   for (const f of S.base) {
     if (f.section !== c.section || !isObj(f.data)) continue;
     if (name === "maps") {
@@ -253,6 +255,8 @@ export function choices(ref, holder, ctx = {}) {
   if (collection === "packs") return S.packs.filter((p) => p.id !== S.pack).map((p) => ({ id: p.id, label: p.name }));
   if (collection === "tags") return allTags().map((t) => ({ id: t, label: t }));
   if (collection === "categories") return allCategories().map((t) => ({ id: t, label: t }));
+  // goods: an item, or a whole category of items (a trader's buying rates)
+  if (collection === "goods") return [...allCategories().map((t) => ({ id: t, label: `any ${t}` })), ...all("items").map((e) => ({ id: e.id, label: label(e) }))];
   if (!C()[collection]) return [];
   return all(collection).map((e) => ({ id: e.id, label: label(e), base: e.base }));
 }

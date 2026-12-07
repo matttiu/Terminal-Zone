@@ -865,3 +865,18 @@ code.wz-chip { font-family: var(--mono); font-size: 12px; border-radius: 5px; }
 .pop-n { text-align: right; font-variant-numeric: tabular-nums; }
 .pop-stance { font-size: 11px; }
 @media (max-width: 1100px) { .play-grid { grid-template-columns: 1fr; overflow: auto; } .play-term { min-height: 420px; } }
+
+/* ------------------------------------------------------------ radio */
+.radio-top { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 6px 0 4px; }
+.field-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+.field-inline input { width: 220px; }
+.radio-quote { font-family: var(--mono); font-style: normal; font-size: 12.5px; color: #c9e7a7; }
+.radio-quote.reply { padding-left: 18px; color: #a9c98e; }
+.radio-from { color: #7fd1c7; }
+.radio-replies { margin-top: 6px; }
+.radio-replies summary { cursor: pointer; color: var(--dim); font-size: 12.5px; margin-bottom: 4px; }
+.radio-add { margin-top: 12px; max-width: 420px; }
+.note-crt { padding: 16px 18px; max-width: 640px; }
+.note-title { color: var(--accent-2); font-weight: 700; margin-bottom: 8px; }
+.note-text { white-space: pre-wrap; line-height: 1.5; }
+.note-mark { margin-top: 10px; color: #7fd1c7; }

@@ -21,8 +21,12 @@ DRAFT = "http://json-schema.org/draft-07/schema#"
 STRINGS = {"type": "array", "items": {"type": "string"}}
 RANGE = {"oneOf": [{"type": "number"}, {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}],
          "description": "A number, or [low, high] for a random value in between."}
+VOICELINES = {"type": "array", "items": {"oneOf": [{"type": "string"}, {"$ref": "#/definitions/comms_line"}]}}
 ROWS = {
     "int": {"type": "integer"},
+    "number": {"type": "number"},
+    # a chatter kind: just its lines, or {"lines": [...], "replies": [...]}
+    "chatter": {"oneOf": [VOICELINES, {"$ref": "#/definitions/chatter"}]},
     "lines": STRINGS,
     "color": {"type": "string"},
     "relations_row": {"type": "object", "additionalProperties": {"type": "integer", "minimum": -1, "maximum": 1}},
@@ -53,6 +57,8 @@ def field_schema(spec: dict) -> dict:
         # Some enums take any word (armour slots); list the usual ones for completion.
         options = list(spec.get("options", []))
         out = {"type": "string", "enum": options} if not spec.get("free") else {"type": "string", "examples": options}
+    elif t == "voicelines":
+        out = dict(VOICELINES)
     elif t == "range":
         out = dict(RANGE)
     elif t == "pos":
@@ -137,6 +143,9 @@ def schemas() -> dict[str, dict]:
                                   obj(jobs={"type": "array", "items": _ref("job")})),
         "map.schema.json": _file("Region", "A file listed under 'maps' in the manifest: one region.", _ref("map")),
         "balance.schema.json": _file("Rules", "A file listed under 'balance' in the manifest.", _ref("balance")),
+        **({"comms.schema.json": _file("Radio", "A file listed under 'comms' in the manifest: chatter, signs, "
+                                       "ambience and notes.", _ref("comms_file"))}
+           if "comms_file" in catalog.KINDS else {}),
     }
 
 
@@ -151,6 +160,7 @@ FILE_MATCH = {
     "jobs.schema.json": ["content/*/jobs*.json", "content/*/quests*.json"],
     "map.schema.json": ["content/*/maps/*.json"],
     "balance.schema.json": ["content/*/balance*.json"],
+    "comms.schema.json": ["content/*/comms*.json"],
 }
 
 

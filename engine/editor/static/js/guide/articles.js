@@ -252,6 +252,35 @@ Text can use \`{target}\`, \`{place}\`, \`{item}\`, \`{count}\`, \`{reward}\` an
 `,
   },
   {
+    id: "radio", glyph: "☏", title: "The radio, signs and notes", requires: "comms",
+    summary: "PDA chatter, what places remember, and notes on the dead.",
+    body: `
+## Who talks, and when
+
+The engine decides when somebody gets on the radio: a friend died, a storm is coming, a trader got a delivery, someone is pinned down and calls for help. It also decides what is true: who, where, which faction. Your pack only says **how** people talk about it, in \`comms.json\`. A kind with no lines is never said, so start small.
+
+- **Contacts** (people the player has talked to) are heard from anywhere.
+- Other friendly and neutral people are heard on the player's map.
+- Hostile factions talk on their own channel; the player **overhears** them only when close.
+
+## Lines
+
+Each kind has **lines** (one is picked each time) and optional **replies** (someone answering a turn or two later; \`{to}\` is who they answer). Every line can use \`{player}\`, \`{me}\`, \`{here}\`, \`{map}\`, \`{faction}\` and \`{currency}\`; each kind adds its own, shown as chips on its card.
+
+> Start a line with [runner, ledger] in the editor and only those factions say it. That's how a faction gets its own voice.
+
+## Calls for help
+
+When a friendly person on the player's map is losing a fight, they may call for help (\`sos\`). Get there while it's open and the fight is over, and they pay and their faction remembers. The Radio rules set how often and how much.
+
+## Signs, ambience, notes
+
+- **Signs** are what a place shows of what happened there: a grave, blood leading off, fresh tracks. They fade with time.
+- **Ambience** is a line on arriving: for a region (\`map:fenline\`), a tag (\`tag:anomalous\`), \`day\`, \`night\` or \`any\`.
+- **Notes** turn up on bodies or while scavenging. A note with a loot table hides a real stash nearby and marks it; \`{place}\` names it.
+`,
+  },
+  {
     id: "rules", glyph: "⚙", title: "Rules and balance",
     summary: "The numbers: time, needs, combat, storms, economy, difficulty.",
     body: `
@@ -312,3 +341,5 @@ Time controls let you skip ahead, let the world run on its own, teleport, spawn 
 ];
 
 export const byId = Object.fromEntries(ARTICLES.map((a) => [a.id, a]));
+/** The articles this engine has the features for (the radio only when it has one). */
+export const available = (catalog) => ARTICLES.filter((a) => !a.requires || catalog?.[a.requires]);

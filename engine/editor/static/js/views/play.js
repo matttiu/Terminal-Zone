@@ -15,6 +15,7 @@ const CATS = {
   movement: { label: "Moves", color: "#858a7e" }, spawn: { label: "Arrivals", color: "#8fc0ea" },
   world: { label: "World", color: "#e0ad2e" }, trade: { label: "Trade", color: "#e6c84c" },
   player: { label: "You", color: "#84c46b" }, scavenge: { label: "Finds", color: "#b993e6" },
+  radio: { label: "Radio", color: "#7fd1c7" },
 };
 const SPEEDS = [[1000, "1×"], [500, "2×"], [220, "4×"]];
 
@@ -24,7 +25,7 @@ const P = {
   screen: null, world: null, region: "",   // region shown on the live map ("" = follow the player)
   selected: null,                           // {kind: "npc", uid} | {kind: "place", id}
   detail: null,                             // the inspected NPC in full
-  tab: "inspect", feedHere: false, feedCats: new Set(Object.keys(CATS).filter((c) => c !== "movement")),
+  tab: "inspect", feedHere: false, feedOff: new Set(["movement"]), // kinds hidden from the feed; anything new shows
   auto: false, speed: 0, timer: 0, busy: false, history: [], historyAt: 0, note: "",
   beats: [], samples: [], lastTurn: null, raf: 0,
 };
@@ -466,7 +467,7 @@ function inspectTab() {
     if (!p) return el("p", { class: "dim pad" }, "That place isn't in this region.");
     const here = w.npcs.filter((n) => n.place === p.id);
     return el("div", { class: "insp-live" },
-      el("div", { class: "il-head" }, el("strong", {}, p.name), p.owner ? el("span", { class: "il-tag", style: { color: facColor(p.owner) } }, facName(p.owner)) : null, p.shelter ? el("span", { class: "il-tag" }, "⌂ shelter") : null),
+      el("div", { class: "il-head" }, el("strong", {}, p.name), p.owner ? el("span", { class: "il-tag", style: { color: facColor(p.owner) } }, facName(p.owner)) : null, p.shelter ? el("span", { class: "il-tag" }, "⌂ shelter") : null, p.stash ? el("span", { class: "il-tag" }, "▣ stash") : null),
       el("div", { class: "il-grid" },
         el("span", {}, "Finds"), meter(p.resources, p.max_resources),
         el("span", {}, "Relics"), el("span", {}, p.artifacts),
@@ -511,14 +512,15 @@ function meter(v, max, cls = "") {
 
 function feedTab() {
   const w = P.world;
-  const events = w.events.filter((e) => P.feedCats.has(e.category) && (!P.feedHere || !e.map || e.map === w.region.id)).slice().reverse();
+  const events = w.events.filter((e) => !P.feedOff.has(e.category) && (!P.feedHere || !e.map || e.map === w.region.id)).slice().reverse();
+  const kinds = [...new Set([...Object.keys(CATS), ...w.events.map((e) => e.category)])];
   return el("div", {},
     el("div", { class: "feed-filters" },
       el("label", { class: "wz-check" }, el("input", { type: "checkbox", checked: P.feedHere, onchange: (e) => { P.feedHere = e.target.checked; paintTabs(); } }), `Only ${w.region.name}`),
-      el("div", { class: "feed-cats" }, Object.entries(CATS).map(([k, c]) => el("button", {
-        class: "feed-cat" + (P.feedCats.has(k) ? " on" : ""), style: { "--c": c.color },
-        onclick: () => { if (P.feedCats.has(k)) P.feedCats.delete(k); else P.feedCats.add(k); paintTabs(); },
-      }, c.label)))),
+      el("div", { class: "feed-cats" }, kinds.map((k) => el("button", {
+        class: "feed-cat" + (P.feedOff.has(k) ? "" : " on"), style: { "--c": CATS[k]?.color || "#9aa093" },
+        onclick: () => { if (P.feedOff.has(k)) P.feedOff.delete(k); else P.feedOff.add(k); paintTabs(); },
+      }, CATS[k]?.label || k)))),
     events.length ? el("ol", { class: "feed" }, events.slice(0, 120).map((e) => el("li", { class: "feed-row", style: { "--c": CATS[e.category]?.color || "#888" }, onclick: () => { if (e.place && e.map === w.region.id) select({ kind: "place", id: e.place }); } },
       el("span", { class: "feed-turn" }, e.turn), el("span", { class: "feed-text" }, e.text),
       e.map && e.map !== w.region.id ? el("span", { class: "feed-map" }, w.regions.find((r) => r.id === e.map)?.name || e.map) : null)))

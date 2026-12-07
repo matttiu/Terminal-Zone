@@ -3,7 +3,8 @@
 
 import { el, lower } from "../core/dom.js";
 import { viewHeader } from "./common.js";
-import { ARTICLES, byId } from "../guide/articles.js";
+import { available, byId } from "../guide/articles.js";
+import { S } from "../core/store.js";
 
 let query = "";
 
@@ -11,7 +12,8 @@ export default {
   id: "guide", label: "Guide", icon: "?",
   help: "How the engine works, in short articles.",
   render(root, route) {
-    const article = byId[route[0]] || ARTICLES[0];
+    const ARTICLES = available(S.catalog);
+    const article = (ARTICLES.includes(byId[route[0]]) && byId[route[0]]) || ARTICLES[0];
     root.append(viewHeader("Guide", "How a world is put together and how the engine runs it. Short articles; every page of the editor links to the one it needs.", { icon: "?" }));
     const list = el("nav", { class: "guide-nav" });
     const search = el("input", { class: "table-search guide-search", placeholder: "Search the guide…", value: query, oninput: (e) => { query = e.target.value; drawList(); } });
