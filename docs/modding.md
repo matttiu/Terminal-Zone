@@ -30,6 +30,10 @@ and field, layering mods on other packs, and recipes. Back to the
 > the game folder and type `TerminalZone.exe` wherever this guide says
 > `python main.py`. The `content` folder sits next to the exe.
 
+> **Prefer forms to JSON?** `python main.py --editor` opens the
+> [content editor](editor.md) in your browser. It edits the same files, so
+> everything in this guide still applies: the forms just fill in the JSON.
+
 ```bash
 python main.py --new-pack content/my_mod
 ```
@@ -103,6 +107,7 @@ docs/
   hollow.md                 the default world: places, people, items, story
   modding.md                this file
   engine.md                 how the code works
+  editor.md                 the browser content editor (--editor)
   quests.md                 every job, choice and ending, word for word (spoilers)
 .github/
   copilot-instructions.md   rules for AI agents working on this repo
@@ -162,6 +167,15 @@ engine/                     THE RULES: knows how, never what
     pda.py                  the event feed
     engine.py               the tick
 
+  editor/                   --editor: the browser content editor (see docs/editor.md)
+    workspace.py            packs, files, checks, saves, backups, renames
+    jsontext.py             writes edits back without reformatting the file
+    hints.py                which fields name ids or take fixed values
+    refs.py                 finds and renames every reference to an id
+    live.py                 a real game drawn to HTML for the Play tab
+    server.py               the 127.0.0.1 web server and its JSON API
+    static/                 the page: HTML, CSS, JavaScript
+
   ui/                       presentation only
     session.py              title menu, new game, load, death
     game.py                 one game in progress: lookups, the turn contract
@@ -191,6 +205,7 @@ tools/
 | How to play | [Player's guide](playing.md) |
 | The default world's content | [World guide](hollow.md) |
 | Starting a mod quickly | [Your first mod in five minutes](#1-your-first-mod-in-five-minutes) |
+| Editing with forms instead of JSON | [Content editor](editor.md) |
 | Adding a level | [Maps](#6-maps), [Recipes](#14-recipes-how-do-i) |
 | Changing how an NPC behaves | [Roles](#10-entities-roles-templates-names), [How an NPC decides](engine.md#3-how-one-npc-decides-what-to-do) |
 | Adding an item or weapon | [Items](#8-items) |
@@ -1162,7 +1177,8 @@ python main.py --content content/dark_valley
 `content/core` (small, most systems off) to `content/mine`, change
 `manifest.json`'s `id` and `name`, and edit. **Starting a mod:** use
 `--new-pack`, or make a folder with a manifest declaring `"requires": ["hollow"]`
-and add only your files.
+and add only your files. In the [content editor](editor.md#mods-changing-a-pack-without-touching-it),
+**+ New pack** does the same, and **Copy from…** copies an entry to override.
 
 **Saves and mods.** A save contains the whole world, so changing a pack never
 breaks an existing save; the change shows up in new games. Saves are listed

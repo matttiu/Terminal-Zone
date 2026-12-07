@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="tz-token" content="{{TOKEN}}">
+<title>Terminal Zone Editor</title>
+<link rel="stylesheet" href="/static/editor.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">&#9762;</span> TERMINAL ZONE <span class="dim">editor {{VERSION}}</span></div>
+  <label class="pack-picker">Pack <select id="pack"></select></label>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="edit" role="tab">Edit</button>
+    <button class="tab" data-tab="map" role="tab">Map</button>
+    <button class="tab" data-tab="play" role="tab">Play</button>
+  </nav>
+  <div class="spacer"></div>
+  <div id="status" class="status" title="Result of loading the pack with your changes">&nbsp;</div>
+  <div class="history-btns">
+    <button id="undo" class="btn ghost small" disabled title="Undo (Ctrl+Z)">&#8630;</button>
+    <button id="redo" class="btn ghost small" disabled title="Redo (Ctrl+Y)">&#8631;</button>
+  </div>
+  <button id="history" class="btn ghost" disabled title="Earlier versions of this file, from the editor's backups">History</button>
+  <button id="revert" class="btn ghost" disabled title="Throw away unsaved changes to this file">Revert</button>
+  <button id="save" class="btn primary" disabled title="Save (Ctrl+S)">Save</button>
+</header>
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <!-- EDIT -->
+  <section id="tab-edit" class="tab-page active">
+    <aside class="files">
+      <div class="pane-title">Files</div>
+      <ul id="file-list"></ul>
+      <div class="file-actions">
+        <button class="btn small" id="new-file" title="Start a file this pack doesn't have yet, or copy a map to change it">+ New file</button>
+        <button class="btn small" id="new-map">+ New map</button>
+        <button class="btn small" id="new-pack">+ New pack</button>
+      </div>
+      <p class="hint" id="backups-hint"></p>
+    </aside>
+    <aside class="entries">
+      <div class="pane-title" id="entries-title">Entries</div>
+      <input id="entry-search" type="search" placeholder="Search…" autocomplete="off">
+      <button class="btn small copy-base" id="copy-base" hidden></button>
+      <div id="entry-list"></div>
+    </aside>
+    <section class="detail">
+      <div class="detail-head">
+        <h2 id="detail-title">Pick a file on the left</h2>
+        <div class="detail-tools">
+          <button class="btn small" id="entry-rename" hidden title="Change this id and every reference to it, in every file">Rename…</button>
+          <button class="btn small" id="entry-duplicate" hidden>Duplicate</button>
+          <button class="btn small danger" id="entry-delete" hidden>Delete</button>
+          <div class="seg" id="mode-toggle" hidden>
+            <button data-mode="form" class="active">Form</button><button data-mode="json">JSON</button>
+          </div>
+        </div>
+      </div>
+      <div id="detail-body" class="detail-body"><p class="empty">Everything in the world is JSON in these files. Pick one to edit it with forms; every save is checked by the game's own loader first.</p></div>
+      <div id="problems" class="problems"></div>
+    </section>
+  </section>
+
+  <!-- MAP -->
+  <section id="tab-map" class="tab-page">
+    <div class="map-wrap">
+      <div class="map-toolbar">
+        <select id="map-file"></select>
+        <div class="seg" id="map-tool">
+          <button data-tool="move" class="active" title="Drag places around; drag the background to pan">Move</button>
+          <button data-tool="link" title="Click one place, then another, to add or remove the link between them">Link</button>
+        </div>
+        <button class="btn small" id="map-add">+ Place</button>
+        <button class="btn small" id="map-fit" title="Fit the whole map in view. Wheel zooms; Alt while dragging moves in half steps; click empty space for map settings.">Fit</button>
+        <span class="hint">Wheel to zoom. Alt while dragging for half steps. Click empty space for map settings.</span>
+      </div>
+      <svg id="map-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <aside class="map-side">
+      <div class="detail-head">
+        <h2 id="map-detail-title">Map</h2>
+        <div class="detail-tools">
+          <button class="btn small" id="map-play-here" hidden>Play from here</button>
+          <button class="btn small" id="map-rename" hidden title="Change this place's id and every reference to it">Rename…</button>
+          <button class="btn small danger" id="map-delete" hidden>Delete</button>
+        </div>
+      </div>
+      <div id="map-detail" class="detail-body"></div>
+    </aside>
+  </section>
+
+  <!-- PLAY -->
+  <section id="tab-play" class="tab-page">
+    <div class="play-bar">
+      <button class="btn primary small" id="play-start">Start</button>
+      <label>Seed <input id="play-seed" type="number" placeholder="random"></label>
+      <label>Start at <select id="play-at"><option value="">the pack's start</option></select></label>
+      <span class="hint" id="play-note">Plays the saved files of the selected pack. Test runs are never saved.</span>
+    </div>
+    <div class="terminal" id="terminal">
+      <pre id="play-screen" class="screen"><span class="dim">Press Start to play the pack as it is saved now.</span></pre>
+      <form id="play-form" class="prompt"><span>&gt;</span><input id="play-input" autocomplete="off" spellcheck="false" placeholder="type a command, e.g. look, go 1, help"></form>
+    </div>
+  </section>
+</main>
+
+<dialog id="dialog"><form method="dialog"><h3 id="dialog-title"></h3><div id="dialog-body"></div><menu id="dialog-buttons"></menu></form></dialog>
+<div id="toast" class="toast" hidden></div>
+<script src="/static/editor.js"></script>
+</body>
+</html>

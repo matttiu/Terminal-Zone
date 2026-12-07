@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Content editor:** `python main.py --editor` (or **Content Editor.bat** in
+  the Windows build) opens a browser page for editing packs with forms: id
+  dropdowns that turn red on a bad reference, a map you can drag places around
+  and link up, and a Play tab that runs the game on your saved changes,
+  starting from any place. Every save is checked by the real loader first,
+  rewrites only what you changed (hand formatting and line endings survive),
+  and backs up the old file to `~/.terminal_zone/editor_backups` (the last
+  30, plus the first original forever, with a History to restore them).
+  **Rename…** changes an id and every reference to it across files and
+  dependent packs; **Used in** lists them; undo and redo; **Copy from…** and
+  **+ New file** make mods that override a base pack without touching it.
+  See [docs/editor.md](docs/editor.md).
+
 - **Licensed:** the engine under the GNU GPL v3 (`LICENSE`), the game content
   under CC BY-NC-SA 4.0 (`content/LICENSE.txt`). The Windows zip now carries
   both, plus `THIRD_PARTY_LICENSES.txt` for Python and the bundled libraries.

@@ -87,6 +87,8 @@ The game fills the terminal with a fixed layout when the window is at least
 | `--validate` | Check a content pack for mistakes and exit (for modders). |
 | `--simulate <turns>` | Run the world with no player and print a report (for modders). |
 | `--new-pack <folder>` | Create a starter mod (see the [modding guide](modding.md)). |
+| `--editor` | Open the [content editor](editor.md) in your browser, for the packs beside `--content`. |
+| `--port <number>` | With `--editor`: the port to use, if 8765 is taken. |
 | `--version` | Print the version. |
 
 You can make `--plain` and `--ascii` permanent in the settings file

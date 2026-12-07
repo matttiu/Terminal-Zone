@@ -8,6 +8,7 @@ different one.
     python main.py --content content/mine   play your own pack
     python main.py --validate               check a pack without playing
     python main.py --simulate 200           run A-Life headless and report
+    python main.py --editor                 edit packs in the browser
 """
 from __future__ import annotations
 
@@ -57,6 +58,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--new-pack", metavar="DIR", default=None,
         help="write a small working mod at DIR, built on --content, and exit",
+    )
+    parser.add_argument(
+        "--editor", action="store_true",
+        help="open the content editor in your browser (edits the packs beside --content)",
+    )
+    parser.add_argument(
+        "--port", type=int, default=None,
+        help="port for --editor (default 8765, or any free one)",
     )
     parser.add_argument("--version", action="version", version=f"Terminal Zone {__version__}")
     return parser.parse_args(argv)
@@ -128,6 +137,14 @@ def main(argv: list[str] | None = None) -> int:
         launcher = Path(sys.executable).name if paths.is_frozen() else "python main.py"
         print(f"Created {target}. Play it:  {launcher} --content {target}")
         return 0
+
+    if args.editor:
+        from engine import editor
+
+        if not (pack / loader.MANIFEST).is_file():
+            print(f"No content pack at {pack}", file=sys.stderr)
+            return 2
+        return editor.run(pack, port=args.port or editor.DEFAULT_PORT)
 
     try:
         content = loader.load(pack)

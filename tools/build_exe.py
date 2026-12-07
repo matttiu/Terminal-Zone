@@ -7,6 +7,7 @@ The result is a folder players unzip and run:
 
     TerminalZone/
         TerminalZone.exe      double-click to play
+        Content Editor.bat    double-click to edit the world in your browser
         content/              every shipped world, as plain JSON - edit freely
         docs/                 player's guide, modding guide, ...
         README.txt
@@ -24,6 +25,7 @@ flag it less often, and the content stays visible.
 from __future__ import annotations
 
 import importlib.metadata as metadata
+import os
 import re
 import shutil
 import subprocess
@@ -64,6 +66,15 @@ PLAY
   Your saves and settings live in %USERPROFILE%\\.terminal_zone, not in this
   folder, so you can replace this folder with a newer version safely.
 
+EDIT
+  Double-click "Content Editor.bat". The editor opens in your browser: forms
+  for every item, character, job and dialogue, a map you can drag places
+  around on, and a Play tab that runs your changes on the spot. To change
+  The Hollow without touching it, use "+ New pack" to make a mod. Every
+  save is checked first, and the old file is backed up to
+  %USERPROFILE%\\.terminal_zone\\editor_backups. Close the black window to
+  stop the editor.
+
 MOD
   Everything in the world is plain JSON in the content\\ folder:
     content\\hollow       the main world, The Hollow
@@ -80,6 +91,14 @@ MOD
 MORE
   docs\\playing.md   every command, combat, survival, trading, saving
   docs\\hollow.md    the world guide (story spoilers are folded away)
+"""
+
+EDITOR_BAT = """@echo off
+rem Opens the Terminal Zone content editor in your browser.
+rem Close this window to stop the editor.
+cd /d "%~dp0"
+TerminalZone.exe --editor
+if errorlevel 1 pause
 """
 
 
@@ -100,6 +119,8 @@ def run_pyinstaller() -> None:
         "--collect-submodules", "rich",
         "--collect-submodules", "prompt_toolkit",
         "--collect-submodules", "engine",
+        # The editor's page is data, not code; PyInstaller only finds code.
+        "--add-data", f"{ROOT / 'engine' / 'editor' / 'static'}{os.pathsep}engine/editor/static",
     ]
     subprocess.run(command, check=True, cwd=ROOT)
 
@@ -117,6 +138,8 @@ def copy_payload() -> None:
     shutil.copy2(ROOT / "LICENSE", APP / "LICENSE.txt")
     (APP / "THIRD_PARTY_LICENSES.txt").write_text(third_party_licenses(), encoding="utf-8")
     (APP / "README.txt").write_text(README.format(version=__version__), encoding="utf-8")
+    # cmd.exe wants CRLF; newline= turns each "\n" into "\r\n" on any OS.
+    (APP / "Content Editor.bat").write_text(EDITOR_BAT, encoding="utf-8", newline="\r\n")
 
 
 def _runtime_distributions() -> list[metadata.Distribution]:
@@ -185,6 +208,10 @@ def smoke_test() -> None:
     if result.returncode != 0:
         raise SystemExit(f"exe failed a headless run:\n{result.stdout}{result.stderr}")
     print("  ok  20-turn headless run")
+    page = APP / "_internal" / "engine" / "editor" / "static" / "index.html"
+    if not page.is_file():
+        raise SystemExit(f"the editor's page is missing from the build: {page}")
+    print("  ok  editor page bundled")
 
 
 def make_zip() -> Path:
